@@ -1,0 +1,617 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+namespace larus
+{
+
+LarusAudioProcessor::LarusAudioProcessor()
+    : AudioProcessor(BusesProperties()
+                         .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts(*this, nullptr, "LARUS_STATE", createParameterLayout())
+{
+    loadFactoryPreset(0);
+    // Pre-populate Morph Slot A (Outrun Bass) and Slot B (Juno Warm Dream Pad) so XY Morph works immediately!
+    morphSlotA = PresetManager::captureSnapshot(apvts);
+    abSlotA = morphSlotA;
+
+    const auto& all = FactoryPresets::getAll();
+    if (all.size() > 3)
+    {
+        FactoryPresets::applyPreset(all[3], apvts, engine.getWavetableBank());
+        morphSlotB = PresetManager::captureSnapshot(apvts);
+        abSlotB = morphSlotB;
+        FactoryPresets::applyPreset(all[0], apvts, engine.getWavetableBank());
+    }
+    loadMidiLearnConfig();
+}
+
+void LarusAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+{
+    engine.prepare(sampleRate, samplesPerBlock);
+}
+
+void LarusAudioProcessor::releaseResources()
+{
+    engine.reset();
+}
+
+bool LarusAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+{
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+}
+
+void LarusAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    keyboardState.processNextMidiBuffer(midiMessages, 0, buffer.getNumSamples(), true);
+
+    // Process MIDI Learn & mapped Hardware MIDI CC -> APVTS parameters!
+    // In MPE mode, preserve CC #74 (MPE Slide / Timbre) on member channels 2..16 for per-note expression!
+    const bool mpeActive = (apvts.getRawParameterValue(ParamID::mpeEnabled)->load(std::memory_order_relaxed) >= 0.5f);
+    if (!midiMessages.isEmpty())
+    {
+        for (const auto meta : midiMessages)
+        {
+            auto msg = meta.getMessage();
+            if (msg.isController())
+            {
+                int cc = msg.getControllerNumber();
+                int ch = msg.getChannel();
+                if (mpeActive && cc == 74 && ch >= 2)
+                    continue; // Reserve CC #74 on member channels for MPE per-note Slide!
+                if (cc >= 0 && cc < 128 && cc != 1 && cc != 64 && cc != 120 && cc != 123)
+                {
+                    float normVal = static_cast<float>(msg.getControllerValue()) / 127.0f;
+                    if (midiLearnWaiting.load(std::memory_order_acquire))
+                    {
+                        juce::String learnedId;
+                        {
+                            const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+                            learnedId = pendingLearnParamId;
+                            if (learnedId.isNotEmpty())
+                            {
+                                // Clear any previous CC mapped to this param
+                                for (int k = 0; k < 128; ++k)
+                                    if (midiCcParamIds[static_cast<size_t>(k)] == learnedId)
+                                    { midiCcParamIds[static_cast<size_t>(k)].clear(); midiCcParams[static_cast<size_t>(k)] = nullptr; }
+                                midiCcParamIds[static_cast<size_t>(cc)] = learnedId;
+                                midiCcParams[static_cast<size_t>(cc)]   = apvts.getParameter(learnedId);
+                                pendingLearnParamId.clear();
+                            }
+                            midiLearnWaiting.store(false, std::memory_order_release);
+                        }
+                        if (learnedId.isNotEmpty())
+                            juce::MessageManager::callAsync([this]() { saveMidiLearnConfig(); });
+                    }
+                    else
+                    {
+                        juce::RangedAudioParameter* target = nullptr;
+                        {
+                            const juce::SpinLock::ScopedTryLockType sl(midiLearnLock);
+                            if (sl.isLocked()) target = midiCcParams[static_cast<size_t>(cc)];
+                        }
+                        if (target != nullptr)
+                            target->setValueNotifyingHost(normVal);
+                    }
+                }
+            }
+        }
+    }
+
+    double bpm = 120.0;
+    double ppqPos = 0.0;
+    bool hostPlaying = false;
+    if (auto* ph = getPlayHead())
+    {
+        if (auto pos = ph->getPosition())
+        {
+            if (pos->getBpm().hasValue())         bpm = *pos->getBpm();
+            if (pos->getPpqPosition().hasValue()) ppqPos = *pos->getPpqPosition();
+            hostPlaying = pos->getIsPlaying();
+        }
+    }
+
+    engine.renderBlock(buffer, midiMessages, apvts, bpm, ppqPos, hostPlaying);
+}
+
+juce::AudioProcessorEditor* LarusAudioProcessor::createEditor()
+{
+    return new LarusAudioProcessorEditor(*this);
+}
+
+int LarusAudioProcessor::getNumPrograms()
+{
+    return static_cast<int>(FactoryPresets::getAll().size());
+}
+
+int LarusAudioProcessor::getCurrentProgram()
+{
+    const juce::ScopedLock sl(metaLock);
+    return currentPresetIdx;
+}
+
+void LarusAudioProcessor::setCurrentProgram(int index)
+{
+    loadFactoryPreset(index);
+}
+
+const juce::String LarusAudioProcessor::getProgramName(int index)
+{
+    const auto& all = FactoryPresets::getAll();
+    if (index >= 0 && index < static_cast<int>(all.size()))
+        return all[static_cast<size_t>(index)].name;
+    return {};
+}
+
+void LarusAudioProcessor::changeProgramName(int, const juce::String&) {}
+
+void LarusAudioProcessor::pushUndoSnapshot()
+{
+    undoStack.push_back(PresetManager::captureSnapshot(apvts));
+    if (undoStack.size() > 16) undoStack.pop_front();
+    redoStack.clear();
+}
+
+bool LarusAudioProcessor::undo()
+{
+    if (undoStack.empty()) return false;
+    redoStack.push_back(PresetManager::captureSnapshot(apvts));
+    auto prev = undoStack.back();
+    undoStack.pop_back();
+    PresetManager::restoreSnapshot(apvts, prev);
+    return true;
+}
+
+bool LarusAudioProcessor::redo()
+{
+    if (redoStack.empty()) return false;
+    undoStack.push_back(PresetManager::captureSnapshot(apvts));
+    auto next = redoStack.back();
+    redoStack.pop_back();
+    PresetManager::restoreSnapshot(apvts, next);
+    return true;
+}
+
+void LarusAudioProcessor::captureMorphSlotA()
+{
+    morphSlotA = PresetManager::captureSnapshot(apvts);
+}
+
+void LarusAudioProcessor::captureMorphSlotB()
+{
+    morphSlotB = PresetManager::captureSnapshot(apvts);
+}
+
+void LarusAudioProcessor::toggleABCompare()
+{
+    if (!abSlotBActive)
+    {
+        abSlotA = PresetManager::captureSnapshot(apvts);
+        abSlotBActive = true;
+        if (!abSlotB.empty())
+            PresetManager::restoreSnapshot(apvts, abSlotB);
+    }
+    else
+    {
+        abSlotB = PresetManager::captureSnapshot(apvts);
+        abSlotBActive = false;
+        if (!abSlotA.empty())
+            PresetManager::restoreSnapshot(apvts, abSlotA);
+    }
+}
+
+void LarusAudioProcessor::applyXYMorph(float x, float y)
+{
+    PresetManager::applyXYMorph(apvts, morphSlotA, morphSlotB, x, y);
+}
+
+bool LarusAudioProcessor::assignModulation(int modSrc, int modDst, float defaultAmt)
+{
+    if (modSrc <= ModSrc_Off || modDst <= ModDst_None) return false;
+    pushUndoSnapshot();
+
+    // Update existing slot if same src->dst already exists
+    int freeSlot = -1;
+    for (int i = 1; i <= 8; ++i)
+    {
+        int curSrc = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::modSrc(i))->load()));
+        int curDst = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::modDst(i))->load()));
+        if (curSrc == modSrc && curDst == modDst)
+        {
+            if (auto* p = apvts.getParameter(ParamID::modAmt(i)))
+                p->setValueNotifyingHost(p->convertTo0to1(defaultAmt));
+            return true;
+        }
+        if (freeSlot < 0 && (curSrc == ModSrc_Off || curDst == ModDst_None))
+            freeSlot = i;
+    }
+
+    int slot = (freeSlot > 0) ? freeSlot : 8;
+    if (auto* ps = apvts.getParameter(ParamID::modSrc(slot))) ps->setValueNotifyingHost(ps->convertTo0to1(static_cast<float>(modSrc)));
+    if (auto* pd = apvts.getParameter(ParamID::modDst(slot))) pd->setValueNotifyingHost(pd->convertTo0to1(static_cast<float>(modDst)));
+    if (auto* pa = apvts.getParameter(ParamID::modAmt(slot))) pa->setValueNotifyingHost(pa->convertTo0to1(defaultAmt));
+    return true;
+}
+
+void LarusAudioProcessor::loadFactoryPreset(int index)
+{
+    const auto& all = FactoryPresets::getAll();
+    if (index < 0 || index >= static_cast<int>(all.size())) return;
+
+    pushUndoSnapshot();
+    const auto& preset = all[static_cast<size_t>(index)];
+    FactoryPresets::applyPreset(preset, apvts, engine.getWavetableBank());
+
+    const juce::ScopedLock sl(metaLock);
+    currentPresetIdx = index;
+    currentPatchName = preset.name;
+    currentPatchDesc = preset.description;
+    macroNames       = preset.macroNames;
+}
+
+void LarusAudioProcessor::selectSynthModel(int modelIndex, bool loadClassicInit)
+{
+    int clamped = juce::jlimit(0, static_cast<int>(Model_Count) - 1, modelIndex);
+    pushUndoSnapshot();
+
+    if (loadClassicInit)
+    {
+        // Reset cleanly & apply the authentic hardware init patch for this legendary synth!
+        PresetData initP;
+        const auto& prof = getSynthModelProfile(clamped);
+        initP.name        = juce::String(prof.name) + " Init";
+        initP.category    = prof.name;
+        initP.description = prof.tagline;
+        initP.params      = getClassicInitParams(clamped);
+        FactoryPresets::applyPreset(initP, apvts, engine.getWavetableBank());
+
+        const juce::ScopedLock sl(metaLock);
+        currentPatchName = initP.name;
+        currentPatchDesc = initP.description;
+        macroNames       = { "TONE", "MOD", "WARMTH", "SPACE" };
+    }
+    else
+    {
+        if (auto* p = apvts.getParameter(ParamID::synthModel))
+            p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(clamped)));
+    }
+}
+
+int LarusAudioProcessor::getActiveSynthModel() const noexcept
+{
+    if (auto* v = apvts.getRawParameterValue(ParamID::synthModel))
+        return juce::jlimit(0, static_cast<int>(Model_Count) - 1, static_cast<int>(std::round(v->load(std::memory_order_relaxed))));
+    return 0;
+}
+
+bool LarusAudioProcessor::applyAIPatchJson(const juce::var& json, juce::String& outName, juce::String& outDesc, bool preserveExistingState)
+{
+    pushUndoSnapshot();
+    // Save pre-AI state into A/B compare slot so user can instantly A/B compare old vs AI!
+    if (!abSlotBActive) abSlotA = PresetManager::captureSnapshot(apvts);
+    else abSlotB = PresetManager::captureSnapshot(apvts);
+
+    bool ok = FactoryPresets::applyFromJson(json, apvts, engine.getWavetableBank(), outName, outDesc, preserveExistingState);
+    if (ok)
+    {
+        // Apply AI-drawn Custom MSEG LFO curves (customLfo1 / customLfo2 / customLfo3) -> sets LFO shape to 8 (Custom Draw)!
+        for (int l = 0; l < 3; ++l)
+        {
+            juce::var lfoArr = json.getProperty("customLfo" + juce::String(l + 1), juce::var());
+            if (lfoArr.isArray() && lfoArr.size() >= 2)
+            {
+                const int n = std::min(32, lfoArr.size());
+                bool hasNegative = false;
+                for (int i = 0; i < n; ++i)
+                    if (static_cast<double>(lfoArr[i]) < -0.001) { hasNegative = true; break; }
+
+                std::vector<CustomLfoCurve::Point> pts;
+                pts.reserve(static_cast<size_t>(n));
+                for (int i = 0; i < n; ++i)
+                {
+                    float raw = static_cast<float>(static_cast<double>(lfoArr[i]));
+                    float y01 = hasNegative ? (juce::jlimit(-1.0f, 1.0f, raw) * 0.5f + 0.5f) : juce::jlimit(0.0f, 1.0f, raw);
+                    float x01 = static_cast<float>(i) / static_cast<float>(n - 1);
+                    pts.push_back({ x01, y01 });
+                }
+                engine.getCustomLfoCurve(l).setPoints(std::move(pts));
+                if (auto* sp = apvts.getParameter(ParamID::lfoShape(l + 1)))
+                    sp->setValueNotifyingHost(sp->convertTo0to1(8.0f));
+            }
+        }
+
+        const juce::ScopedLock sl(metaLock);
+        currentPatchName = outName;
+        currentPatchDesc = outDesc;
+        if (!preserveExistingState)
+            macroNames = { "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4" };
+        auto mNames = json.getProperty("macroNames", juce::var());
+        if (mNames.isArray())
+        {
+            for (int i = 0; i < std::min(4, mNames.size()); ++i)
+            {
+                juce::String mn = mNames[i].toString().trim().toUpperCase().substring(0, 10);
+                if (mn.isNotEmpty())
+                    macroNames[static_cast<size_t>(i)] = mn;
+            }
+        }
+    }
+    return ok;
+}
+
+void LarusAudioProcessor::clearModulationsForDest(int modDst)
+{
+    if (modDst <= ModDst_None) return;
+    for (int i = 1; i <= 8; ++i)
+    {
+        int dst = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::modDst(i))->load()));
+        if (dst == modDst)
+        {
+            if (auto* p = apvts.getParameter(ParamID::modSrc(i))) p->setValueNotifyingHost(0.0f);
+            if (auto* p = apvts.getParameter(ParamID::modDst(i))) p->setValueNotifyingHost(0.0f);
+            if (auto* p = apvts.getParameter(ParamID::modAmt(i))) p->setValueNotifyingHost(p->convertTo0to1(0.0f));
+        }
+    }
+}
+
+void LarusAudioProcessor::mutatePatch(float amount01)
+{
+    pushUndoSnapshot();
+    PresetManager::mutateCurrentPatch(apvts, amount01);
+}
+
+void LarusAudioProcessor::hybridizeMorphSlots()
+{
+    if (morphSlotA.empty() || morphSlotB.empty()) return;
+    pushUndoSnapshot();
+    PresetManager::hybridizeSlots(apvts, morphSlotA, morphSlotB);
+}
+
+juce::String LarusAudioProcessor::getMacroName(int idx) const
+{
+    if (idx < 0 || idx >= 4) return "MACRO";
+    const juce::ScopedLock sl(metaLock);
+    return macroNames[static_cast<size_t>(idx)];
+}
+
+void LarusAudioProcessor::setMacroName(int idx, const juce::String& name)
+{
+    if (idx < 0 || idx >= 4) return;
+    const juce::ScopedLock sl(metaLock);
+    macroNames[static_cast<size_t>(idx)] = name.trim().isNotEmpty() ? name.trim().toUpperCase().substring(0, 10)
+                                                                    : ("MACRO " + juce::String(idx + 1));
+}
+
+void LarusAudioProcessor::startMidiLearn(const juce::String& paramId)
+{
+    const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+    pendingLearnParamId = paramId;
+    midiLearnWaiting.store(paramId.isNotEmpty(), std::memory_order_release);
+}
+
+void LarusAudioProcessor::cancelMidiLearn()
+{
+    const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+    pendingLearnParamId.clear();
+    midiLearnWaiting.store(false, std::memory_order_release);
+}
+
+void LarusAudioProcessor::clearMidiLearnForParam(const juce::String& paramId)
+{
+    {
+        const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+        for (int k = 0; k < 128; ++k)
+        {
+            if (midiCcParamIds[static_cast<size_t>(k)] == paramId)
+            {
+                midiCcParamIds[static_cast<size_t>(k)].clear();
+                midiCcParams[static_cast<size_t>(k)] = nullptr;
+            }
+        }
+    }
+    saveMidiLearnConfig();
+}
+
+int LarusAudioProcessor::getMidiLearnCCForParam(const juce::String& paramId) const
+{
+    const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+    for (int k = 0; k < 128; ++k)
+        if (midiCcParamIds[static_cast<size_t>(k)] == paramId)
+            return k;
+    return -1;
+}
+
+juce::String LarusAudioProcessor::getMidiLearnPendingParam() const
+{
+    const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+    return pendingLearnParamId;
+}
+
+static juce::File getMidiLearnConfigFile()
+{
+    auto dir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Larus");
+    dir.createDirectory();
+    return dir.getChildFile("midi_learn.json");
+}
+
+void LarusAudioProcessor::saveMidiLearnConfig()
+{
+    auto* obj = new juce::DynamicObject();
+    {
+        const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+        for (int k = 0; k < 128; ++k)
+            if (midiCcParamIds[static_cast<size_t>(k)].isNotEmpty())
+                obj->setProperty(juce::String(k), midiCcParamIds[static_cast<size_t>(k)]);
+    }
+    getMidiLearnConfigFile().replaceWithText(juce::JSON::toString(juce::var(obj), true));
+}
+
+void LarusAudioProcessor::loadMidiLearnConfig()
+{
+    auto f = getMidiLearnConfigFile();
+    if (!f.existsAsFile()) return;
+    auto parsed = juce::JSON::parse(f.loadFileAsString());
+    if (auto* obj = parsed.getDynamicObject())
+    {
+        const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+        for (const auto& prop : obj->getProperties())
+        {
+            int cc = prop.name.toString().getIntValue();
+            juce::String pid = prop.value.toString();
+            if (cc >= 0 && cc < 128 && pid.isNotEmpty())
+            {
+                if (auto* p = apvts.getParameter(pid))
+                {
+                    midiCcParamIds[static_cast<size_t>(cc)] = pid;
+                    midiCcParams[static_cast<size_t>(cc)]   = p;
+                }
+            }
+        }
+    }
+}
+
+bool LarusAudioProcessor::applyAIArpJson(const juce::var& json, juce::String& outName)
+{
+    if (!json.isObject()) return false;
+    outName = json.getProperty("name", "AI Arp Pattern").toString();
+
+    auto setP = [&](const char* id, const char* key)
+    {
+        if (json.hasProperty(key))
+        {
+            if (auto* p = apvts.getParameter(id))
+            {
+                float v = static_cast<float>(static_cast<double>(json.getProperty(key, 0.0)));
+                p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(v)));
+            }
+        }
+    };
+    if (auto* p = apvts.getParameter(ParamID::arpOn)) p->setValueNotifyingHost(1.0f);
+    setP(ParamID::arpMode,    "arp_mode");
+    setP(ParamID::arpRate,    "arp_rate");
+    setP(ParamID::arpOctaves, "arp_octaves");
+    setP(ParamID::arpGate,    "arp_gate");
+    setP(ParamID::arpSwing,   "arp_swing");
+
+    auto stepsVar = json.getProperty("steps", juce::var());
+    if (stepsVar.isArray())
+    {
+        for (int i = 0; i < std::min(ArpChordEngine::kNumSteps, stepsVar.size()); ++i)
+        {
+            auto s = stepsVar[i];
+            if (!s.isObject()) continue;
+            ArpChordEngine::Step st;
+            st.active         = static_cast<bool>(s.getProperty("active", true));
+            st.semitoneOffset = juce::jlimit(-12, 12, static_cast<int>(s.getProperty("semi", 0)));
+            st.velocity       = juce::jlimit(0.15f, 1.0f, static_cast<float>(static_cast<double>(s.getProperty("vel", 0.85))));
+            st.accent         = static_cast<bool>(s.getProperty("accent", false));
+            engine.getArpEngine().setStep(i, st);
+        }
+        return true;
+    }
+    return false;
+}
+
+bool LarusAudioProcessor::saveUserPreset(const juce::String& name, const juce::String& category, const juce::String& tags)
+{
+    return PresetManager::saveUserPreset(name, category, tags, getCurrentPatchDescription(),
+                                         false, apvts, engine.getWavetableBank(), engine.getArpEngine());
+}
+
+bool LarusAudioProcessor::loadUserPreset(const juce::File& file, juce::String& outName, juce::String& outDesc)
+{
+    pushUndoSnapshot();
+    bool ok = PresetManager::loadUserPreset(file, apvts, engine.getWavetableBank(), engine.getArpEngine(), outName, outDesc);
+    if (ok)
+    {
+        const juce::ScopedLock sl(metaLock);
+        currentPatchName = outName;
+        currentPatchDesc = outDesc;
+        macroNames = { "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4" };
+    }
+    return ok;
+}
+
+juce::String LarusAudioProcessor::exportCurrentPatchJson()
+{
+    return juce::JSON::toString(
+        FactoryPresets::serializeCurrentStateToJson(apvts, engine.getWavetableBank(), getCurrentPatchName()),
+        false);
+}
+
+juce::String LarusAudioProcessor::getCurrentPatchName() const
+{
+    const juce::ScopedLock sl(metaLock);
+    return currentPatchName;
+}
+
+juce::String LarusAudioProcessor::getCurrentPatchDescription() const
+{
+    const juce::ScopedLock sl(metaLock);
+    return currentPatchDesc;
+}
+
+void LarusAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
+{
+    auto state = apvts.copyState();
+    {
+        const juce::ScopedLock sl(metaLock);
+        state.setProperty("patchName", currentPatchName, nullptr);
+        state.setProperty("patchDesc", currentPatchDesc, nullptr);
+    }
+
+    auto vecToCsv = [](const std::vector<float>& v)
+    {
+        juce::StringArray arr;
+        for (float f : v) arr.add(juce::String(f, 4));
+        return arr.joinIntoString(",");
+    };
+    state.setProperty("customAStart", vecToCsv(engine.getWavetableBank().getCustomHarmonicsStart(0)), nullptr);
+    state.setProperty("customAEnd",   vecToCsv(engine.getWavetableBank().getCustomHarmonicsEnd(0)), nullptr);
+    state.setProperty("customBStart", vecToCsv(engine.getWavetableBank().getCustomHarmonicsStart(1)), nullptr);
+    state.setProperty("customBEnd",   vecToCsv(engine.getWavetableBank().getCustomHarmonicsEnd(1)), nullptr);
+
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    copyXmlToBinary(*xml, destData);
+}
+
+void LarusAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
+{
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
+    if (xml && xml->hasTagName(apvts.state.getType()))
+    {
+        auto tree = juce::ValueTree::fromXml(*xml);
+        apvts.replaceState(tree);
+
+        {
+            const juce::ScopedLock sl(metaLock);
+            currentPatchName = tree.getProperty("patchName", "Loaded Patch").toString();
+            currentPatchDesc = tree.getProperty("patchDesc", "").toString();
+        }
+
+        auto csvToVec = [](const juce::String& csv)
+        {
+            std::vector<float> v;
+            juce::StringArray tokens;
+            tokens.addTokens(csv, ",", "");
+            for (const auto& t : tokens)
+                if (t.isNotEmpty()) v.push_back(t.getFloatValue());
+            return v;
+        };
+        auto a0 = csvToVec(tree.getProperty("customAStart", "").toString());
+        auto a1 = csvToVec(tree.getProperty("customAEnd", "").toString());
+        if (!a0.empty()) engine.getWavetableBank().setCustomHarmonics(0, a0, a1.empty() ? a0 : a1);
+
+        auto b0 = csvToVec(tree.getProperty("customBStart", "").toString());
+        auto b1 = csvToVec(tree.getProperty("customBEnd", "").toString());
+        if (!b0.empty()) engine.getWavetableBank().setCustomHarmonics(1, b0, b1.empty() ? b0 : b1);
+    }
+}
+
+} // namespace larus
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new larus::LarusAudioProcessor();
+}

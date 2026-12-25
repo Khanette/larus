@@ -1,0 +1,34 @@
+# Build artifacts & compiled binaries
+build/
+out/
+dist/
+*.exe
+*.dll
+*.vst3
+*.lib
+*.exp
+*.pdb
+*.obj
+*.zip
+
+# Third-party SDKs (JUCE 8 fetched automatically via CMake FetchContent if missing)
+third_party/
+
+# IDE & OS clutter
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+*.filters
+CMakeUserPresets.json
+.DS_Store
+Thumbs.db
+
+# Never commit local API keys, user presets or logs!
+*config*.json
+*gemini*.json
+*.laruspreset
+*.log

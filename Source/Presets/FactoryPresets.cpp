@@ -1,0 +1,1381 @@
+#include "FactoryPresets.h"
+#include "../DSP/Parameters.h"
+
+namespace larus
+{
+
+const std::vector<PresetData>& FactoryPresets::getAll()
+{
+    static const std::vector<PresetData> presets = []()
+    {
+        std::vector<PresetData> list;
+
+        // 1. Clean Neon Outrun Bass (Analog VA)
+        {
+            PresetData p;
+            p.name = "Neon Outrun Bass";
+            p.category = "Analog Bass";
+            p.description = "Clean, punchy 80s analog saw/pulse bass with tight filter pluck & pure sine sub.";
+            p.params = {
+                {"poly_mode", 1.0f}, {"glide_time", 0.03f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 3.0f}, {"osca_detune", 0.16f}, {"osca_oct", -1.0f}, {"osca_level", 0.72f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.92f}, {"oscb_unison", 1.0f}, {"oscb_oct", -1.0f}, {"oscb_level", 0.40f},
+                {"sub_on", 1.0f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.45f}, {"sub_direct", 1.0f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 360.0f}, {"flt_res", 0.18f}, {"flt_drive", 0.08f}, {"flt_fat", 0.25f}, {"flt_keytrack", 0.35f},
+                {"env1_attack", 0.004f}, {"env1_decay", 0.34f}, {"env1_sustain", 0.68f}, {"env1_release", 0.18f},
+                {"env2_attack", 0.003f}, {"env2_decay", 0.22f}, {"env2_sustain", 0.10f}, {"env2_release", 0.14f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.56f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.45f}, {"fx_chorus_depth", 0.28f}, {"fx_chorus_mix", 0.18f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.32f}, {"fx_reverb_mix", 0.08f},
+                {"fx_eq_on", 1.0f}, {"fx_eq_low", 2.5f}, {"fx_eq_mid", -0.5f}, {"fx_eq_high", 1.5f}
+            };
+            list.push_back(p);
+        }
+
+        // 2. DX7 Neon Electric Piano (FM Synth)
+        {
+            PresetData p;
+            p.name = "DX7 Neon E-Piano";
+            p.category = "FM Keys";
+            p.description = "Crystal-clear 80s FM tine electric piano with silky bell attack and lush stereo chorus.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 2.0f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.24f}, {"osca_unison", 1.0f}, {"osca_level", 0.72f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 2.0f}, {"oscb_wt", 7.0f}, {"oscb_wt_pos", 0.18f}, {"oscb_unison", 2.0f}, {"oscb_detune", 0.08f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.24f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 6200.0f}, {"flt_res", 0.05f}, {"flt_drive", 0.0f},
+                {"env1_attack", 0.003f}, {"env1_decay", 1.65f}, {"env1_sustain", 0.22f}, {"env1_release", 0.65f},
+                {"env2_attack", 0.002f}, {"env2_decay", 0.32f}, {"env2_sustain", 0.05f}, {"env2_release", 0.30f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 1.0f}, {"mod1_amt", 0.42f},
+                {"mod2_src", 7.0f}, {"mod2_dst", 1.0f}, {"mod2_amt", 0.22f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.55f}, {"fx_chorus_depth", 0.40f}, {"fx_chorus_mix", 0.30f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.36f}, {"fx_delay_time_r", 0.24f}, {"fx_delay_fb", 0.28f}, {"fx_delay_mix", 0.15f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.64f}, {"fx_reverb_damp", 0.42f}, {"fx_reverb_mix", 0.26f}
+            };
+            list.push_back(p);
+        }
+
+        // 3. Midnight Acoustic Harp (Physical Pluck)
+        {
+            PresetData p;
+            p.name = "Midnight Acoustic Harp";
+            p.category = "Physical";
+            p.description = "Natural Karplus-Strong physical modeled harp & acoustic string pluck with warm hall reverb.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 3.0f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.72f}, {"osca_warp_amt", 0.28f}, {"osca_level", 0.80f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.0f}, {"oscb_unison", 2.0f}, {"oscb_detune", 0.08f}, {"oscb_level", 0.16f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 9500.0f}, {"flt_res", 0.05f}, {"flt_drive", 0.0f},
+                {"env1_attack", 0.002f}, {"env1_decay", 2.40f}, {"env1_sustain", 0.0f}, {"env1_release", 1.40f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.35f}, {"fx_chorus_depth", 0.25f}, {"fx_chorus_mix", 0.16f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.38f}, {"fx_delay_time_r", 0.26f}, {"fx_delay_fb", 0.34f}, {"fx_delay_mix", 0.22f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.78f}, {"fx_reverb_damp", 0.35f}, {"fx_reverb_mix", 0.36f}
+            };
+            list.push_back(p);
+        }
+
+        // 4. Juno Warm Dream Pad (Analog VA)
+        {
+            PresetData p;
+            p.name = "Juno Warm Dream Pad";
+            p.category = "Analog Pad";
+            p.description = "Silky Vangelis/Juno-106 analog synthwave pad with gentle PWM drift and wide cosmic reverb.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.70f}, {"osca_unison", 5.0f}, {"osca_detune", 0.26f}, {"osca_width", 0.90f}, {"osca_level", 0.62f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.98f}, {"oscb_warp_mode", 4.0f}, {"oscb_warp_amt", 0.38f}, {"oscb_unison", 3.0f}, {"oscb_detune", 0.22f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.32f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 980.0f}, {"flt_res", 0.14f}, {"flt_drive", 0.0f}, {"flt_fat", 0.20f},
+                {"env1_attack", 0.75f}, {"env1_decay", 1.50f}, {"env1_sustain", 0.82f}, {"env1_release", 2.20f},
+                {"env2_attack", 0.95f}, {"env2_decay", 1.80f}, {"env2_sustain", 0.50f}, {"env2_release", 1.80f},
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 0.35f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.42f},
+                {"mod2_src", 4.0f}, {"mod2_dst", 7.0f}, {"mod2_amt", 0.30f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.38f}, {"fx_chorus_depth", 0.55f}, {"fx_chorus_mix", 0.45f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.45f}, {"fx_delay_time_r", 0.32f}, {"fx_delay_fb", 0.36f}, {"fx_delay_mix", 0.20f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_damp", 0.32f}, {"fx_reverb_mix", 0.45f}
+            };
+            list.push_back(p);
+        }
+
+        // 5. Cathedral Neon Organ (Additive / Organ)
+        {
+            PresetData p;
+            p.name = "Cathedral Neon Organ";
+            p.category = "Additive";
+            p.description = "Warm additive drawbar organ with rotary-like chorus shimmer and smooth hall acoustics.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 4.0f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.68f}, {"osca_unison", 2.0f}, {"osca_detune", 0.10f}, {"osca_level", 0.72f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 4.0f}, {"oscb_wt", 7.0f}, {"oscb_wt_pos", 0.45f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.25f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 5400.0f}, {"flt_res", 0.08f},
+                {"env1_attack", 0.012f}, {"env1_decay", 0.25f}, {"env1_sustain", 0.90f}, {"env1_release", 0.22f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 1.40f}, {"fx_chorus_depth", 0.35f}, {"fx_chorus_mix", 0.35f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.72f}, {"fx_reverb_mix", 0.30f}
+            };
+            list.push_back(p);
+        }
+
+        // 6. Hyperwave Super Lead (Wavetable)
+        {
+            PresetData p;
+            p.name = "Hyperwave Super Lead";
+            p.category = "Wavetable Lead";
+            p.description = "Crystal-clean band-limited supersaw wavetable lead with stereo ping-pong delay.";
+            p.params = {
+                {"poly_mode", 0.0f}, {"glide_time", 0.05f},
+                {"osca_on", 1.0f}, {"osca_engine", 1.0f}, {"osca_wt", 2.0f}, {"osca_wt_pos", 0.48f}, {"osca_unison", 6.0f}, {"osca_detune", 0.26f}, {"osca_width", 0.85f}, {"osca_level", 0.72f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 1.0f}, {"oscb_wt", 1.0f}, {"oscb_wt_pos", 0.30f}, {"oscb_unison", 2.0f}, {"oscb_detune", 0.14f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.32f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 5600.0f}, {"flt_res", 0.14f}, {"flt_drive", 0.06f},
+                {"env1_attack", 0.008f}, {"env1_decay", 0.35f}, {"env1_sustain", 0.85f}, {"env1_release", 0.40f},
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 5.0f},
+                {"mod1_src", 4.0f}, {"mod1_dst", 3.0f}, {"mod1_amt", 0.012f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.25f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.25f}, {"fx_delay_fb", 0.36f}, {"fx_delay_mix", 0.26f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.68f}, {"fx_reverb_mix", 0.26f}
+            };
+            list.push_back(p);
+        }
+
+        // 7. Solaris Crystal Bell (FM Synth)
+        {
+            PresetData p;
+            p.name = "Solaris Crystal Bell";
+            p.category = "FM Bell";
+            p.description = "Sparkling clean FM glass bells with shimmer overtones and dreamy echo.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 2.0f}, {"osca_wt", 3.0f}, {"osca_wt_pos", 0.42f}, {"osca_unison", 2.0f}, {"osca_detune", 0.10f}, {"osca_level", 0.68f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 4.0f}, {"oscb_wt", 2.0f}, {"oscb_wt_pos", 0.72f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.32f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 9000.0f}, {"flt_res", 0.06f},
+                {"env1_attack", 0.002f}, {"env1_decay", 1.80f}, {"env1_sustain", 0.05f}, {"env1_release", 1.50f},
+                {"env2_attack", 0.002f}, {"env2_decay", 0.45f}, {"env2_sustain", 0.0f}, {"env2_release", 0.50f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 1.0f}, {"mod1_amt", 0.35f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.28f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.42f}, {"fx_delay_time_r", 0.28f}, {"fx_delay_fb", 0.42f}, {"fx_delay_mix", 0.28f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.82f}, {"fx_reverb_mix", 0.42f}
+            };
+            list.push_back(p);
+        }
+
+        // 8. Celestial Choir & Flute (Additive)
+        {
+            PresetData p;
+            p.name = "Celestial Choir Flute";
+            p.category = "Additive Pad";
+            p.description = "Ethereal additive vocal choir blended with soft flute harmonics & airy breath.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 4.0f}, {"osca_wt", 1.0f}, {"osca_wt_pos", 0.62f}, {"osca_unison", 4.0f}, {"osca_detune", 0.20f}, {"osca_level", 0.65f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 4.0f}, {"oscb_wt", 4.0f}, {"oscb_wt_pos", 0.70f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.30f},
+                {"noise_on", 1.0f}, {"noise_type", 4.0f}, {"noise_level", 0.08f}, {"noise_pitch", 0.60f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.10f},
+                {"env1_attack", 0.45f}, {"env1_decay", 1.20f}, {"env1_sustain", 0.85f}, {"env1_release", 1.60f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.35f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.88f}, {"fx_reverb_mix", 0.48f}
+            };
+            list.push_back(p);
+        }
+
+        // 9. Laser Kalimba Pluck (Physical + FM Hybrid)
+        {
+            PresetData p;
+            p.name = "Laser Kalimba Pluck";
+            p.category = "Hybrid Pluck";
+            p.description = "Physical waveguide kalimba layered with crisp FM mallet transient for melodic arps.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 3.0f}, {"osca_wt", 3.0f}, {"osca_wt_pos", 0.58f}, {"osca_warp_amt", 0.18f}, {"osca_level", 0.74f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 2.0f}, {"oscb_wt", 2.0f}, {"oscb_wt_pos", 0.25f}, {"oscb_level", 0.34f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 4200.0f}, {"flt_res", 0.12f},
+                {"env1_attack", 0.002f}, {"env1_decay", 0.55f}, {"env1_sustain", 0.0f}, {"env1_release", 0.45f},
+                {"env2_attack", 0.001f}, {"env2_decay", 0.15f}, {"env2_sustain", 0.0f}, {"env2_release", 0.15f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.40f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.30f}, {"fx_delay_time_r", 0.20f}, {"fx_delay_fb", 0.40f}, {"fx_delay_mix", 0.30f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.65f}, {"fx_reverb_mix", 0.28f}
+            };
+            list.push_back(p);
+        }
+
+        // 10. Cyberpunk Reese (Wavetable Bass)
+        {
+            PresetData p;
+            p.name = "Cyberpunk Reese";
+            p.category = "Wavetable Bass";
+            p.description = "Controlled, rich moving neuro Reese bass with warm tape saturation & clean sub.";
+            p.params = {
+                {"poly_mode", 2.0f}, {"glide_time", 0.12f},
+                {"osca_on", 1.0f}, {"osca_engine", 1.0f}, {"osca_wt", 5.0f}, {"osca_wt_pos", 0.38f}, {"osca_unison", 5.0f}, {"osca_detune", 0.36f}, {"osca_oct", -1.0f}, {"osca_level", 0.72f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 1.0f}, {"oscb_wt", 4.0f}, {"oscb_wt_pos", 0.28f}, {"oscb_unison", 3.0f}, {"oscb_detune", 0.25f}, {"oscb_oct", -1.0f}, {"oscb_level", 0.42f},
+                {"sub_on", 1.0f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.48f}, {"sub_direct", 1.0f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 680.0f}, {"flt_res", 0.30f}, {"flt_drive", 0.24f}, {"flt_fat", 0.35f},
+                {"env1_attack", 0.015f}, {"env1_decay", 0.50f}, {"env1_sustain", 0.88f}, {"env1_release", 0.25f},
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 0.45f},
+                {"mod1_src", 4.0f}, {"mod1_dst", 1.0f}, {"mod1_amt", 0.38f},
+                {"mod2_src", 4.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.22f},
+                {"fx_dist_on", 1.0f}, {"fx_dist_type", 1.0f}, {"fx_dist_drive", 0.32f}, {"fx_dist_mix", 0.35f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.24f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.40f}, {"fx_reverb_mix", 0.12f}
+            };
+            list.push_back(p);
+        }
+
+        // 11. Acid Neon 303 (Analog VA)
+        {
+            PresetData p;
+            p.name = "Acid Neon 303";
+            p.category = "Acid";
+            p.description = "Classic resonant TB-303 squelchy analog acid bass line with glide & tempo delay.";
+            p.params = {
+                {"poly_mode", 2.0f}, {"glide_time", 0.08f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 1.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.78f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 240.0f}, {"flt_res", 0.72f}, {"flt_drive", 0.28f}, {"flt_fat", 0.30f},
+                {"env1_attack", 0.002f}, {"env1_decay", 0.24f}, {"env1_sustain", 0.22f}, {"env1_release", 0.12f},
+                {"env2_attack", 0.002f}, {"env2_decay", 0.20f}, {"env2_sustain", 0.05f}, {"env2_release", 0.10f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.66f},
+                {"fx_dist_on", 1.0f}, {"fx_dist_type", 0.0f}, {"fx_dist_drive", 0.30f}, {"fx_dist_mix", 0.32f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.25f}, {"fx_delay_time_r", 0.375f}, {"fx_delay_fb", 0.42f}, {"fx_delay_mix", 0.26f}
+            };
+            list.push_back(p);
+        }
+
+        // 12. Init Clean Analog (kept at index 11!)
+        {
+            PresetData p;
+            p.name = "Init Clean Analog";
+            p.category = "Init";
+            p.description = "Crystal-clean single analog saw oscillator with zero FX for starting from scratch.";
+            p.params = {
+                {"poly_mode", 0.0f}, {"glide_time", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 1.0f}, {"osca_level", 0.70f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 16000.0f}, {"flt_res", 0.0f}, {"flt_drive", 0.0f},
+                {"env1_attack", 0.005f}, {"env1_decay", 0.30f}, {"env1_sustain", 0.85f}, {"env1_release", 0.25f}
+            };
+            list.push_back(p);
+        }
+
+        // 13. Blade Runner Shimmer Brass (Analog + Shimmer + Vintage Drift)
+        {
+            PresetData p;
+            p.name = "Blade Runner CS-80";
+            p.category = "Cinematic Brass";
+            p.description = "Iconic sweeping Vangelis CS-80 analog brass with vintage drift & +1 oct shimmer reverb.";
+            p.macroNames = { "BRASS", "DRIFT", "SHIMMER", "SPACE" };
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.45f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 4.0f}, {"osca_detune", 0.24f}, {"osca_level", 0.68f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.68f}, {"oscb_unison", 2.0f}, {"oscb_oct", -1.0f}, {"oscb_level", 0.36f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 720.0f}, {"flt_res", 0.16f}, {"flt_keytrack", 0.40f},
+                {"env1_attack", 0.28f}, {"env1_decay", 1.40f}, {"env1_sustain", 0.84f}, {"env1_release", 2.10f},
+                {"env2_attack", 0.45f}, {"env2_decay", 1.60f}, {"env2_sustain", 0.48f}, {"env2_release", 1.50f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.52f},
+                {"mod5_src", 9.0f}, {"mod5_dst", 11.0f}, {"mod5_amt", 0.45f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.32f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.88f}, {"fx_reverb_mix", 0.42f},
+                {"fx_shimmer_on", 1.0f}, {"fx_shimmer_amt", 0.55f}, {"fx_shimmer_tone", 0.62f}, {"fx_shimmer_mix", 0.30f}
+            };
+            list.push_back(p);
+        }
+
+        // 14. Sunset VHS Lo-Fi Keys (FM + VHS Tape 1984)
+        {
+            PresetData p;
+            p.name = "VHS 1984 Lo-Fi Keys";
+            p.category = "Lo-Fi VHS";
+            p.description = "Warm nostalgic Rhodes keys drenched in 1984 VHS tape wow, flutter, and gentle drift.";
+            p.macroNames = { "TINE", "WOW", "FILTER", "ROOM" };
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.55f},
+                {"osca_on", 1.0f}, {"osca_engine", 2.0f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.22f}, {"osca_level", 0.72f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.30f}, {"oscb_level", 0.24f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.08f},
+                {"env1_attack", 0.008f}, {"env1_decay", 1.45f}, {"env1_sustain", 0.32f}, {"env1_release", 0.75f},
+                {"fx_vhs_on", 1.0f}, {"fx_vhs_wow", 0.55f}, {"fx_vhs_flutter", 0.38f}, {"fx_vhs_age", 0.48f}, {"fx_vhs_mix", 0.72f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.56f}, {"fx_reverb_mix", 0.26f}
+            };
+            list.push_back(p);
+        }
+
+        // 15. Granular Aurora Cloud (Engine 5 Granular + Shimmer)
+        {
+            PresetData p;
+            p.name = "Granular Aurora Cloud";
+            p.category = "Granular Ambient";
+            p.description = "Ethereal crystalline granular texture cloud floating through +1 octave shimmer space.";
+            p.macroNames = { "SCAN", "GRAIN", "CUTOFF", "SHIMMER" };
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.25f},
+                {"osca_on", 1.0f}, {"osca_engine", 5.0f}, {"osca_wt_pos", 0.35f}, {"osca_detune", 0.32f}, {"osca_width", 0.95f}, {"osca_warp_amt", 0.35f}, {"osca_level", 0.74f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 5.0f}, {"oscb_wt_pos", 0.65f}, {"oscb_detune", 0.28f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.38f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 5200.0f}, {"flt_res", 0.10f},
+                {"env1_attack", 1.10f}, {"env1_decay", 2.00f}, {"env1_sustain", 0.85f}, {"env1_release", 2.80f},
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 0.18f},
+                {"mod1_src", 4.0f}, {"mod1_dst", 1.0f}, {"mod1_amt", 0.38f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.90f}, {"fx_reverb_mix", 0.45f},
+                {"fx_shimmer_on", 1.0f}, {"fx_shimmer_amt", 0.65f}, {"fx_shimmer_tone", 0.70f}, {"fx_shimmer_mix", 0.42f}
+            };
+            list.push_back(p);
+        }
+
+        // 16. Synthwave Sidechain Chords (Chord Unison + Sidechain Pump!)
+        {
+            PresetData p;
+            p.name = "Neon Pump Chords";
+            p.category = "Synthwave";
+            p.description = "Tempo-synced 1/4 sidechain-pumping minor chord stack with crisp OTT & Juno chorus.";
+            p.macroNames = { "BRIGHT", "PUMP", "WIDTH", "VERB" };
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.22f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.68f}, {"osca_unison", 5.0f}, {"osca_unison_mode", 4.0f}, {"osca_detune", 0.22f}, {"osca_width", 0.92f}, {"osca_level", 0.68f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 3600.0f}, {"flt_res", 0.14f},
+                {"env1_attack", 0.015f}, {"env1_decay", 0.60f}, {"env1_sustain", 0.82f}, {"env1_release", 0.55f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.32f},
+                {"fx_ott_on", 1.0f}, {"fx_ott_depth", 0.35f}, {"fx_ott_mix", 0.30f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.68f}, {"fx_reverb_mix", 0.28f},
+                {"fx_pump_on", 1.0f}, {"fx_pump_depth", 0.72f}, {"fx_pump_rate", 0.0f}, {"fx_pump_shape", 0.48f}
+            };
+            list.push_back(p);
+        }
+
+        // 17. Power Fifth Rave Stack (Chord Unison Power + OTT)
+        {
+            PresetData p;
+            p.name = "Cyber Rave 5th Stack";
+            p.category = "Wavetable Lead";
+            p.description = "Massive 1-finger power-chord unison supersaw stack with OTT punch and delay.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 1.0f}, {"osca_wt", 2.0f}, {"osca_wt_pos", 0.55f}, {"osca_unison", 6.0f}, {"osca_unison_mode", 3.0f}, {"osca_detune", 0.28f}, {"osca_width", 0.95f}, {"osca_level", 0.68f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 7800.0f}, {"flt_res", 0.12f},
+                {"env1_attack", 0.004f}, {"env1_decay", 0.45f}, {"env1_sustain", 0.75f}, {"env1_release", 0.32f},
+                {"fx_ott_on", 1.0f}, {"fx_ott_depth", 0.45f}, {"fx_ott_mix", 0.38f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.25f}, {"fx_delay_time_r", 0.375f}, {"fx_delay_mix", 0.22f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.64f}, {"fx_reverb_mix", 0.25f}
+            };
+            list.push_back(p);
+        }
+
+        // 18. Prophet-5 Warm Poly (Analog VA + Vintage Drift)
+        {
+            PresetData p;
+            p.name = "Prophet-5 Vintage Poly";
+            p.category = "Analog Keys";
+            p.description = "Authentic 1978 dual-oscillator analog poly synth with organic per-voice vintage drift.";
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.60f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 2.0f}, {"osca_detune", 0.14f}, {"osca_level", 0.65f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.92f}, {"oscb_fine", 6.0f}, {"oscb_level", 0.42f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 1450.0f}, {"flt_res", 0.20f}, {"flt_keytrack", 0.45f},
+                {"env1_attack", 0.012f}, {"env1_decay", 0.85f}, {"env1_sustain", 0.62f}, {"env1_release", 0.65f},
+                {"env2_attack", 0.010f}, {"env2_decay", 0.55f}, {"env2_sustain", 0.18f}, {"env2_release", 0.45f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.44f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.28f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.58f}, {"fx_reverb_mix", 0.22f}
+            };
+            list.push_back(p);
+        }
+
+        // 19. Subterranean Moog Bass (Analog VA)
+        {
+            PresetData p;
+            p.name = "Minimoog Sub Fat Bass";
+            p.category = "Analog Bass";
+            p.description = "Deep, rounded 3-oscillator style Moog bass with clean sine sub & zero buzz.";
+            p.params = {
+                {"poly_mode", 1.0f}, {"glide_time", 0.04f}, {"vintage_drift", 0.30f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.52f}, {"osca_unison", 2.0f}, {"osca_detune", 0.12f}, {"osca_oct", -1.0f}, {"osca_level", 0.70f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.66f}, {"oscb_oct", -2.0f}, {"oscb_level", 0.42f},
+                {"sub_on", 1.0f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.50f}, {"sub_direct", 1.0f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 290.0f}, {"flt_res", 0.22f}, {"flt_fat", 0.35f},
+                {"env1_attack", 0.004f}, {"env1_decay", 0.42f}, {"env1_sustain", 0.72f}, {"env1_release", 0.16f},
+                {"env2_attack", 0.003f}, {"env2_decay", 0.26f}, {"env2_sustain", 0.06f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.48f}
+            };
+            list.push_back(p);
+        }
+
+        // 20. Tokyo FM Bell Pluck (FM Synth)
+        {
+            PresetData p;
+            p.name = "Tokyo Glass FM Bell";
+            p.category = "FM Keys";
+            p.description = "Sparkling 3.5:1 ratio Japanese FM bell keys with crystal delay & shimmer tail.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 2.0f}, {"osca_wt", 3.0f}, {"osca_wt_pos", 0.36f}, {"osca_level", 0.70f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 2.0f}, {"oscb_wt", 7.0f}, {"oscb_wt_pos", 0.20f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.26f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 10500.0f}, {"flt_res", 0.04f},
+                {"env1_attack", 0.002f}, {"env1_decay", 2.20f}, {"env1_sustain", 0.05f}, {"env1_release", 1.60f},
+                {"env2_attack", 0.002f}, {"env2_decay", 0.45f}, {"env2_sustain", 0.02f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 1.0f}, {"mod1_amt", 0.45f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.25f}, {"fx_delay_mix", 0.24f},
+                {"fx_shimmer_on", 1.0f}, {"fx_shimmer_amt", 0.48f}, {"fx_shimmer_mix", 0.28f}
+            };
+            list.push_back(p);
+        }
+
+        // 21. Acoustic Nylon Guitar (Physical Pluck)
+        {
+            PresetData p;
+            p.name = "Acoustic Nylon Guitar";
+            p.category = "Physical";
+            p.description = "Warm plucked nylon-string guitar via Karplus-Strong waveguide with body EQ & hall.";
+            p.params = {
+                {"poly_mode", 0.0f}, {"chord_strum", 24.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 3.0f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.58f}, {"osca_warp_amt", 0.36f}, {"osca_level", 0.80f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 5200.0f}, {"flt_res", 0.06f},
+                {"env1_attack", 0.002f}, {"env1_decay", 1.90f}, {"env1_sustain", 0.0f}, {"env1_release", 1.10f},
+                {"fx_eq_on", 1.0f}, {"fx_eq_low", 2.0f}, {"fx_eq_mid", 1.0f}, {"fx_eq_high", -1.0f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.55f}, {"fx_reverb_mix", 0.24f}
+            };
+            list.push_back(p);
+        }
+
+        // 22. Afro Kalimba Thumb Piano (Physical Pluck)
+        {
+            PresetData p;
+            p.name = "Sunset Kalimba Pluck";
+            p.category = "Physical";
+            p.description = "Percussive wooden kalimba mallet pluck with ping-pong stereo echo.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 3.0f}, {"osca_wt", 3.0f}, {"osca_wt_pos", 0.45f}, {"osca_warp_amt", 0.42f}, {"osca_level", 0.78f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 2.0f}, {"oscb_wt", 1.0f}, {"oscb_wt_pos", 0.14f}, {"oscb_level", 0.22f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 4800.0f}, {"flt_res", 0.05f},
+                {"env1_attack", 0.002f}, {"env1_decay", 0.75f}, {"env1_sustain", 0.0f}, {"env1_release", 0.55f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.30f}, {"fx_delay_time_r", 0.20f}, {"fx_delay_mix", 0.22f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.52f}, {"fx_reverb_mix", 0.22f}
+            };
+            list.push_back(p);
+        }
+
+        // 23. Celestial Angel Choir (Additive Choir + Shimmer)
+        {
+            PresetData p;
+            p.name = "Celestial Angel Choir";
+            p.category = "Additive";
+            p.description = "Lush 12-harmonic vocal formant choir floating in wide stereo chorus & shimmer.";
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.25f},
+                {"osca_on", 1.0f}, {"osca_engine", 4.0f}, {"osca_wt", 1.0f}, {"osca_wt_pos", 0.62f}, {"osca_unison", 4.0f}, {"osca_detune", 0.20f}, {"osca_width", 0.90f}, {"osca_level", 0.68f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 4.0f}, {"oscb_wt", 7.0f}, {"oscb_wt_pos", 0.48f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.24f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 4200.0f}, {"flt_res", 0.08f},
+                {"env1_attack", 0.85f}, {"env1_decay", 1.50f}, {"env1_sustain", 0.88f}, {"env1_release", 2.40f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.40f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_mix", 0.44f},
+                {"fx_shimmer_on", 1.0f}, {"fx_shimmer_amt", 0.52f}, {"fx_shimmer_mix", 0.30f}
+            };
+            list.push_back(p);
+        }
+
+        // 24. Breath of Kyoto Flute (Additive Flute + Air)
+        {
+            PresetData p;
+            p.name = "Breath of Kyoto Flute";
+            p.category = "Additive";
+            p.description = "Expressive pure harmonic bamboo flute with delicate airy shimmer breath & legato glide.";
+            p.params = {
+                {"poly_mode", 2.0f}, {"glide_time", 0.08f},
+                {"osca_on", 1.0f}, {"osca_engine", 4.0f}, {"osca_wt", 4.0f}, {"osca_wt_pos", 0.55f}, {"osca_level", 0.74f},
+                {"noise_on", 1.0f}, {"noise_type", 4.0f}, {"noise_level", 0.06f}, {"noise_pitch", 0.68f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 5600.0f}, {"flt_res", 0.06f},
+                {"env1_attack", 0.14f}, {"env1_decay", 0.60f}, {"env1_sustain", 0.84f}, {"env1_release", 0.45f},
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 5.2f},
+                {"mod1_src", 4.0f}, {"mod1_dst", 3.0f}, {"mod1_amt", 0.025f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.72f}, {"fx_reverb_mix", 0.32f}
+            };
+            list.push_back(p);
+        }
+
+        // 25. Retro 8-Bit Arcade Lead (Wavetable Chiptune)
+        {
+            PresetData p;
+            p.name = "8-Bit Arcade Chiptune";
+            p.category = "Chiptune";
+            p.description = "Crisp NES/GameBoy pulse & chiptune wavetable lead with tight slap delay.";
+            p.params = {
+                {"poly_mode", 1.0f}, {"glide_time", 0.02f},
+                {"osca_on", 1.0f}, {"osca_engine", 1.0f}, {"osca_wt", 6.0f}, {"osca_wt_pos", 0.42f}, {"osca_level", 0.70f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 11000.0f}, {"flt_res", 0.05f},
+                {"env1_attack", 0.002f}, {"env1_decay", 0.25f}, {"env1_sustain", 0.78f}, {"env1_release", 0.12f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.18f}, {"fx_delay_time_r", 0.24f}, {"fx_delay_mix", 0.18f}
+            };
+            list.push_back(p);
+        }
+
+        // 26. Deep House FM Donk Bass (FM Synth)
+        {
+            PresetData p;
+            p.name = "Deep House FM Bass";
+            p.category = "FM Bass";
+            p.description = "Punchy UK garage / deep house 2:1 FM woody bass pluck with tight low end.";
+            p.params = {
+                {"poly_mode", 1.0f}, {"glide_time", 0.03f},
+                {"osca_on", 1.0f}, {"osca_engine", 2.0f}, {"osca_wt", 1.0f}, {"osca_wt_pos", 0.18f}, {"osca_oct", -1.0f}, {"osca_level", 0.76f},
+                {"sub_on", 1.0f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.42f}, {"sub_direct", 1.0f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 1200.0f}, {"flt_res", 0.12f},
+                {"env1_attack", 0.002f}, {"env1_decay", 0.34f}, {"env1_sustain", 0.12f}, {"env1_release", 0.14f},
+                {"env2_attack", 0.002f}, {"env2_decay", 0.16f}, {"env2_sustain", 0.0f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 1.0f}, {"mod1_amt", 0.55f},
+                {"fx_ott_on", 1.0f}, {"fx_ott_depth", 0.35f}, {"fx_ott_mix", 0.28f}
+            };
+            list.push_back(p);
+        }
+
+        // 27. Phaser Jean-Michel Strings (Analog + Neon Phaser)
+        {
+            PresetData p;
+            p.name = "Oxygene Phaser Strings";
+            p.category = "Analog Pad";
+            p.description = "Classic 70s/80s Solina string ensemble sweeping through lush 4-stage stereo phaser.";
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.35f},
+                {"osca_on", 1.0f}, {"osca_engine", 4.0f}, {"osca_wt", 5.0f}, {"osca_wt_pos", 0.78f}, {"osca_unison", 4.0f}, {"osca_detune", 0.20f}, {"osca_level", 0.65f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.66f}, {"oscb_oct", 1.0f}, {"oscb_unison", 2.0f}, {"oscb_level", 0.30f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 4800.0f}, {"flt_res", 0.10f},
+                {"env1_attack", 0.45f}, {"env1_decay", 1.20f}, {"env1_sustain", 0.88f}, {"env1_release", 1.60f},
+                {"fx_phaser_on", 1.0f}, {"fx_phaser_rate", 0.22f}, {"fx_phaser_depth", 0.65f}, {"fx_phaser_fb", 0.45f}, {"fx_phaser_mix", 0.55f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.35f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.78f}, {"fx_reverb_mix", 0.35f}
+            };
+            list.push_back(p);
+        }
+
+        // 28. Dual-Filter Formant Talker (Wavetable + Dual Parallel Filter)
+        {
+            PresetData p;
+            p.name = "Cyber Formant Talker";
+            p.category = "Wavetable Lead";
+            p.description = "Expressive dual-filter formant vocal synth with LFO vowel sweep & stereo delay.";
+            p.params = {
+                {"poly_mode", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 1.0f}, {"osca_wt", 4.0f}, {"osca_wt_pos", 0.45f}, {"osca_unison", 3.0f}, {"osca_detune", 0.18f}, {"osca_level", 0.70f},
+                {"flt_on", 1.0f}, {"flt_mode", 7.0f}, {"flt_cutoff", 950.0f}, {"flt_res", 0.38f},
+                {"flt2_on", 1.0f}, {"flt2_parallel", 1.0f}, {"flt2_mode", 0.0f}, {"flt2_cutoff", 2600.0f}, {"flt2_res", 0.15f},
+                {"env1_attack", 0.02f}, {"env1_decay", 0.60f}, {"env1_sustain", 0.80f}, {"env1_release", 0.50f},
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 0.65f},
+                {"mod1_src", 4.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.36f},
+                {"mod2_src", 4.0f}, {"mod2_dst", 1.0f}, {"mod2_amt", 0.32f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.24f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.26f}
+            };
+            list.push_back(p);
+        }
+
+        // 29. Midnight Drive Pluck (Analog VA Synthwave Arp Pluck)
+        {
+            PresetData p;
+            p.name = "Midnight Drive Pluck";
+            p.category = "Synthwave";
+            p.description = "Snappy 80s Kavinsky/Timecop1983 arpeggio pluck ready for the 16-step sequencer.";
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.20f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 3.0f}, {"osca_detune", 0.16f}, {"osca_level", 0.72f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.94f}, {"oscb_oct", 1.0f}, {"oscb_level", 0.32f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 420.0f}, {"flt_res", 0.22f},
+                {"env1_attack", 0.002f}, {"env1_decay", 0.28f}, {"env1_sustain", 0.08f}, {"env1_release", 0.22f},
+                {"env2_attack", 0.002f}, {"env2_decay", 0.19f}, {"env2_sustain", 0.04f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.62f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.24f},
+                {"fx_delay_on", 1.0f}, {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.25f}, {"fx_delay_mix", 0.28f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.62f}, {"fx_reverb_mix", 0.24f}
+            };
+            list.push_back(p);
+        }
+
+        // 30. Dusty VHS Tape Pad (Analog + VHS + Shimmer)
+        {
+            PresetData p;
+            p.name = "Dusty Boards of Tape";
+            p.category = "Lo-Fi VHS";
+            p.description = "Boards-of-Canada inspired warbly detuned analog pad with VHS age & soft tape drift.";
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.75f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.38f}, {"osca_unison", 3.0f}, {"osca_detune", 0.25f}, {"osca_level", 0.64f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.64f}, {"oscb_oct", -1.0f}, {"oscb_level", 0.34f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 1150.0f}, {"flt_res", 0.18f},
+                {"env1_attack", 0.65f}, {"env1_decay", 1.50f}, {"env1_sustain", 0.82f}, {"env1_release", 2.10f},
+                {"fx_vhs_on", 1.0f}, {"fx_vhs_wow", 0.72f}, {"fx_vhs_flutter", 0.45f}, {"fx_vhs_age", 0.62f}, {"fx_vhs_mix", 0.80f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.80f}, {"fx_reverb_mix", 0.36f}
+            };
+            list.push_back(p);
+        }
+
+        // 31. Dark Techno Rumble Bass (Analog + Dual Filter + Pump)
+        {
+            PresetData p;
+            p.name = "Berlin Techno Pulse";
+            p.category = "Analog Bass";
+            p.description = "Driving Berlin warehouse synth bass with sidechain pump & subtle tube drive.";
+            p.params = {
+                {"poly_mode", 1.0f}, {"glide_time", 0.03f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.72f}, {"osca_unison", 3.0f}, {"osca_detune", 0.20f}, {"osca_oct", -1.0f}, {"osca_level", 0.72f},
+                {"sub_on", 1.0f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.48f}, {"sub_direct", 1.0f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 340.0f}, {"flt_res", 0.28f}, {"flt_drive", 0.18f},
+                {"env1_attack", 0.004f}, {"env1_decay", 0.35f}, {"env1_sustain", 0.78f}, {"env1_release", 0.15f},
+                {"fx_pump_on", 1.0f}, {"fx_pump_depth", 0.65f}, {"fx_pump_rate", 0.0f}, {"fx_pump_shape", 0.55f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.45f}, {"fx_reverb_mix", 0.12f}
+            };
+            list.push_back(p);
+        }
+
+        // 32. Granular Vocal Shimmer (Engine 5 Granular Choir + Shimmer)
+        {
+            PresetData p;
+            p.name = "Granular Choir Horizon";
+            p.category = "Granular Ambient";
+            p.description = "Warm stereo granular choir clouds evolving into endless cosmic shimmer reverb.";
+            p.params = {
+                {"poly_mode", 0.0f}, {"vintage_drift", 0.20f},
+                {"osca_on", 1.0f}, {"osca_engine", 5.0f}, {"osca_wt_pos", 0.45f}, {"osca_detune", 0.26f}, {"osca_width", 0.90f}, {"osca_level", 0.70f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 5.0f}, {"oscb_wt_pos", 0.25f}, {"oscb_detune", 0.22f}, {"oscb_width", 0.90f}, {"oscb_level", 0.52f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 4400.0f}, {"flt_res", 0.08f},
+                {"env1_attack", 1.35f}, {"env1_decay", 2.20f}, {"env1_sustain", 0.86f}, {"env1_release", 3.20f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.32f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.92f}, {"fx_reverb_mix", 0.46f},
+                {"fx_shimmer_on", 1.0f}, {"fx_shimmer_amt", 0.60f}, {"fx_shimmer_mix", 0.38f}
+            };
+            list.push_back(p);
+        }
+
+        // === CLASSIC HARDWARE EMULATION PRESETS (33..52: 2 Iconic Signature Patches per Legend!) ===
+        // 33. Oracle V (Prophet-5): Warm Prophet Poly Brass
+        {
+            PresetData p;
+            p.name = "Oracle Poly Brass"; p.category = "Oracle V";
+            p.description = "Classic 5-voice analog poly brass with creamy SSM/Curtis filter sweep and vintage drift.";
+            p.params = getClassicInitParams(Model_OracleV);
+            list.push_back(p);
+        }
+        // 34. Oracle V: Poly-Mod Sync Lead
+        {
+            PresetData p;
+            p.name = "Oracle Sync Lead"; p.category = "Oracle V";
+            p.description = "Expressive hard-sync analog lead with warm 24dB resonance and tape delay.";
+            p.params = getClassicInitParams(Model_OracleV);
+            p.params["poly_mode"] = 1.0f; p.params["glide_time"] = 0.08f;
+            p.params["osca_warp_mode"] = 1.0f; p.params["osca_warp_amt"] = 0.42f;
+            p.params["flt_cutoff"] = 2200.0f; p.params["flt_res"] = 0.32f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.24f;
+            list.push_back(p);
+        }
+        // 35. Helios 8 (Jupiter-8): Neon 8-Voice Strings
+        {
+            PresetData p;
+            p.name = "Helios 8 Neon Strings"; p.category = "Helios 8";
+            p.description = "Lush 8-voice Japanese dual-VCO stereo poly strings with airy chorus and hall.";
+            p.params = getClassicInitParams(Model_Helios8);
+            list.push_back(p);
+        }
+        // 36. Helios 8: Cross-Mod Synthwave Stab
+        {
+            PresetData p;
+            p.name = "Helios Cross-Mod Stab"; p.category = "Helios 8";
+            p.description = "Punchy Japanese cross-mod poly synth stab with snappy envelope and wide stereo image.";
+            p.params = getClassicInitParams(Model_Helios8);
+            p.params["osca_warp_mode"] = 5.0f; p.params["osca_warp_amt"] = 0.22f;
+            p.params["env1_attack"] = 0.004f; p.params["env1_decay"] = 0.45f; p.params["env1_sustain"] = 0.25f;
+            p.params["flt_cutoff"] = 1200.0f; p.params["mod1_amt"] = 0.58f;
+            list.push_back(p);
+        }
+        // 37. Solstice 80 (CS-80): Blade Horizon Brass
+        {
+            PresetData p;
+            p.name = "Solstice Blade Brass"; p.category = "Solstice 80";
+            p.description = "Iconic cinematic dual-12dB filter brass swell with expressive aftertouch and giant FDN hall.";
+            p.params = getClassicInitParams(Model_Solstice80);
+            list.push_back(p);
+        }
+        // 38. Solstice 80: Celestial Ribbon Pad
+        {
+            PresetData p;
+            p.name = "Solstice Ribbon Pad"; p.category = "Solstice 80";
+            p.description = "Slow-blooming dreamy console pad with vintage drift, shimmer halo, and ribbon expression.";
+            p.params = getClassicInitParams(Model_Solstice80);
+            p.params["env1_attack"] = 0.85f; p.params["env1_release"] = 2.8f;
+            p.params["fx_shimmer_on"] = 1.0f; p.params["fx_shimmer_mix"] = 0.32f;
+            list.push_back(p);
+        }
+        // 39. Aurelia 106 (Juno-60 / 106): Chorus II Dream Pad
+        {
+            PresetData p;
+            p.name = "Aurelia Chorus II Pad"; p.category = "Aurelia 106";
+            p.description = "Authentic 80s DCO pulse/saw + square sub soaked in lush Roland BBD Stereo Chorus II.";
+            p.params = getClassicInitParams(Model_Aurelia106);
+            list.push_back(p);
+        }
+        // 40. Aurelia 106: Sub-Pulse Synth Bass
+        {
+            PresetData p;
+            p.name = "Aurelia 106 Bass"; p.category = "Aurelia 106";
+            p.description = "Tight phase-locked DCO + square sub bass with warm 24dB VCF pluck and subtle Chorus I.";
+            p.params = getClassicInitParams(Model_Aurelia106);
+            p.params["poly_mode"] = 1.0f; p.params["osca_oct"] = -1.0f;
+            p.params["env1_attack"] = 0.003f; p.params["env1_decay"] = 0.35f; p.params["env1_sustain"] = 0.45f;
+            p.params["flt_cutoff"] = 480.0f; p.params["mod1_amt"] = 0.56f;
+            p.params["fx_chorus_mix"] = 0.24f; p.params["fx_reverb_on"] = 0.0f;
+            list.push_back(p);
+        }
+        // 41. Titan Xa (OB-Xa): Jump Stadium Brass
+        {
+            PresetData p;
+            p.name = "Titan Stadium Brass"; p.category = "Titan Xa";
+            p.description = "Massive 1984 wide-pan Oberheim 12dB SEM poly brass with huge alternating stereo spread.";
+            p.params = getClassicInitParams(Model_TitanXa);
+            list.push_back(p);
+        }
+        // 42. Titan Xa: Wide Curtis Pad
+        {
+            PresetData p;
+            p.name = "Titan Wide Curtis Pad"; p.category = "Titan Xa";
+            p.description = "Lush 24dB Curtis analog pad fanned wide across the stereo field with slow filter swell.";
+            p.params = getClassicInitParams(Model_TitanXa);
+            p.params["flt_mode"] = 1.0f; p.params["flt_cutoff"] = 980.0f;
+            p.params["env1_attack"] = 0.55f; p.params["env1_release"] = 1.9f;
+            p.params["fx_reverb_size"] = 0.86f; p.params["fx_reverb_mix"] = 0.36f;
+            list.push_back(p);
+        }
+        // 43. Monolith D (Minimoog Model D): 3-Osc Fat Sub Bass
+        {
+            PresetData p;
+            p.name = "Monolith 3-Osc Bass"; p.category = "Monolith D";
+            p.description = "Legendary 3-oscillator 24dB Moog ladder mono bass with fat bass-compensated emphasis.";
+            p.params = getClassicInitParams(Model_MonolithD);
+            list.push_back(p);
+        }
+        // 44. Monolith D: Singing Glide Lead
+        {
+            PresetData p;
+            p.name = "Monolith Glide Lead"; p.category = "Monolith D";
+            p.description = "Classic soaring 3-oscillator ladder mono lead with silky portamento and warm overload.";
+            p.params = getClassicInitParams(Model_MonolithD);
+            p.params["osca_oct"] = 0.0f; p.params["oscb_oct"] = 0.0f; p.params["sub_oct"] = -1.0f;
+            p.params["glide_time"] = 0.18f; p.params["flt_cutoff"] = 1950.0f; p.params["flt_res"] = 0.34f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.22f;
+            p.params["fx_reverb_on"] = 1.0f; p.params["fx_reverb_mix"] = 0.24f;
+            list.push_back(p);
+        }
+        // 45. Patchwerk 2600 (ARP 2600): Semi-Modular Electro Bass
+        {
+            PresetData p;
+            p.name = "Patchwerk Electro Bass"; p.category = "Patchwerk 2600";
+            p.description = "Punchy semi-modular 3-VCO studio console bass with ring-mod grit and spring ambience.";
+            p.params = getClassicInitParams(Model_Patchwerk2600);
+            list.push_back(p);
+        }
+        // 46. Patchwerk 2600: Sci-Fi Ring Lead
+        {
+            PresetData p;
+            p.name = "Patchwerk Ring Lead"; p.category = "Patchwerk 2600";
+            p.description = "Expressive patched Cross-FM ring-mod lead with sample-and-hold sparkle and spring hall.";
+            p.params = getClassicInitParams(Model_Patchwerk2600);
+            p.params["osca_warp_mode"] = 5.0f; p.params["osca_warp_amt"] = 0.38f;
+            p.params["flt_cutoff"] = 2400.0f; p.params["flt_res"] = 0.44f;
+            list.push_back(p);
+        }
+        // 47. Viper 20 (Korg MS-20): Dual-Peak Screamer
+        {
+            PresetData p;
+            p.name = "Viper Dual-Peak Bass"; p.category = "Viper 20";
+            p.description = "Raw Korg-35 dual resonant HPF + LPF bass with sub-boosting highpass peak and gritty drive.";
+            p.params = getClassicInitParams(Model_Viper20);
+            list.push_back(p);
+        }
+        // 48. Viper 20: Industrial Acid Lead
+        {
+            PresetData p;
+            p.name = "Viper Industrial Lead"; p.category = "Viper 20";
+            p.description = "Aggressive screaming semi-modular mono lead with dual filter peaks and cabinet overdrive.";
+            p.params = getClassicInitParams(Model_Viper20);
+            p.params["osca_oct"] = 0.0f; p.params["flt_cutoff"] = 1650.0f; p.params["flt_res"] = 0.66f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.22f;
+            list.push_back(p);
+        }
+        // 49. Acidline 303 (Roland TB-303): Classic Squelch 303
+        {
+            PresetData p;
+            p.name = "Acidline 303 Squelch"; p.category = "Acidline 303";
+            p.description = "Iconic silver-box sawtooth acid bassline with resonant diode-ladder bite and slide.";
+            p.params = getClassicInitParams(Model_Acidline303);
+            list.push_back(p);
+        }
+        // 50. Acidline 303: Phuture Hollow Square
+        {
+            PresetData p;
+            p.name = "Acidline Hollow Square"; p.category = "Acidline 303";
+            p.description = "Deep hypnotic square-wave acid line with high resonance and crisp accented decay.";
+            p.params = getClassicInitParams(Model_Acidline303);
+            p.params["osca_wt_pos"] = 1.0f; p.params["flt_cutoff"] = 310.0f; p.params["flt_res"] = 0.74f;
+            list.push_back(p);
+        }
+        // 51. Pulse 101 (Roland SH-101): Sub-Divider Mono Bass
+        {
+            PresetData p;
+            p.name = "Pulse 101 Sub Bass"; p.category = "Pulse 101";
+            p.description = "Ultra-tight phase-locked mono bass with Roland square sub-divider and liquid 24dB sweep.";
+            p.params = getClassicInitParams(Model_Pulse101);
+            list.push_back(p);
+        }
+        // 52. Pulse 101: Rave Electro Lead
+        {
+            PresetData p;
+            p.name = "Pulse 101 Rave Lead"; p.category = "Pulse 101";
+            p.description = "Snappy classic electro/rave mono lead with PWM pulse bite, sub weight, and stereo delay.";
+            p.params = getClassicInitParams(Model_Pulse101);
+            p.params["osca_oct"] = 0.0f; p.params["flt_cutoff"] = 1850.0f; p.params["flt_res"] = 0.42f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.24f;
+            list.push_back(p);
+        }
+
+        return list;
+    }();
+    return presets;
+}
+
+static void resetAllToNeutralDefaults(juce::AudioProcessorValueTreeState& apvts)
+{
+    for (auto* param : apvts.processor.getParameters())
+    {
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(param))
+            ranged->setValueNotifyingHost(ranged->getDefaultValue());
+    }
+}
+
+void FactoryPresets::applyPreset(const PresetData& preset,
+                                 juce::AudioProcessorValueTreeState& apvts,
+                                 WavetableBank& bank)
+{
+    resetAllToNeutralDefaults(apvts);
+
+    for (const auto& kv : preset.params)
+    {
+        if (auto* p = apvts.getParameter(kv.first))
+        {
+            float norm = p->convertTo0to1(kv.second);
+            p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, norm));
+        }
+    }
+
+    if (!preset.customHarmonicsAStart.empty())
+        bank.setCustomHarmonics(0, preset.customHarmonicsAStart,
+                                preset.customHarmonicsAEnd.empty() ? preset.customHarmonicsAStart : preset.customHarmonicsAEnd,
+                                preset.name + " A");
+    if (!preset.customHarmonicsBStart.empty())
+        bank.setCustomHarmonics(1, preset.customHarmonicsBStart,
+                                preset.customHarmonicsBEnd.empty() ? preset.customHarmonicsBStart : preset.customHarmonicsBEnd,
+                                preset.name + " B");
+}
+
+juce::var FactoryPresets::serializeCurrentStateToJson(juce::AudioProcessorValueTreeState& apvts,
+                                                      const WavetableBank& bank,
+                                                      const juce::String& name)
+{
+    auto* root = new juce::DynamicObject();
+    root->setProperty("name", name);
+
+    auto isOn = [&](const char* id) -> bool
+    {
+        auto* v = apvts.getRawParameterValue(id);
+        return v != nullptr && v->load(std::memory_order_relaxed) >= 0.5f;
+    };
+
+    // Compact, high-signal serialization: include all active modules & non-default params so AI EVOLVE sees exact sound anatomy without 100 noisy off-module knobs!
+    const bool oscBOn   = isOn(ParamID::oscBOn);
+    const bool subOn    = isOn(ParamID::subOn);
+    const bool noiseOn  = isOn(ParamID::noiseOn);
+    const bool flt2On   = isOn(ParamID::flt2On);
+    const bool arpOn    = isOn(ParamID::arpOn);
+    const bool chorusOn = isOn(ParamID::fxChorusOn);
+    const bool distOn   = isOn(ParamID::fxDistOn);
+    const bool phaserOn = isOn(ParamID::fxPhaserOn);
+    const bool delayOn  = isOn(ParamID::fxDelayOn);
+    const bool reverbOn = isOn(ParamID::fxReverbOn);
+    const bool eqOn     = isOn(ParamID::fxEqOn);
+    const bool vhsOn    = isOn(ParamID::fxVhsOn);
+    const bool ottOn    = isOn(ParamID::fxOttOn);
+    const bool shimOn   = isOn(ParamID::fxShimmerOn);
+    const bool pumpOn   = isOn(ParamID::fxPumpOn);
+
+    auto* paramsObj = new juce::DynamicObject();
+    for (auto* param : apvts.processor.getParameters())
+    {
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(param))
+        {
+            const juce::String id = ranged->getParameterID();
+            float norm = ranged->getValue();
+            float defNorm = ranged->getDefaultValue();
+            float val = ranged->convertFrom0to1(norm);
+
+            // Skip inactive module sub-parameters to keep EVOLVE context razor-sharp
+            if (!oscBOn   && id.startsWith("oscb_") && id != "oscb_on") continue;
+            if (!subOn    && id.startsWith("sub_")  && id != "sub_on")  continue;
+            if (!noiseOn  && id.startsWith("noise_")&& id != "noise_on")continue;
+            if (!flt2On   && id.startsWith("flt2_") && id != "flt2_on") continue;
+            if (!arpOn    && id.startsWith("arp_")  && id != "arp_on" && id != "arp_humanize") continue;
+            if (!chorusOn && id.startsWith("fx_chorus_") && id != "fx_chorus_on") continue;
+            if (!distOn   && id.startsWith("fx_dist_")   && id != "fx_dist_on")   continue;
+            if (!phaserOn && id.startsWith("fx_phaser_") && id != "fx_phaser_on") continue;
+            if (!delayOn  && id.startsWith("fx_delay_")  && id != "fx_delay_on")  continue;
+            if (!reverbOn && id.startsWith("fx_reverb_") && id != "fx_reverb_on") continue;
+            if (!eqOn     && id.startsWith("fx_eq_")     && id != "fx_eq_on")     continue;
+            if (!vhsOn    && id.startsWith("fx_vhs_")    && id != "fx_vhs_on")    continue;
+            if (!ottOn    && id.startsWith("fx_ott_")    && id != "fx_ott_on")    continue;
+            if (!shimOn   && id.startsWith("fx_shimmer_")&& id != "fx_shimmer_on")continue;
+            if (!pumpOn   && id.startsWith("fx_pump_")   && id != "fx_pump_on")   continue;
+
+            // Skip inactive mod slots
+            if (id.startsWith("mod") && id.length() >= 8)
+            {
+                int slotIdx = id.substring(3, 4).getIntValue();
+                if (slotIdx >= 1 && slotIdx <= 8)
+                {
+                    auto* srcV = apvts.getRawParameterValue(ParamID::modSrc(slotIdx));
+                    if (srcV && srcV->load(std::memory_order_relaxed) < 0.5f)
+                        continue;
+                }
+            }
+
+            // Always keep core active params & anything differing from default
+            const bool isCore = id.startsWith("osca_") || id.startsWith("flt_") || id.startsWith("env1_")
+                             || id == "poly_mode" || id == "glide_time" || id == "vintage_drift"
+                             || id.endsWith("_on");
+            if (!isCore && std::abs(norm - defNorm) < 1e-4f)
+                continue;
+
+            paramsObj->setProperty(id, std::round(static_cast<double>(val) * 10000.0) / 10000.0);
+        }
+    }
+    root->setProperty("params", juce::var(paramsObj));
+
+    // Include custom harmonics only when AI Custom A/B wavetable is actually used
+    int engA = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::oscAEngine)->load()));
+    int wtA  = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::oscAWt)->load()));
+    auto vecToArray = [](const std::vector<float>& v)
+    {
+        juce::Array<juce::var> arr;
+        for (float f : v) arr.add(std::round(static_cast<double>(f) * 1000.0) / 1000.0);
+        return juce::var(arr);
+    };
+    if (engA == Engine_Wavetable && wtA == 8)
+    {
+        root->setProperty("customHarmonicsAStart", vecToArray(bank.getCustomHarmonicsStart(0)));
+        root->setProperty("customHarmonicsAEnd",   vecToArray(bank.getCustomHarmonicsEnd(0)));
+    }
+    if (oscBOn)
+    {
+        int engB = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::oscBEngine)->load()));
+        int wtB  = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::oscBWt)->load()));
+        if (engB == Engine_Wavetable && wtB == 9)
+        {
+            root->setProperty("customHarmonicsBStart", vecToArray(bank.getCustomHarmonicsStart(1)));
+            root->setProperty("customHarmonicsBEnd",   vecToArray(bank.getCustomHarmonicsEnd(1)));
+        }
+    }
+
+    return juce::var(root);
+}
+
+static int parseEngineNameFuzzy(const juce::String& s)
+{
+    auto low = s.toLowerCase();
+    if (low.contains("analog") || low.contains("va")) return Engine_Analog;
+    if (low.contains("wave") || low.contains("wt"))   return Engine_Wavetable;
+    if (low.contains("fm"))                           return Engine_FM;
+    if (low.contains("phys") || low.contains("pluck") || low.contains("string") || low.contains("karplus")) return Engine_Physical;
+    if (low.contains("add") || low.contains("organ") || low.contains("choir")) return Engine_Additive;
+    if (low.contains("gran") || low.contains("samp") || low.contains("grain")) return Engine_Granular;
+    return -1;
+}
+
+static int parseModSrcFuzzy(const juce::String& s)
+{
+    auto low = s.toLowerCase().removeCharacters(" _-");
+    if (low == "off" || low == "none") return ModSrc_Off;
+    if (low.contains("env1")) return ModSrc_Env1;
+    if (low.contains("env2")) return ModSrc_Env2;
+    if (low.contains("env3")) return ModSrc_Env3;
+    if (low.contains("lfo1")) return ModSrc_Lfo1;
+    if (low.contains("lfo2")) return ModSrc_Lfo2;
+    if (low.contains("lfo3")) return ModSrc_Lfo3;
+    if (low.contains("vel"))  return ModSrc_Velocity;
+    if (low.contains("mod") || low == "mw") return ModSrc_ModWheel;
+    if (low.contains("macro1") || low == "m1") return ModSrc_Macro1;
+    if (low.contains("macro2") || low == "m2") return ModSrc_Macro2;
+    if (low.contains("macro3") || low == "m3") return ModSrc_Macro3;
+    if (low.contains("macro4") || low == "m4") return ModSrc_Macro4;
+    if (low.contains("after") || low == "at" || low.contains("press")) return ModSrc_Aftertouch;
+    if (low.contains("slide") || low.contains("mpe") || low.contains("timbre")) return ModSrc_Slide;
+    return -1;
+}
+
+static int parseModDstFuzzy(const juce::String& s)
+{
+    auto low = s.toLowerCase().removeCharacters(" _-");
+    if (low == "none" || low == "off") return ModDst_None;
+    if (low.contains("flt2") || low.contains("filter2")) return ModDst_Flt2Cutoff;
+    if (low.contains("cut") || low == "filter" || low == "flt") return ModDst_FltCutoff;
+    if (low.contains("res")) return ModDst_FltRes;
+    if (low.contains("drv") || low.contains("drive")) return ModDst_FltDrive;
+    if (low.contains("osca") && low.contains("pos")) return ModDst_OscAWtPos;
+    if (low.contains("osca") && low.contains("warp")) return ModDst_OscAWarp;
+    if (low.contains("osca") && low.contains("pitch")) return ModDst_OscAPitch;
+    if (low.contains("osca") && (low.contains("lvl") || low.contains("level"))) return ModDst_OscALevel;
+    if (low.contains("osca") && low.contains("det")) return ModDst_OscADetune;
+    if (low.contains("oscb") && low.contains("pos")) return ModDst_OscBWtPos;
+    if (low.contains("oscb") && low.contains("warp")) return ModDst_OscBWarp;
+    if (low.contains("oscb") && low.contains("pitch")) return ModDst_OscBPitch;
+    if (low.contains("oscb") && (low.contains("lvl") || low.contains("level"))) return ModDst_OscBLevel;
+    if (low.contains("oscb") && low.contains("det")) return ModDst_OscBDetune;
+    if (low.contains("sub")) return ModDst_SubLevel;
+    if (low.contains("noise") || low.contains("nz")) return ModDst_NoiseLevel;
+    if (low.contains("pan")) return ModDst_MasterPan;
+    if (low.contains("rev")) return ModDst_ReverbMix;
+    if (low.contains("del")) return ModDst_DelayMix;
+    if (low.contains("pitch")) return ModDst_OscAPitch;
+    if (low.contains("pos")) return ModDst_OscAWtPos;
+    return -1;
+}
+
+static int parseFilterModeFuzzy(const juce::String& s)
+{
+    auto low = s.toLowerCase().removeCharacters(" _-");
+    if (low.contains("lp24") || low.contains("lowpass24") || low == "24db") return 1;
+    if (low.contains("lp12") || low.contains("lowpass") || low == "lp") return 0;
+    if (low.contains("hp24") || low.contains("highpass24")) return 3;
+    if (low.contains("hp") || low.contains("highpass")) return 2;
+    if (low.contains("bp") || low.contains("band")) return 4;
+    if (low.contains("notch")) return 5;
+    if (low.contains("comb")) return 6;
+    if (low.contains("formant")) return 7;
+    return -1;
+}
+
+static int parseSynthModelFuzzy(const juce::String& s)
+{
+    auto low = s.toLowerCase().removeCharacters(" _-");
+    if (low.contains("oracle") || low.contains("prophet")) return Model_OracleV;
+    if (low.contains("helios") || low.contains("jupiter") || low.contains("jp8")) return Model_Helios8;
+    if (low.contains("solstice") || low.contains("cs80")) return Model_Solstice80;
+    if (low.contains("aurelia") || low.contains("juno") || low.contains("106") || low.contains("juno60")) return Model_Aurelia106;
+    if (low.contains("titan") || low.contains("obxa") || low.contains("oberheim")) return Model_TitanXa;
+    if (low.contains("monolith") || low.contains("minimoog") || low.contains("moog") || low.contains("modeld")) return Model_MonolithD;
+    if (low.contains("patchwerk") || low.contains("2600") || low.contains("arp2600")) return Model_Patchwerk2600;
+    if (low.contains("viper") || low.contains("ms20") || low.contains("korg")) return Model_Viper20;
+    if (low.contains("acidline") || low.contains("303") || low.contains("tb303")) return Model_Acidline303;
+    if (low.contains("pulse101") || low.contains("sh101") || low.contains("101")) return Model_Pulse101;
+    if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
+    return -1;
+}
+
+static juce::String resolveParamAlias(const juce::String& rawKey)
+{
+    juce::String k = rawKey.trim().toLowerCase();
+    if (k == "model" || k == "synth" || k == "instrument" || k == "synthmodel") return ParamID::synthModel;
+    if (k == "cutoff" || k == "filter_cutoff" || k == "flt1_cutoff") return ParamID::fltCutoff;
+    if (k == "resonance" || k == "res" || k == "filter_res" || k == "flt1_res") return ParamID::fltRes;
+    if (k == "filter_mode" || k == "flt1_mode") return ParamID::fltMode;
+    if (k == "filter_drive" || k == "flt1_drive") return ParamID::fltDrive;
+    if (k == "filter_on" || k == "flt1_on") return ParamID::fltOn;
+    if (k == "attack" || k == "amp_attack") return ParamID::envAttack(1);
+    if (k == "decay" || k == "amp_decay") return ParamID::envDecay(1);
+    if (k == "sustain" || k == "amp_sustain") return ParamID::envSustain(1);
+    if (k == "release" || k == "amp_release") return ParamID::envRelease(1);
+    if (k == "glide" || k == "portamento") return ParamID::glideTime;
+    if (k == "vintage" || k == "analog_drift" || k == "drift") return ParamID::vintageDrift;
+    if (k == "mpe") return ParamID::mpeEnabled;
+    if (k == "unison") return ParamID::oscAUnison;
+    if (k == "detune") return ParamID::oscADetune;
+    if (k == "reverb_on") return ParamID::fxReverbOn;
+    if (k == "reverb_mix") return ParamID::fxReverbMix;
+    if (k == "reverb_size") return ParamID::fxReverbSize;
+    if (k == "delay_on") return ParamID::fxDelayOn;
+    if (k == "delay_mix") return ParamID::fxDelayMix;
+    if (k == "chorus_on") return ParamID::fxChorusOn;
+    if (k == "chorus_mix") return ParamID::fxChorusMix;
+    if (k == "dist_on" || k == "distortion_on") return ParamID::fxDistOn;
+    if (k == "dist_drive" || k == "distortion_drive") return ParamID::fxDistDrive;
+    if (k == "dist_mix" || k == "distortion_mix") return ParamID::fxDistMix;
+    if (k == "vhs_on") return ParamID::fxVhsOn;
+    if (k == "ott_on") return ParamID::fxOttOn;
+    if (k == "shimmer_on") return ParamID::fxShimmerOn;
+    if (k == "pump_on") return ParamID::fxPumpOn;
+    return k;
+}
+
+static int parseChoiceFuzzy(const juce::AudioParameterChoice& choice, const juce::String& strVal)
+{
+    // 1. Exact case-insensitive match
+    int exact = choice.choices.indexOf(strVal, true);
+    if (exact >= 0) return exact;
+
+    // 2. Normalized substring match (handles "WarmTube" vs "Warm Tube", "1/8", "Min9" vs "Minor 9", "SoftFold" vs "Soft Fold", "Tri" vs "Triangle")
+    juce::String needle = strVal.toLowerCase().removeCharacters(" _-");
+    if (needle.isEmpty()) return -1;
+    for (int i = 0; i < choice.choices.size(); ++i)
+    {
+        juce::String hay = choice.choices[i].toLowerCase().removeCharacters(" _-");
+        if (hay == needle || hay.contains(needle) || (hay.length() >= 3 && needle.contains(hay)))
+            return i;
+    }
+    return -1;
+}
+
+bool FactoryPresets::applyFromJson(const juce::var& json,
+                                   juce::AudioProcessorValueTreeState& apvts,
+                                   WavetableBank& bank,
+                                   juce::String& outPresetName,
+                                   juce::String& outDescription,
+                                   bool preserveExistingState)
+{
+    if (!json.isObject())
+        return false;
+
+    outPresetName  = json.getProperty("name", "AI Synth Patch").toString();
+    outDescription = json.getProperty("description", "").toString();
+
+    juce::var paramsVar = json.getProperty("params", juce::var());
+    const juce::var& paramSource = paramsVar.isObject() ? paramsVar : json;
+    auto* obj = paramSource.getDynamicObject();
+    if (!obj) return false;
+
+    // In DESIGN NEW mode, start from a clean neutral slate (or explicit basePresetIndex if caller supplied one).
+    // In EVOLVE / Quick Polish Chip mode (preserveExistingState=true), apply as clean delta without wiping existing sound!
+    if (!preserveExistingState)
+    {
+        bool appliedBase = false;
+        auto baseIdxVar = json.getProperty("basePresetIndex", juce::var());
+        if (baseIdxVar.isInt() || baseIdxVar.isInt64())
+        {
+            int idx = static_cast<int>(baseIdxVar);
+            const auto& all = getAll();
+            if (idx >= 0 && idx < static_cast<int>(all.size()))
+            {
+                applyPreset(all[static_cast<size_t>(idx)], apvts, bank);
+                appliedBase = true;
+            }
+        }
+        if (!appliedBase)
+            resetAllToNeutralDefaults(apvts);
+    }
+
+    // Track explicitly provided canonical keys + parsed values so we can auto-enable any module whose knobs AI sculpted!
+    std::map<juce::String, float> provided;
+    int appliedCount = 0;
+
+    auto setParamDirect = [&](const juce::String& paramId, float rawVal)
+    {
+        if (auto* p = apvts.getParameter(paramId))
+        {
+            float norm = p->convertTo0to1(rawVal);
+            p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, norm));
+        }
+    };
+
+    // Also honor root-level "synth_model" / "synthModel" / "synth" / "instrument" / "model" if AI put it next to "name"!
+    if (auto* rootObj = json.getDynamicObject())
+    {
+        static const char* kRootSynthKeys[5] = { "synth_model", "synthModel", "synth", "instrument", "model" };
+        for (const char* rk : kRootSynthKeys)
+        {
+            if (rootObj->hasProperty(rk))
+            {
+                auto v = rootObj->getProperty(rk);
+                float smVal = -1.0f;
+                if (v.isInt() || v.isInt64() || v.isDouble())
+                    smVal = static_cast<float>(static_cast<double>(v));
+                else if (v.isString())
+                {
+                    int parsed = parseSynthModelFuzzy(v.toString());
+                    if (parsed >= 0) smVal = static_cast<float>(parsed);
+                }
+                if (smVal >= 0.0f && smVal < static_cast<float>(Model_Count))
+                {
+                    setParamDirect(ParamID::synthModel, smVal);
+                    provided[ParamID::synthModel] = smVal;
+                    break;
+                }
+            }
+        }
+    }
+
+    for (const auto& prop : obj->getProperties())
+    {
+        juce::String id = resolveParamAlias(prop.name.toString());
+        if (auto* p = apvts.getParameter(id))
+        {
+            float rawVal = 0.0f;
+            if (prop.value.isBool())
+                rawVal = static_cast<bool>(prop.value) ? 1.0f : 0.0f;
+            else if (prop.value.isInt() || prop.value.isInt64() || prop.value.isDouble())
+                rawVal = static_cast<float>(static_cast<double>(prop.value));
+            else if (prop.value.isString())
+            {
+                juce::String strVal = prop.value.toString().trim();
+                if (id == ParamID::synthModel)
+                {
+                    int sm = parseSynthModelFuzzy(strVal);
+                    rawVal = (sm >= 0) ? static_cast<float>(sm) : strVal.getFloatValue();
+                }
+                else if (id == ParamID::oscAEngine || id == ParamID::oscBEngine)
+                {
+                    int eng = parseEngineNameFuzzy(strVal);
+                    rawVal = (eng >= 0) ? static_cast<float>(eng) : strVal.getFloatValue();
+                }
+                else if (id.startsWith("mod") && id.endsWith("_src"))
+                {
+                    int ms = parseModSrcFuzzy(strVal);
+                    rawVal = (ms >= 0) ? static_cast<float>(ms) : strVal.getFloatValue();
+                }
+                else if (id.startsWith("mod") && id.endsWith("_dst"))
+                {
+                    int md = parseModDstFuzzy(strVal);
+                    rawVal = (md >= 0) ? static_cast<float>(md) : strVal.getFloatValue();
+                }
+                else if (id == ParamID::fltMode || id == ParamID::flt2Mode)
+                {
+                    int fm = parseFilterModeFuzzy(strVal);
+                    rawVal = (fm >= 0) ? static_cast<float>(fm) : strVal.getFloatValue();
+                }
+                else if (id == ParamID::polyMode)
+                {
+                    auto low = strVal.toLowerCase();
+                    if (low.contains("mono")) rawVal = 1.0f;
+                    else if (low.contains("leg")) rawVal = 2.0f;
+                    else if (low.contains("poly")) rawVal = 0.0f;
+                    else rawVal = strVal.getFloatValue();
+                }
+                else if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(p))
+                {
+                    int idx = parseChoiceFuzzy(*choice, strVal);
+                    rawVal = (idx >= 0) ? static_cast<float>(idx) : strVal.getFloatValue();
+                }
+                else if (dynamic_cast<juce::AudioParameterBool*>(p) != nullptr)
+                {
+                    auto low = strVal.toLowerCase();
+                    rawVal = (low == "true" || low == "on" || low == "yes" || strVal.getFloatValue() >= 0.5f) ? 1.0f : 0.0f;
+                }
+                else
+                {
+                    rawVal = strVal.getFloatValue();
+                }
+            }
+
+            // Safety Guard 1: If AI accidentally output normalized 0..1 for flt_cutoff / flt2_cutoff instead of Hz, convert log-Hz!
+            if ((id == ParamID::fltCutoff || id == ParamID::flt2Cutoff) && rawVal > 0.0f && rawVal <= 1.0f)
+                rawVal = 20.0f * std::pow(1000.0f, rawVal);
+
+            // Safety Guard 2: Prevent extreme noisy/self-oscillating values on noise/distortion/resonance
+            if (id == ParamID::noiseLevel) rawVal = juce::jlimit(0.0f, 0.35f, rawVal);
+            if (id == ParamID::fltRes || id == ParamID::flt2Res) rawVal = juce::jlimit(0.0f, 0.85f, rawVal);
+            if (id == ParamID::fltDrive || id == ParamID::flt2Drive) rawVal = juce::jlimit(0.0f, 0.65f, rawVal);
+            if (id == ParamID::fxDistDrive) rawVal = juce::jlimit(0.0f, 0.70f, rawVal);
+            if (id == ParamID::fxDistMix)   rawVal = juce::jlimit(0.0f, 0.65f, rawVal);
+            if (id == ParamID::oscALevel || id == ParamID::oscBLevel)
+                rawVal = juce::jlimit(0.0f, 0.85f, rawVal);
+
+            float norm = p->convertTo0to1(rawVal);
+            p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, norm));
+            provided[id] = rawVal;
+            ++appliedCount;
+        }
+    }
+
+    // Smart Auto-Activation: If AI sculpted parameters for a module (e.g. Reverb mix, Osc B, Sub, Filter 2, LFO Sync, Arp)
+    // WITHOUT explicitly setting its '_on' switch to 0, automatically enable it so the AI's sonic vision is NEVER silently lost!
+    auto wasExplicitlyOff = [&](const juce::String& onId) -> bool
+    {
+        auto it = provided.find(onId);
+        return it != provided.end() && it->second < 0.5f;
+    };
+    auto hasPositive = [&](const juce::String& id, float thresh = 0.02f) -> bool
+    {
+        auto it = provided.find(id);
+        return it != provided.end() && it->second > thresh;
+    };
+    auto hasAnyKey = [&](const juce::String& id) -> bool
+    {
+        return provided.find(id) != provided.end();
+    };
+
+    if (!wasExplicitlyOff(ParamID::oscBOn) && (hasPositive(ParamID::oscBLevel, 0.05f) || hasAnyKey(ParamID::oscBEngine)))
+        setParamDirect(ParamID::oscBOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::subOn) && hasPositive(ParamID::subLevel, 0.05f))
+        setParamDirect(ParamID::subOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::flt2On) && (hasAnyKey(ParamID::flt2Cutoff) || hasAnyKey(ParamID::flt2Mode)))
+        setParamDirect(ParamID::flt2On, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxChorusOn) && hasPositive(ParamID::fxChorusMix))
+        setParamDirect(ParamID::fxChorusOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxDistOn) && (hasPositive(ParamID::fxDistMix) && hasPositive(ParamID::fxDistDrive, 0.05f)))
+        setParamDirect(ParamID::fxDistOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxPhaserOn) && hasPositive(ParamID::fxPhaserMix))
+        setParamDirect(ParamID::fxPhaserOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxDelayOn) && hasPositive(ParamID::fxDelayMix))
+        setParamDirect(ParamID::fxDelayOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxReverbOn) && hasPositive(ParamID::fxReverbMix))
+        setParamDirect(ParamID::fxReverbOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxVhsOn) && hasPositive(ParamID::fxVhsMix))
+        setParamDirect(ParamID::fxVhsOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxOttOn) && hasPositive(ParamID::fxOttMix))
+        setParamDirect(ParamID::fxOttOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxShimmerOn) && hasPositive(ParamID::fxShimmerMix))
+        setParamDirect(ParamID::fxShimmerOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxPumpOn) && hasPositive(ParamID::fxPumpDepth, 0.05f))
+        setParamDirect(ParamID::fxPumpOn, 1.0f);
+    if (!wasExplicitlyOff(ParamID::fxEqOn)
+        && ((hasAnyKey(ParamID::fxEqLow)  && std::abs(provided[ParamID::fxEqLow])  > 0.3f)
+         || (hasAnyKey(ParamID::fxEqMid)  && std::abs(provided[ParamID::fxEqMid])  > 0.3f)
+         || (hasAnyKey(ParamID::fxEqHigh) && std::abs(provided[ParamID::fxEqHigh]) > 0.3f)))
+        setParamDirect(ParamID::fxEqOn, 1.0f);
+    for (int l = 1; l <= 3; ++l)
+    {
+        if (!wasExplicitlyOff(ParamID::lfoSync(l)) && hasAnyKey(ParamID::lfoSyncDiv(l)))
+            setParamDirect(ParamID::lfoSync(l), 1.0f);
+    }
+    if (!wasExplicitlyOff(ParamID::arpOn) && (hasAnyKey(ParamID::arpMode) || hasAnyKey(ParamID::arpRate)))
+        setParamDirect(ParamID::arpOn, 1.0f);
+
+    auto readFloatArr = [&](const juce::String& key) -> std::vector<float>
+    {
+        std::vector<float> res;
+        juce::var arr = json.getProperty(key, juce::var());
+        if (arr.isArray())
+        {
+            for (int i = 0; i < arr.size() && i < 32; ++i)
+                res.push_back(juce::jlimit(-1.0f, 1.0f, static_cast<float>(static_cast<double>(arr[i]))));
+        }
+        return res;
+    };
+
+    auto hA0 = readFloatArr("customHarmonicsAStart");
+    auto hA1 = readFloatArr("customHarmonicsAEnd");
+    if (!hA0.empty())
+    {
+        bank.setCustomHarmonics(0, hA0, hA1.empty() ? hA0 : hA1, outPresetName + " A");
+        // If AI supplied custom harmonics for Osc A and didn't explicitly pick a non-wavetable engine, wire it to AI Custom A!
+        if (!hasAnyKey(ParamID::oscAEngine) || static_cast<int>(std::round(provided[ParamID::oscAEngine])) == Engine_Wavetable)
+        {
+            setParamDirect(ParamID::oscAEngine, static_cast<float>(Engine_Wavetable));
+            setParamDirect(ParamID::oscAWt, 8.0f);
+        }
+    }
+
+    auto hB0 = readFloatArr("customHarmonicsBStart");
+    auto hB1 = readFloatArr("customHarmonicsBEnd");
+    if (!hB0.empty())
+    {
+        bank.setCustomHarmonics(1, hB0, hB1.empty() ? hB0 : hB1, outPresetName + " B");
+        if (!wasExplicitlyOff(ParamID::oscBOn)
+            && (!hasAnyKey(ParamID::oscBEngine) || static_cast<int>(std::round(provided[ParamID::oscBEngine])) == Engine_Wavetable))
+        {
+            setParamDirect(ParamID::oscBOn, 1.0f);
+            setParamDirect(ParamID::oscBEngine, static_cast<float>(Engine_Wavetable));
+            setParamDirect(ParamID::oscBWt, 9.0f);
+        }
+    }
+
+    // Final safety guarantee: never leave all 4 sound sources muted simultaneously
+    auto isParamOn = [&](const char* pid) { auto* v = apvts.getRawParameterValue(pid); return v && v->load() >= 0.5f; };
+    if (!isParamOn(ParamID::oscAOn) && !isParamOn(ParamID::oscBOn) && !isParamOn(ParamID::subOn) && !isParamOn(ParamID::noiseOn))
+        setParamDirect(ParamID::oscAOn, 1.0f);
+
+    return appliedCount > 0;
+}
+
+} // namespace larus
