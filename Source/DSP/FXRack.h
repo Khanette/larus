@@ -104,8 +104,27 @@ public:
         static constexpr float kDiffG[4] = { 0.62f, 0.58f, 0.54f, 0.50f };
         constexpr float invSqrt8 = 0.35355339f;
 
+        // Update slow 0.41..0.71 Hz quadrature tank LFOs every 16 samples with linear ramp (16x fewer sin/floor ops!)
+        float curMod[8];
+        float modStep[8];
+        auto computeModBlock = [&]() noexcept
+        {
+            for (int c = 0; c < 8; ++c)
+            {
+                float m0 = fastSin01(fdnLfoPh[c]) * modDepthSamp;
+                fdnLfoPh[c] += lfoInc[c] * 16.0f;
+                if (fdnLfoPh[c] >= 1.0f) fdnLfoPh[c] -= 1.0f;
+                float m1 = fastSin01(fdnLfoPh[c]) * modDepthSamp;
+                curMod[c]  = m0;
+                modStep[c] = (m1 - m0) * 0.0625f;
+            }
+        };
+
         for (int i = 0; i < numSamples; ++i)
         {
+            if ((i & 15) == 0)
+                computeModBlock();
+
             const float inL = chL[i];
             const float inR = chR[i];
 
@@ -136,18 +155,18 @@ public:
 
             // 3. Read 8 Modulated FDN Delay Lines + Damping & Mud Cleaner
             float t[8];
+            const float szScale = 0.65f + 0.35f * sz;
             for (int c = 0; c < 8; ++c)
             {
-                fdnLfoPh[c] += lfoInc[c];
-                if (fdnLfoPh[c] >= 1.0f) fdnLfoPh[c] -= 1.0f;
-                float mod = fastSin01(fdnLfoPh[c]) * modDepthSamp;
-                float del = fdnBaseDelay[c] * (0.65f + 0.35f * sz) + mod;
+                float del = fdnBaseDelay[c] * szScale + curMod[c];
+                curMod[c] += modStep[c];
                 int di = static_cast<int>(del);
                 float fr = del - static_cast<float>(di);
                 int mask = fdnMask[c];
                 int r0 = (fdnWrite[c] - di) & mask;
                 int r1 = (r0 - 1) & mask;
-                float raw = fdnBuf[c][static_cast<size_t>(r0)] + fr * (fdnBuf[c][static_cast<size_t>(r1)] - fdnBuf[c][static_cast<size_t>(r0)]);
+                const float* fBuf = fdnBuf[c].data();
+                float raw = fBuf[r0] + fr * (fBuf[r1] - fBuf[r0]);
 
                 // HF damping + 115 Hz HP mud cut
                 fdnLp[c] += lpAlpha * (raw - fdnLp[c]);
@@ -398,8 +417,12 @@ public:
                 {
                     case 0: // Warm Asymmetric Triode Tube (lush 2nd + 3rd even/odd harmonics!)
                         return (fastTanh(x * drive + bias) - biasOff) * comp * 1.08f;
-                    case 1: // Analog Magnetic Tape
-                        return (2.0f / 3.14159265f) * std::atan(x * drive * 1.25f) * comp * 1.12f;
+                    case 1: // Analog Magnetic Tape (fast rational atan -> ~10x faster than std::atan!)
+                    {
+                        float ax = x * drive * 1.25f;
+                        float s = ax / std::sqrt(1.0f + ax * ax);
+                        return s * comp * 1.12f;
+                    }
                     case 2: // Soft Clip Overdrive
                     default:
                         return fastTanh(x * drive * 1.45f) * comp * 0.96f;
@@ -447,25 +470,33 @@ public:
             }
         }
 
-        // 2. Lush 6-Stage Analog Optical/JFET Stereo Phaser (True Exponential Frequency Sweep!)
+        // 2. Lush 6-Stage Analog Optical/JFET Stereo Phaser (Control-rate 8-sample coeff update + fastTanPi -> 16x faster!)
         if (p.phaserOn && p.phaserMix > 0.001f)
         {
-            const float inc = p.phaserRate / sr;
+            const float inc8 = (p.phaserRate * 8.0f) / sr;
+            const float invSr = 1.0f / sr;
             const float fbAmt = juce::jlimit(0.0f, 0.78f, p.phaserFb);
             const float sweepOcts = 4.2f * p.phaserDepth;
+            const float dryMix = 1.0f - 0.5f * p.phaserMix;
+            const float wetMix = 0.5f * p.phaserMix;
+            float aL = 0.0f, aR = 0.0f;
+
             for (int i = 0; i < numSamples; ++i)
             {
-                float lfoL = 0.5f + 0.5f * fastSin01(phaserPhase);
-                float lfoR = 0.5f + 0.5f * fastSin01(phaserPhase + 0.25f); // 90 deg stereo quadrature!
-                phaserPhase += inc;
-                if (phaserPhase >= 1.0f) phaserPhase -= 1.0f;
+                if ((i & 7) == 0)
+                {
+                    float lfoL = 0.5f + 0.5f * fastSin01(phaserPhase);
+                    float lfoR = 0.5f + 0.5f * fastSin01(phaserPhase + 0.25f);
+                    phaserPhase += inc8;
+                    if (phaserPhase >= 1.0f) phaserPhase -= 1.0f;
 
-                float fL = std::min(sr * 0.40f, 140.0f * std::pow(2.0f, sweepOcts * lfoL));
-                float fR = std::min(sr * 0.40f, 140.0f * std::pow(2.0f, sweepOcts * lfoR));
-                float tL = std::tan(3.14159265f * fL / sr);
-                float tR = std::tan(3.14159265f * fR / sr);
-                float aL = (1.0f - tL) / (1.0f + tL);
-                float aR = (1.0f - tR) / (1.0f + tR);
+                    float fL = std::min(sr * 0.40f, 140.0f * std::pow(2.0f, sweepOcts * lfoL));
+                    float fR = std::min(sr * 0.40f, 140.0f * std::pow(2.0f, sweepOcts * lfoR));
+                    float tL = fastTanPi(fL * invSr);
+                    float tR = fastTanPi(fR * invSr);
+                    aL = (1.0f - tL) / (1.0f + tL);
+                    aR = (1.0f - tR) / (1.0f + tR);
+                }
 
                 float xL = chL[i] + phaserFbL * fbAmt;
                 float xR = chR[i] + phaserFbR * fbAmt;
@@ -481,8 +512,8 @@ public:
                 }
                 phaserFbL = fastTanh(xL);
                 phaserFbR = fastTanh(xR);
-                chL[i] = chL[i] * (1.0f - 0.5f * p.phaserMix) + xL * (0.5f * p.phaserMix);
-                chR[i] = chR[i] * (1.0f - 0.5f * p.phaserMix) + xR * (0.5f * p.phaserMix);
+                chL[i] = chL[i] * dryMix + xL * wetMix;
+                chR[i] = chR[i] * dryMix + xR * wetMix;
             }
         }
 
@@ -747,7 +778,7 @@ public:
                 shimmerPhase += phInc;
                 if (shimmerPhase >= 1.0f) shimmerPhase -= 1.0f;
 
-                float s0 = std::sin(3.14159265f * p0);
+                float s0 = fastSin01(p0 * 0.5f);
                 float w0 = s0 * s0;
                 float w1 = 1.0f - w0;
                 float d0 = (1.0f - p0) * winSamples + 64.0f;
@@ -815,16 +846,15 @@ public:
                 ? std::fmod(std::max(0.0, p.ppqPosition) / cycleBeats, 1.0)
                 : pumpPhase;
 
+            float targetGain = 1.0f;
             for (int i = 0; i < numSamples; ++i)
             {
-                float t = static_cast<float>(ph);
-                float env = 1.0f;
-                if (t > 0.96f)
-                    env = (1.0f - t) / 0.04f;
-                else
-                    env = 1.0f - std::pow(1.0f - (t / 0.96f), expCurve);
-
-                float targetGain = 1.0f - p.pumpDepth * (1.0f - env);
+                if ((i & 7) == 0)
+                {
+                    float t = static_cast<float>(ph);
+                    float env = (t > 0.96f) ? ((1.0f - t) / 0.04f) : (1.0f - std::pow(1.0f - (t / 0.96f), expCurve));
+                    targetGain = 1.0f - p.pumpDepth * (1.0f - env);
+                }
                 pumpGainSmooth += 0.025f * (targetGain - pumpGainSmooth);
                 chL[i] *= pumpGainSmooth;
                 chR[i] *= pumpGainSmooth;
@@ -963,6 +993,13 @@ private:
         if (x >  3.0f) return  1.0f;
         float x2 = x * x;
         return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+    }
+
+    static inline float fastTanPi(float normFreq) noexcept
+    {
+        float x = juce::jlimit(0.0001f, 0.445f, normFreq) * 3.14159265f;
+        float x2 = x * x;
+        return x * (15.0f - x2) / (15.0f - 6.0f * x2);
     }
 
     float sr = 44100.0f;

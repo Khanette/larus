@@ -331,11 +331,11 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
         float freqA = target * std::pow(2.0f, (static_cast<float>(s.oscAOct) * 12.0f + static_cast<float>(s.oscASemi)) / 12.0f);
         float freqB = target * std::pow(2.0f, (static_cast<float>(s.oscBOct) * 12.0f + static_cast<float>(s.oscBSemi)) / 12.0f);
 
-        v.oscA.reset(s.oscARandPhase, v.rngState, freqA, static_cast<float>(sampleRate), vel);
-        v.oscB.reset(s.oscBRandPhase, v.rngState, freqB, static_cast<float>(sampleRate), vel);
+        v.oscA.reset(s.oscAEngine, s.oscARandPhase, v.rngState, freqA, static_cast<float>(sampleRate), vel);
+        v.oscB.reset(s.oscBEngine, s.oscBRandPhase, v.rngState, freqB, static_cast<float>(sampleRate), vel);
         v.subNoise.reset();
         v.filter.reset();
-        v.filter2.reset();
+        if (s.flt2On) v.filter2.reset();
         // Start amp envelope smoothly from 0 (never jumps from old high level on retrigger!)
         for (int e = 0; e < 3; ++e)
         {
@@ -384,31 +384,88 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
         }
         else
         {
+            // Enforce authentic hardware polyphony cap (Arturia Analog Lab style: Oracle V=5, Aurelia=6, Helios/Solstice/Titan=8)
+            // plus smart unison polyphony cap on heavy multi-unison / dual-granular pads to prevent runaway CPU spikes!
+            const auto& prof = getSynthModelProfile(s.synthModel);
+            int voiceCap = kMaxVoices;
+            if (prof.voiceCap >= 4)
+            {
+                voiceCap = prof.voiceCap;
+            }
+            else if (prof.voiceCap > 0 && prof.voiceCap < 4)
+            {
+                voiceCap = 8;
+            }
+            if (s.synthModel == Model_LarusDefault)
+            {
+                const int totUni = (s.oscAOn ? s.oscAUnison : 0) + (s.oscBOn ? s.oscBUnison : 0);
+                const bool dualGran = (s.oscAOn && s.oscAEngine == Engine_Granular && s.oscBOn && s.oscBEngine == Engine_Granular);
+                if (dualGran || totUni >= 8)      voiceCap = 8;
+                else if (totUni >= 5)             voiceCap = 10;
+                else                              voiceCap = 12;
+            }
+            if (s.mpeEnabled && voiceCap < 8)
+                voiceCap = 8;
+            voiceCap = juce::jlimit(1, kMaxVoices, voiceCap);
+
+            for (int i = voiceCap; i < kMaxVoices; ++i)
+            {
+                auto& ov = voices[static_cast<size_t>(i)];
+                if (ov.active)
+                {
+                    clickTailL += ov.lastOutL;
+                    clickTailR += ov.lastOutR;
+                    ov.lastOutL = ov.lastOutR = 0.0f;
+                    ov.active = ov.held = ov.sustained = false;
+                }
+            }
+
             SynthVoice* chosen = nullptr;
-            // In MPE mode, reuse any already-held voice on the exact same member channel (ch >= 2) if present
             if (s.mpeEnabled && ch >= 2)
             {
-                for (auto& v : voices)
-                    if (v.active && v.midiChannel == ch && v.midiNote == note) { chosen = &v; break; }
-            }
-            if (!chosen)
-            {
-                for (auto& v : voices)
-                    if (!v.active) { chosen = &v; break; }
-            }
-            if (!chosen)
-            {
-                for (auto& v : voices)
+                for (int i = 0; i < voiceCap; ++i)
                 {
-                    if (!v.held && (!chosen || v.noteOnAge < chosen->noteOnAge))
-                        chosen = &v;
+                    auto& v = voices[static_cast<size_t>(i)];
+                    if (v.active && v.midiChannel == ch && v.midiNote == note) { chosen = &v; break; }
+                }
+            }
+            if (!chosen)
+            {
+                for (int i = 0; i < voiceCap; ++i)
+                {
+                    auto& v = voices[static_cast<size_t>(i)];
+                    if (v.active && !v.held && v.midiNote == note) { chosen = &v; break; }
+                }
+            }
+            if (!chosen)
+            {
+                for (int i = 0; i < voiceCap; ++i)
+                {
+                    auto& v = voices[static_cast<size_t>(i)];
+                    if (!v.active) { chosen = &v; break; }
+                }
+            }
+            if (!chosen)
+            {
+                float lowestAmp = 999.0f;
+                for (int i = 0; i < voiceCap; ++i)
+                {
+                    auto& v = voices[static_cast<size_t>(i)];
+                    if (!v.held)
+                    {
+                        float a = v.envs[0].getCurrentValue();
+                        if (a < lowestAmp) { lowestAmp = a; chosen = &v; }
+                    }
                 }
             }
             if (!chosen)
             {
                 chosen = &voices[0];
-                for (auto& v : voices)
+                for (int i = 1; i < voiceCap; ++i)
+                {
+                    auto& v = voices[static_cast<size_t>(i)];
                     if (v.noteOnAge < chosen->noteOnAge) chosen = &v;
+                }
             }
             triggerVoice(*chosen, note, ch, vel, s, false);
         }
@@ -551,7 +608,8 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     for (int i = 0; i < 3; ++i)
         lfoRates[i] = s.lfoSync[i] ? LFOGenerator::syncDivToHz(s.lfoSyncDiv[i], static_cast<float>(bpm)) : s.lfoRate[i];
 
-    float glideCoeff = (s.glideTime > 0.001f) ? std::exp(-1.0f / std::max(1.0f, s.glideTime * sr * 0.25f)) : 0.0f;
+    const bool hasGlide = (s.glideTime > 0.001f);
+    const float invGlideTau = hasGlide ? (-1.0f / std::max(1.0f, s.glideTime * sr * 0.25f)) : 0.0f;
 
     float totalSrcWeight = (s.oscAOn ? s.oscALevel : 0.0f)
                          + (s.oscBOn ? s.oscBLevel : 0.0f)
@@ -586,6 +644,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     ActiveModSlot activeMods[8];
     int numActiveMods = 0;
     bool needLfo[3] = { false, false, false };
+    bool needEnv[3] = { true, false, false };
     bool modWheelRoutedInMatrix = false;
     for (int m = 0; m < 8; ++m)
     {
@@ -595,6 +654,8 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             activeMods[numActiveMods++] = { s.modSrc[m], dst, s.modAmt[m] };
             if (s.modSrc[m] >= ModSrc_Lfo1 && s.modSrc[m] <= ModSrc_Lfo3)
                 needLfo[s.modSrc[m] - ModSrc_Lfo1] = true;
+            if (s.modSrc[m] >= ModSrc_Env1 && s.modSrc[m] <= ModSrc_Env3)
+                needEnv[s.modSrc[m] - ModSrc_Env1] = true;
             if (s.modSrc[m] == ModSrc_ModWheel)
                 modWheelRoutedInMatrix = true;
         }
@@ -603,13 +664,42 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     float lastBendTotal = -999.0f;
     float bendRatio = 1.0f;
 
-    for (int sampleIdx = 0; sampleIdx < numSamples; ++sampleIdx)
+    // Voice-Outer, MIDI-Sliced 32-Sample Sub-Block Renderer (Arturia / Diva / Vital architecture!)
+    // Eliminates L1/L2 cache thrashing across voices & allows full CPU register hoisting + SIMD pipelining!
+    static constexpr int kSubBlock = 32;
+    float env0Buf[kSubBlock];
+    float bBufL[kSubBlock], bBufR[kSubBlock];
+    float aBufL[kSubBlock], aBufR[kSubBlock];
+    float fmMono[kSubBlock];
+    float toFltL[kSubBlock], toFltR[kSubBlock];
+    float fltOutL[kSubBlock], fltOutR[kSubBlock];
+    float f2BufL[kSubBlock], f2BufR[kSubBlock];
+    float bypassL[kSubBlock], bypassR[kSubBlock];
+
+    const bool needFmBuf = (s.oscAOn && s.oscBOn && s.oscAWarpMode == Warp_FM && s.oscAWarpAmt > 1e-4f);
+    const bool routeA = s.fltOn && s.fltRouteA;
+    const bool routeB = s.fltOn && s.fltRouteB;
+    const bool routeSub = s.fltOn && s.fltRouteSub && !s.subDirect;
+    const bool routeNoise = s.fltOn && s.fltRouteNoise;
+    const bool anyBypass = (s.oscAOn && !routeA) || (s.oscBOn && !routeB) || (s.subOn && !routeSub) || (s.noiseOn && !routeNoise);
+
+    int samplePos = 0;
+    while (samplePos < numSamples)
     {
-        while (midiIt != midiEnd && (*midiIt).samplePosition <= sampleIdx)
+        while (midiIt != midiEnd && (*midiIt).samplePosition <= samplePos)
         {
             handleMidiMessage((*midiIt).getMessage(), s);
             ++midiIt;
         }
+
+        int chunkEnd = std::min(numSamples, samplePos + kSubBlock);
+        if (midiIt != midiEnd && (*midiIt).samplePosition < chunkEnd)
+            chunkEnd = (*midiIt).samplePosition;
+        const int n = chunkEnd - samplePos;
+        if (n <= 0) continue;
+
+        const float nF = static_cast<float>(n);
+        const float ctrlSr = sr / nF;
 
         const float bendTotal = livePitchBend.load(std::memory_order_relaxed) * pbSemisRange;
         if (std::abs(bendTotal - lastBendTotal) > 1e-4f)
@@ -617,295 +707,343 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             lastBendTotal = bendTotal;
             bendRatio = (std::abs(bendTotal) < 1e-4f) ? 1.0f : std::pow(2.0f, bendTotal / 12.0f);
         }
-        const bool isCtrlTick = ((sampleIdx & 7) == 0); // Control rate = sr/8 (~5.5 kHz, zero zipper noise, 8x fewer transcendentals!)
-        if (isCtrlTick)
+
+        const float targetMw = liveModWheel.load(std::memory_order_relaxed);
+        modWheelSmooth += (1.0f - std::exp(-0.019f * nF)) * (targetMw - modWheelSmooth);
+        if (modWheelSmooth > 0.001f)
         {
-            const float targetMw = liveModWheel.load(std::memory_order_relaxed);
-            modWheelSmooth += 0.14f * (targetMw - modWheelSmooth);
-            if (modWheelSmooth > 0.001f)
-            {
-                modVibPhase += 5.6f * (8.0f / sr); // Classic warm 5.6 Hz analog synth vibrato!
-                if (modVibPhase >= 1.0f) modVibPhase -= 1.0f;
-            }
+            modVibPhase += 5.6f * (nF / sr);
+            if (modVibPhase >= 1.0f) modVibPhase -= std::floor(modVibPhase);
         }
         const float effModWheel = modWheelSmooth;
         const float defaultVibRatio = (!modWheelRoutedInMatrix && effModWheel > 0.002f)
-            ? std::pow(2.0f, (std::sin(6.2831853f * modVibPhase) * effModWheel * 0.55f) / 12.0f)
+            ? std::pow(2.0f, (FastTrigLUT::get().sin01(modVibPhase) * effModWheel * 0.55f) / 12.0f)
             : 1.0f;
 
-        float mixL = 0.0f;
-        float mixR = 0.0f;
+        const float chunkGlideCoeff = hasGlide ? std::exp(invGlideTau * nF) : 0.0f;
+        float* chunkOutL = outL + samplePos;
+        float* chunkOutR = outR + samplePos;
 
         for (size_t vIdx = 0; vIdx < voices.size(); ++vIdx)
         {
             auto& v = voices[vIdx];
             if (!v.active) continue;
 
-            if (glideCoeff > 0.0f)
-                v.currentFreq = v.targetFreq + (v.currentFreq - v.targetFreq) * glideCoeff;
+            // 1. Render Amp Envelope (ENV1) across the n-sample sub-block first (early-out if idle!)
+            int activeLen = 0;
+            for (int i = 0; i < n; ++i)
+            {
+                env0Buf[i] = v.envs[0].process(sr, s.envA[0], s.envD[0], s.envS[0], s.envR[0]);
+                if (!v.envs[0].isActive())
+                {
+                    v.active = false;
+                    break;
+                }
+                activeLen = i + 1;
+            }
+            if (activeLen == 0)
+            {
+                v.lastOutL = v.lastOutR = 0.0f;
+                continue;
+            }
+
+            // 2. Glide & Control-Rate Mod Matrix / LFOs / ENV2-3 / MPE / Vintage Drift ONCE per sub-block!
+            if (hasGlide)
+                v.currentFreq = v.targetFreq + (v.currentFreq - v.targetFreq) * chunkGlideCoeff;
             else
                 v.currentFreq = v.targetFreq;
 
-            // Amp envelope runs at full audio rate (zero std::exp per sample!)
-            float envVal[3];
-            envVal[0] = v.envs[0].process(sr, s.envA[0], s.envD[0], s.envS[0], s.envR[0]);
-            if (!v.envs[0].isActive())
+            v.needsCtrlUpdate = false;
+            float envVal[3] = { env0Buf[0], 0.0f, 0.0f };
+            if (needEnv[1]) envVal[1] = v.envs[1].process(ctrlSr, s.envA[1], s.envD[1], s.envS[1], s.envR[1]);
+            if (needEnv[2]) envVal[2] = v.envs[2].process(ctrlSr, s.envA[2], s.envD[2], s.envS[2], s.envR[2]);
+
+            float lfoVal[3] = { 0.0f, 0.0f, 0.0f };
+            for (int l = 0; l < 3; ++l)
             {
-                v.active = false;
-                continue;
+                if (needLfo[l])
+                    lfoVal[l] = v.lfos[static_cast<size_t>(l)].process(ctrlSr, lfoRates[l], s.lfoShape[l], s.lfoMode[l], v.rngState,
+                                                                       &customLfoCurves[static_cast<size_t>(l)]);
             }
-            envVal[1] = v.envs[1].process(sr, s.envA[1], s.envD[1], s.envS[1], s.envR[1]);
-            envVal[2] = v.envs[2].process(sr, s.envA[2], s.envD[2], s.envS[2], s.envR[2]);
 
-            // LFOs & Mod Matrix updated at crisp 5.5 kHz control rate (with sample-0 immediate update on noteOn!)
-            if (isCtrlTick || v.needsCtrlUpdate)
+            if (s.mpeEnabled)
             {
-                v.needsCtrlUpdate = false;
-                float lfoVal[3] = { 0.0f, 0.0f, 0.0f };
-                for (int l = 0; l < 3; ++l)
+                const float mpeAlpha = std::min(1.0f, 0.016f * nF);
+                v.mpePressureSmooth += mpeAlpha * (v.mpePressure - v.mpePressureSmooth);
+                v.mpeSlideSmooth    += mpeAlpha * (v.mpeSlide    - v.mpeSlideSmooth);
+            }
+
+            v.cachedMod.fill(0.0f);
+            for (int m = 0; m < numActiveMods; ++m)
+            {
+                const auto& am = activeMods[m];
+                float srcV = 0.0f;
+                switch (am.src)
                 {
-                    if (needLfo[l])
-                        lfoVal[l] = v.lfos[static_cast<size_t>(l)].process(sr * 0.125f, lfoRates[l], s.lfoShape[l], s.lfoMode[l], v.rngState,
-                                                                           &customLfoCurves[static_cast<size_t>(l)]);
+                    case ModSrc_Env1:     srcV = envVal[0]; break;
+                    case ModSrc_Env2:     srcV = envVal[1]; break;
+                    case ModSrc_Env3:     srcV = envVal[2]; break;
+                    case ModSrc_Lfo1:     srcV = lfoVal[0]; break;
+                    case ModSrc_Lfo2:     srcV = lfoVal[1]; break;
+                    case ModSrc_Lfo3:     srcV = lfoVal[2]; break;
+                    case ModSrc_Velocity: srcV = v.velocity; break;
+                    case ModSrc_ModWheel: srcV = effModWheel; break;
+                    case ModSrc_Macro1:   srcV = s.macros[0]; break;
+                    case ModSrc_Macro2:   srcV = s.macros[1]; break;
+                    case ModSrc_Macro3:   srcV = s.macros[2]; break;
+                    case ModSrc_Macro4:   srcV = s.macros[3]; break;
+                    case ModSrc_Aftertouch: srcV = std::max(aftertouch, v.mpePressureSmooth); break;
+                    case ModSrc_Slide:      srcV = std::max(mpeMasterSlide, v.mpeSlideSmooth); break;
+                    default: break;
                 }
+                v.cachedMod[static_cast<size_t>(am.dst)] += srcV * am.amt;
+            }
 
-                // Per-voice smooth MPE Pressure & Slide updates (runs before Mod Matrix so zero 1-tick lag!)
-                v.mpePressureSmooth += 0.12f * (v.mpePressure - v.mpePressureSmooth);
-                v.mpeSlideSmooth    += 0.12f * (v.mpeSlide    - v.mpeSlideSmooth);
+            if (!modWheelRoutedInMatrix && effModWheel > 0.002f)
+            {
+                v.cachedMod[ModDst_FltCutoff] += effModWheel * 0.38f;
+                v.cachedMod[ModDst_OscAWtPos] += effModWheel * 0.20f;
+                v.cachedMod[ModDst_FltRes]    += effModWheel * 0.08f;
+            }
 
-                v.cachedMod.fill(0.0f);
-                for (int m = 0; m < numActiveMods; ++m)
-                {
-                    const auto& am = activeMods[m];
-                    float srcV = 0.0f;
-                    switch (am.src)
-                    {
-                        case ModSrc_Env1:     srcV = envVal[0]; break;
-                        case ModSrc_Env2:     srcV = envVal[1]; break;
-                        case ModSrc_Env3:     srcV = envVal[2]; break;
-                        case ModSrc_Lfo1:     srcV = lfoVal[0]; break;
-                        case ModSrc_Lfo2:     srcV = lfoVal[1]; break;
-                        case ModSrc_Lfo3:     srcV = lfoVal[2]; break;
-                        case ModSrc_Velocity: srcV = v.velocity; break;
-                        case ModSrc_ModWheel: srcV = effModWheel; break;
-                        case ModSrc_Macro1:   srcV = s.macros[0]; break;
-                        case ModSrc_Macro2:   srcV = s.macros[1]; break;
-                        case ModSrc_Macro3:     srcV = s.macros[2]; break;
-                        case ModSrc_Macro4:     srcV = s.macros[3]; break;
-                        case ModSrc_Aftertouch: srcV = std::max(aftertouch, v.mpePressureSmooth); break;
-                        case ModSrc_Slide:      srcV = std::max(mpeMasterSlide, v.mpeSlideSmooth); break;
-                        default: break;
-                    }
-                    v.cachedMod[static_cast<size_t>(am.dst)] += srcV * am.amt;
-                }
+            const float effPres = std::max(aftertouch, v.mpePressureSmooth);
+            if (effPres > 0.005f && (s.mpeEnabled || modelProf.aftertouchBoost > 0.01f))
+                v.cachedMod[ModDst_FltCutoff] += effPres * ((s.mpeEnabled ? 0.22f : 0.0f) + modelProf.aftertouchBoost * 0.45f);
 
-                // Built-in musical default Mod Wheel expression when user has NOT explicitly routed ModWheel in Mod Matrix:
-                // Opens Filter Cutoff + subtle Wavetable/Harmonic morph + subtle Resonance + 5.6 Hz Analog Vibrato!
-                if (!modWheelRoutedInMatrix && effModWheel > 0.002f)
-                {
-                    v.cachedMod[ModDst_FltCutoff] += effModWheel * 0.38f;
-                    v.cachedMod[ModDst_OscAWtPos] += effModWheel * 0.20f;
-                    v.cachedMod[ModDst_FltRes]    += effModWheel * 0.08f;
-                }
+            float driftPitchRatio = 1.0f;
+            if (effVintageDrift > 0.002f)
+            {
+                v.vintageDriftPhase += (0.18f + 0.07f * std::abs(v.vintagePitchSeed)) * (nF / sr);
+                if (v.vintageDriftPhase >= 1.0f) v.vintageDriftPhase -= std::floor(v.vintageDriftPhase);
+                float slowLfo = FastTrigLUT::get().sin01(v.vintageDriftPhase);
+                float cents = effVintageDrift * (v.vintagePitchSeed * 10.0f + slowLfo * 4.5f);
+                driftPitchRatio = std::pow(2.0f, cents * (1.0f / 1200.0f));
+            }
 
-                const float effPres = std::max(aftertouch, v.mpePressureSmooth);
-                if (effPres > 0.005f && (s.mpeEnabled || modelProf.aftertouchBoost > 0.01f))
-                    v.cachedMod[ModDst_FltCutoff] += effPres * ((s.mpeEnabled ? 0.22f : 0.0f) + modelProf.aftertouchBoost * 0.45f);
-
-                // Per-voice Vintage Analog Drift (Prophet-5 / CS-80 / OB-Xa / Diva organic voice-card tolerance!)
-                float driftPitchRatio = 1.0f;
-                if (effVintageDrift > 0.002f)
-                {
-                    v.vintageDriftPhase += (0.18f + 0.07f * std::abs(v.vintagePitchSeed)) * (8.0f / sr);
-                    if (v.vintageDriftPhase >= 1.0f) v.vintageDriftPhase -= 1.0f;
-                    float slowLfo = std::sin(6.2831853f * v.vintageDriftPhase);
-                    float cents = effVintageDrift * (v.vintagePitchSeed * 10.0f + slowLfo * 4.5f);
-                    driftPitchRatio = std::pow(2.0f, cents / 1200.0f);
-                }
-
-                // Per-voice MPE Pitch Bend (+/-48 st smooth expressive glide!)
-                float mpeBendRatio = 1.0f;
-                if (s.mpeEnabled)
-                {
-                    v.mpePitchSmooth += 0.16f * (v.mpePitchBend - v.mpePitchSmooth);
-                    if (std::abs(v.mpePitchSmooth) > 1e-4f)
-                        mpeBendRatio = std::pow(2.0f, (v.mpePitchSmooth * mpeMemberBendSemis) / 12.0f);
-                }
-
-                const float sharedPitchMul = mpeBendRatio * driftPitchRatio * defaultVibRatio;
-                v.cachedPitchModA = sharedPitchMul * ((std::abs(v.cachedMod[ModDst_OscAPitch]) < 1e-4f)
-                    ? basePitchA : (basePitchA * std::pow(2.0f, v.cachedMod[ModDst_OscAPitch])));
-                v.cachedPitchModB = sharedPitchMul * ((std::abs(v.cachedMod[ModDst_OscBPitch]) < 1e-4f)
-                    ? basePitchB : (basePitchB * std::pow(2.0f, v.cachedMod[ModDst_OscBPitch])));
-
-                if (s.fltOn)
-                {
-                    if (v.cachedKeytrackNote != v.midiNote || std::abs(v.cachedKeytrackAmt - s.fltKeytrack) > 1e-4f)
-                    {
-                        v.cachedKeytrackNote = v.midiNote;
-                        v.cachedKeytrackAmt  = s.fltKeytrack;
-                        v.keytrackRatio = (std::abs(s.fltKeytrack) < 1e-4f)
-                            ? 1.0f : std::pow(2.0f, s.fltKeytrack * (static_cast<float>(v.midiNote) - 60.0f) / 12.0f);
-                    }
-                    float driftFltMul = 1.0f + effVintageDrift * v.vintageFilterSeed * 0.10f;
-                    v.cachedCutoffModRatio = driftFltMul * ((std::abs(v.cachedMod[ModDst_FltCutoff]) < 1e-4f)
-                        ? 1.0f : std::pow(2.0f, v.cachedMod[ModDst_FltCutoff] * 4.5f));
-                }
-                if (s.flt2On)
-                {
-                    v.cachedCutoff2ModRatio = (std::abs(v.cachedMod[ModDst_Flt2Cutoff]) < 1e-4f)
-                        ? 1.0f : std::pow(2.0f, v.cachedMod[ModDst_Flt2Cutoff] * 4.5f);
-                }
+            float mpeBendRatio = 1.0f;
+            if (s.mpeEnabled)
+            {
+                v.mpePitchSmooth += std::min(1.0f, 0.022f * nF) * (v.mpePitchBend - v.mpePitchSmooth);
+                if (std::abs(v.mpePitchSmooth) > 1e-4f)
+                    mpeBendRatio = std::pow(2.0f, (v.mpePitchSmooth * mpeMemberBendSemis) / 12.0f);
             }
 
             const auto& mod = v.cachedMod;
+            const float sharedPitchMul = mpeBendRatio * driftPitchRatio * defaultVibRatio;
+            v.cachedPitchModA = sharedPitchMul * ((std::abs(mod[ModDst_OscAPitch]) < 1e-4f)
+                ? basePitchA : (basePitchA * std::pow(2.0f, mod[ModDst_OscAPitch])));
+            v.cachedPitchModB = sharedPitchMul * ((std::abs(mod[ModDst_OscBPitch]) < 1e-4f)
+                ? basePitchB : (basePitchB * std::pow(2.0f, mod[ModDst_OscBPitch])));
 
-            if (sampleIdx == numSamples - 1)
+            if (s.fltOn)
+            {
+                if (v.cachedKeytrackNote != v.midiNote || std::abs(v.cachedKeytrackAmt - s.fltKeytrack) > 1e-4f)
+                {
+                    v.cachedKeytrackNote = v.midiNote;
+                    v.cachedKeytrackAmt  = s.fltKeytrack;
+                    v.keytrackRatio = (std::abs(s.fltKeytrack) < 1e-4f)
+                        ? 1.0f : std::pow(2.0f, s.fltKeytrack * (static_cast<float>(v.midiNote) - 60.0f) / 12.0f);
+                }
+                float driftFltMul = 1.0f + effVintageDrift * v.vintageFilterSeed * 0.10f;
+                v.cachedCutoffModRatio = driftFltMul * ((std::abs(mod[ModDst_FltCutoff]) < 1e-4f)
+                    ? 1.0f : std::pow(2.0f, mod[ModDst_FltCutoff] * 4.5f));
+            }
+            if (s.flt2On)
+            {
+                v.cachedCutoff2ModRatio = (std::abs(mod[ModDst_Flt2Cutoff]) < 1e-4f)
+                    ? 1.0f : std::pow(2.0f, mod[ModDst_Flt2Cutoff] * 4.5f);
+            }
+
+            if (chunkEnd == numSamples)
             {
                 lastVoiceMod = mod;
                 capturedMod = true;
             }
-
-            fxReverbModAccum += mod[ModDst_ReverbMix];
-            fxDelayModAccum  += mod[ModDst_DelayMix];
-            ++fxModSamples;
+            fxReverbModAccum += mod[ModDst_ReverbMix] * static_cast<float>(activeLen);
+            fxDelayModAccum  += mod[ModDst_DelayMix]  * static_cast<float>(activeLen);
+            fxModSamples     += activeLen;
 
             const float baseFreq = v.currentFreq * bendRatio;
 
-            float bL = 0.0f, bR = 0.0f;
+            // 3. Render Oscillators B & A over the contiguous activeLen sub-block!
             if (s.oscBOn)
             {
                 WavetableOscillator::Params pb;
-                pb.engine   = s.oscBEngine;
-                pb.wtIndex  = s.oscBWt;
+                pb.engine     = s.oscBEngine;
+                pb.wtIndex    = s.oscBWt;
                 pb.wtPos      = juce::jlimit(0.0f, 1.0f, s.oscBWtPos + mod[ModDst_OscBWtPos]);
                 pb.unison     = s.oscBUnison;
                 pb.unisonMode = s.oscBUnisonMode;
-                pb.detune   = juce::jlimit(0.0f, 1.0f, s.oscBDetune + mod[ModDst_OscBDetune]);
-                pb.blend    = s.oscBBlend;
-                pb.width    = s.oscBWidth;
-                pb.warpMode = s.oscBWarpMode;
-                pb.warpAmt  = juce::jlimit(0.0f, 1.0f, s.oscBWarpAmt + mod[ModDst_OscBWarp]);
-                pb.level    = juce::jlimit(0.0f, 1.0f, s.oscBLevel + mod[ModDst_OscBLevel]);
-                pb.pan      = s.oscBPan;
-                pb.fmSample = 0.0f;
-                v.oscB.process(wavetableBank, baseFreq * v.cachedPitchModB, sr, pb, bL, bR, &granB, &v.rngState);
+                pb.detune     = juce::jlimit(0.0f, 1.0f, s.oscBDetune + mod[ModDst_OscBDetune]);
+                pb.blend      = s.oscBBlend;
+                pb.width      = s.oscBWidth;
+                pb.warpMode   = s.oscBWarpMode;
+                pb.warpAmt    = juce::jlimit(0.0f, 1.0f, s.oscBWarpAmt + mod[ModDst_OscBWarp]);
+                pb.level      = juce::jlimit(0.0f, 1.0f, s.oscBLevel + mod[ModDst_OscBLevel]);
+                pb.pan        = s.oscBPan;
+                v.oscB.processBlock(wavetableBank, baseFreq * v.cachedPitchModB, sr, pb, bBufL, bBufR, activeLen, nullptr, &granB, &v.rngState);
+                if (needFmBuf)
+                    for (int i = 0; i < activeLen; ++i) fmMono[i] = 0.5f * (bBufL[i] + bBufR[i]);
             }
 
-            float aL = 0.0f, aR = 0.0f;
             if (s.oscAOn)
             {
                 WavetableOscillator::Params pa;
-                pa.engine   = s.oscAEngine;
-                pa.wtIndex  = s.oscAWt;
+                pa.engine     = s.oscAEngine;
+                pa.wtIndex    = s.oscAWt;
                 pa.wtPos      = juce::jlimit(0.0f, 1.0f, s.oscAWtPos + mod[ModDst_OscAWtPos]);
                 pa.unison     = s.oscAUnison;
                 pa.unisonMode = s.oscAUnisonMode;
-                pa.detune   = juce::jlimit(0.0f, 1.0f, s.oscADetune + mod[ModDst_OscADetune]);
-                pa.blend    = s.oscABlend;
-                pa.width    = s.oscAWidth;
-                pa.warpMode = s.oscAWarpMode;
-                pa.warpAmt  = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp]);
-                pa.level    = juce::jlimit(0.0f, 1.0f, s.oscALevel + mod[ModDst_OscALevel]);
-                pa.pan      = s.oscAPan;
-                pa.fmSample = (bL + bR) * 0.5f;
-                v.oscA.process(wavetableBank, baseFreq * v.cachedPitchModA, sr, pa, aL, aR, &granA, &v.rngState);
+                pa.detune     = juce::jlimit(0.0f, 1.0f, s.oscADetune + mod[ModDst_OscADetune]);
+                pa.blend      = s.oscABlend;
+                pa.width      = s.oscAWidth;
+                pa.warpMode   = s.oscAWarpMode;
+                pa.warpAmt    = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp]);
+                pa.level      = juce::jlimit(0.0f, 1.0f, s.oscALevel + mod[ModDst_OscALevel]);
+                pa.pan        = s.oscAPan;
+                v.oscA.processBlock(wavetableBank, baseFreq * v.cachedPitchModA, sr, pa, aBufL, aBufR, activeLen,
+                                    needFmBuf ? fmMono : nullptr, &granA, &v.rngState);
             }
 
-            float subS = 0.0f;
+            // 4. Route & Mix Sources (Osc A, Osc B, Sub, Noise) into Filter & Bypass Buffers
+            std::fill(toFltL, toFltL + activeLen, 0.0f);
+            std::fill(toFltR, toFltR + activeLen, 0.0f);
+            if (anyBypass)
+            {
+                std::fill(bypassL, bypassL + activeLen, 0.0f);
+                std::fill(bypassR, bypassR + activeLen, 0.0f);
+            }
+
+            if (s.oscAOn)
+            {
+                float* dstL = routeA ? toFltL : bypassL;
+                float* dstR = routeA ? toFltR : bypassR;
+                for (int i = 0; i < activeLen; ++i) { dstL[i] += aBufL[i]; dstR[i] += aBufR[i]; }
+            }
+            if (s.oscBOn)
+            {
+                float* dstL = routeB ? toFltL : bypassL;
+                float* dstR = routeB ? toFltR : bypassR;
+                for (int i = 0; i < activeLen; ++i) { dstL[i] += bBufL[i]; dstR[i] += bBufR[i]; }
+            }
             if (s.subOn)
             {
-                float subLvl = juce::jlimit(0.0f, 1.0f, s.subLevel + mod[ModDst_SubLevel]);
-                subS = v.subNoise.processSub(baseFreq, sr, s.subShape, s.subOct) * subLvl * 0.55f;
+                const float subGain = juce::jlimit(0.0f, 1.0f, s.subLevel + mod[ModDst_SubLevel]) * 0.55f;
+                float* dstL = routeSub ? toFltL : bypassL;
+                float* dstR = routeSub ? toFltR : bypassR;
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    float subS = v.subNoise.processSub(baseFreq, sr, s.subShape, s.subOct) * subGain;
+                    dstL[i] += subS;
+                    dstR[i] += subS;
+                }
             }
-
-            float nzS = 0.0f;
             if (s.noiseOn)
             {
-                float nzLvl = juce::jlimit(0.0f, 1.0f, s.noiseLevel + mod[ModDst_NoiseLevel]);
-                nzS = v.subNoise.processNoise(s.noiseType, s.noisePitch, sr, v.rngState) * nzLvl * 0.22f;
+                const float nzGain = juce::jlimit(0.0f, 1.0f, s.noiseLevel + mod[ModDst_NoiseLevel]) * 0.22f;
+                float* dstL = routeNoise ? toFltL : bypassL;
+                float* dstR = routeNoise ? toFltR : bypassR;
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    float nzS = v.subNoise.processNoise(s.noiseType, s.noisePitch, sr, v.rngState) * nzGain;
+                    dstL[i] += nzS;
+                    dstR[i] += nzS;
+                }
             }
 
-            float toFltL = 0.0f, toFltR = 0.0f;
-            float bypassL = 0.0f, bypassR = 0.0f;
+            if (srcHeadroom < 0.9999f)
+            {
+                for (int i = 0; i < activeLen; ++i) { toFltL[i] *= srcHeadroom; toFltR[i] *= srcHeadroom; }
+                if (anyBypass)
+                    for (int i = 0; i < activeLen; ++i) { bypassL[i] *= srcHeadroom; bypassR[i] *= srcHeadroom; }
+            }
 
-            if (s.fltOn && s.fltRouteA) { toFltL += aL; toFltR += aR; } else { bypassL += aL; bypassR += aR; }
-            if (s.fltOn && s.fltRouteB) { toFltL += bL; toFltR += bR; } else { bypassL += bL; bypassR += bR; }
-            if (s.fltOn && s.fltRouteSub && !s.subDirect) { toFltL += subS; toFltR += subS; } else { bypassL += subS; bypassR += subS; }
-            if (s.fltOn && s.fltRouteNoise) { toFltL += nzS; toFltR += nzS; } else { bypassL += nzS; bypassR += nzS; }
-
-            toFltL *= srcHeadroom;
-            toFltR *= srcHeadroom;
-            bypassL *= srcHeadroom;
-            bypassR *= srcHeadroom;
-
-            float fltOutL = toFltL, fltOutR = toFltR;
+            // 5. Filter 1 & Optional Dual Filter 2 (Contiguous Register-Resident Block Processing!)
+            float* voiceSigL = toFltL;
+            float* voiceSigR = toFltR;
             if (s.fltOn)
             {
                 float cutoff = juce::jlimit(24.0f, 20000.0f, s.fltCutoff * v.keytrackRatio * v.cachedCutoffModRatio);
                 float res = juce::jlimit(0.0f, 0.90f, s.fltRes + mod[ModDst_FltRes] * 0.5f + modelProf.acidDiodeSquelch * 0.14f * s.fltRes);
                 float drv = juce::jlimit(0.0f, 1.0f, s.fltDrive + modelProf.filterDriveBoost + mod[ModDst_FltDrive] * 0.4f);
                 float fat = juce::jlimit(0.0f, 1.0f, s.fltFat + modelProf.filterFatBoost);
-
-                v.filter.processStereo(toFltL, toFltR, fltOutL, fltOutR, sr, s.fltMode, cutoff, res, drv, fat, s.fltMix);
+                v.filter.processStereoBlock(toFltL, toFltR, fltOutL, fltOutR, activeLen, sr, s.fltMode, cutoff, res, drv, fat, s.fltMix);
+                voiceSigL = fltOutL;
+                voiceSigR = fltOutR;
             }
 
-            // Dual Filter 2 (Serial or Parallel!)
             if (s.flt2On)
             {
                 float cutoff2 = juce::jlimit(24.0f, 20000.0f, s.flt2Cutoff * v.cachedCutoff2ModRatio);
-                float f2L = 0.0f, f2R = 0.0f;
                 if (s.flt2Parallel)
                 {
-                    v.filter2.processStereo(toFltL, toFltR, f2L, f2R, sr, s.flt2Mode, cutoff2, s.flt2Res, s.flt2Drive, 0.0f, s.flt2Mix);
-                    fltOutL = 0.5f * (fltOutL + f2L);
-                    fltOutR = 0.5f * (fltOutR + f2R);
+                    v.filter2.processStereoBlock(toFltL, toFltR, f2BufL, f2BufR, activeLen, sr, s.flt2Mode, cutoff2, s.flt2Res, s.flt2Drive, 0.0f, s.flt2Mix);
+                    for (int i = 0; i < activeLen; ++i)
+                    {
+                        voiceSigL[i] = 0.5f * (voiceSigL[i] + f2BufL[i]);
+                        voiceSigR[i] = 0.5f * (voiceSigR[i] + f2BufR[i]);
+                    }
                 }
                 else
                 {
-                    v.filter2.processStereo(fltOutL, fltOutR, f2L, f2R, sr, s.flt2Mode, cutoff2, s.flt2Res, s.flt2Drive, 0.0f, s.flt2Mix);
-                    fltOutL = f2L;
-                    fltOutR = f2R;
+                    v.filter2.processStereoBlock(voiceSigL, voiceSigR, f2BufL, f2BufR, activeLen, sr, s.flt2Mode, cutoff2, s.flt2Res, s.flt2Drive, 0.0f, s.flt2Mix);
+                    voiceSigL = f2BufL;
+                    voiceSigR = f2BufR;
                 }
             }
 
-            float voiceL = fltOutL + bypassL;
-            float voiceR = fltOutR + bypassR;
-
+            // 6. Voice-Card Pan, Velocity, Amp Envelope & Sum into Stereo Bus!
             float voiceCardPan = (modelProf.voicePanSpread > 0.01f)
                 ? ((((vIdx & 1u) == 0u) ? -1.0f : 1.0f) * modelProf.voicePanSpread * 0.42f)
                 : 0.0f;
             float panM = juce::jlimit(-1.0f, 1.0f, mod[ModDst_MasterPan] + voiceCardPan);
-            if (std::abs(panM) > 1e-4f)
-            {
-                voiceL *= (1.0f - std::max(0.0f, panM));
-                voiceR *= (1.0f + std::min(0.0f, panM));
-            }
+            const float velScale = (0.28f + 0.72f * v.velocity) * 0.45f;
+            const float gainL = velScale * (1.0f - std::max(0.0f, panM));
+            const float gainR = velScale * (1.0f + std::min(0.0f, panM));
 
-            // Commercial synth headroom (+4.1 dB punchier single-note presence matching Serum/Diva/Vital,
-            // protected by soft-knee studio limiter + zero-hard-clip ceiling on dense chords!)
-            float amp = envVal[0] * (0.28f + 0.72f * v.velocity) * 0.45f;
-            v.lastOutL = voiceL * amp;
-            v.lastOutR = voiceR * amp;
-            mixL += v.lastOutL;
-            mixR += v.lastOutR;
+            if (anyBypass)
+            {
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    const float e = env0Buf[i];
+                    chunkOutL[i] += (voiceSigL[i] + bypassL[i]) * (e * gainL);
+                    chunkOutR[i] += (voiceSigR[i] + bypassR[i]) * (e * gainR);
+                }
+                const float eLast = env0Buf[activeLen - 1];
+                v.lastOutL = (voiceSigL[activeLen - 1] + bypassL[activeLen - 1]) * (eLast * gainL);
+                v.lastOutR = (voiceSigR[activeLen - 1] + bypassR[activeLen - 1]) * (eLast * gainR);
+            }
+            else
+            {
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    const float e = env0Buf[i];
+                    chunkOutL[i] += voiceSigL[i] * (e * gainL);
+                    chunkOutR[i] += voiceSigR[i] * (e * gainR);
+                }
+                const float eLast = env0Buf[activeLen - 1];
+                v.lastOutL = voiceSigL[activeLen - 1] * (eLast * gainL);
+                v.lastOutR = voiceSigR[activeLen - 1] * (eLast * gainR);
+            }
         }
 
         // Smooth 4 ms exponential decay of any stolen/retriggered voice tail (eliminates 100% of retrigger clicks!)
         if (std::abs(clickTailL) > 1e-6f || std::abs(clickTailR) > 1e-6f)
         {
-            mixL += clickTailL;
-            mixR += clickTailR;
-            clickTailL *= 0.985f;
-            clickTailR *= 0.985f;
+            for (int i = 0; i < n; ++i)
+            {
+                chunkOutL[i] += clickTailL;
+                chunkOutR[i] += clickTailR;
+                clickTailL *= 0.985f;
+                clickTailR *= 0.985f;
+            }
         }
         else
         {
             clickTailL = clickTailR = 0.0f;
         }
 
-        outL[sampleIdx] = mixL;
-        outR[sampleIdx] = mixR;
+        samplePos = chunkEnd;
     }
 
     // Publish real-time modulation telemetry for animated UI knob rings!

@@ -24,10 +24,14 @@ struct GranularSampleBuffer
     {
         const size_t sz = left.size();
         if (sz < 2) { outL = outR = 0.0f; return; }
-        double wrapped = std::fmod(indexF, static_cast<double>(sz));
-        if (wrapped < 0.0) wrapped += static_cast<double>(sz);
+        const double szD = static_cast<double>(sz);
+        // Fast wrap without expensive x86 std::fmod!
+        double wrapped = indexF;
+        if (wrapped >= szD || wrapped < 0.0)
+            wrapped -= std::floor(wrapped / szD) * szD;
         size_t i0 = static_cast<size_t>(wrapped);
-        size_t i1 = (i0 + 1) % sz;
+        if (i0 >= sz) i0 = 0;
+        size_t i1 = (i0 + 1 < sz) ? (i0 + 1) : 0;
         float frac = static_cast<float>(wrapped - static_cast<double>(i0));
         outL = left[i0]  + frac * (left[i1]  - left[i0]);
         outR = right[i0] + frac * (right[i1] - right[i0]);
@@ -174,6 +178,93 @@ public:
         juce::ignoreUnused(pos01);
     }
 
+    // High-throughput Grain-Outer / Sample-Inner block renderer (~3x faster than sample-by-sample!)
+    void processBlock(const GranularSampleBuffer& sample,
+                      float freqHz,
+                      float sampleRate,
+                      float pos01,
+                      float warp01,
+                      float detune01,
+                      float width01,
+                      uint32_t& rngState,
+                      float* outL,
+                      float* outR,
+                      int numSamples,
+                      float scaleL,
+                      float scaleR) noexcept
+    {
+        if (numSamples <= 0) return;
+        std::fill(outL, outL + numSamples, 0.0f);
+        std::fill(outR, outR + numSamples, 0.0f);
+        if (!sample.isValid()) return;
+
+        const size_t sz = sample.left.size();
+        const float* sLData = sample.left.data();
+        const float* sRData = sample.right.data();
+        const double bufLen = static_cast<double>(sz);
+        const double pitchRatio = (static_cast<double>(freqHz) / 261.625565) * (sample.sampleRate / std::max(8000.0, static_cast<double>(sampleRate)));
+        const float grainDurSec = 0.035f + 0.205f * (1.0f - juce::jlimit(0.0f, 1.0f, warp01 * 0.85f));
+        const float phaseInc = 1.0f / std::max(64.0f, grainDurSec * sampleRate);
+        const float* hann = getHannLUT().data();
+
+        const float gScaleL = 0.44f * scaleL;
+        const float gScaleR = 0.44f * scaleR;
+
+        for (int g = 0; g < kNumGrains; ++g)
+        {
+            auto& gr = grains[static_cast<size_t>(g)];
+            float ph = gr.phase;
+            double rp = gr.readPos;
+            double step = pitchRatio * gr.pitchJit;
+            float pL = gr.panL * gScaleL;
+            float pR = gr.panR * gScaleR;
+            bool needInit = gr.needsInit;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                if (needInit || ph >= 1.0f)
+                {
+                    if (ph >= 1.0f) ph -= 1.0f;
+                    needInit = false;
+                    float scatter = nextRandSigned(rngState) * (0.015f + 0.08f * detune01);
+                    double startNorm = juce::jlimit(0.0, 0.98, static_cast<double>(pos01 + scatter));
+                    rp = startNorm * bufLen;
+                    gr.pan = nextRandSigned(rngState) * width01 * 0.65f;
+                    gr.panL = std::cos((gr.pan + 1.0f) * 0.785398f);
+                    gr.panR = std::sin((gr.pan + 1.0f) * 0.785398f);
+                    pL = gr.panL * gScaleL;
+                    pR = gr.panR * gScaleR;
+                    gr.pitchJit = 1.0 + static_cast<double>(nextRandSigned(rngState) * detune01 * 0.018f);
+                    step = pitchRatio * gr.pitchJit;
+                }
+
+                float hPos = ph * 512.0f;
+                int hi = static_cast<int>(hPos);
+                if (hi > 511) hi = 511;
+                float hf = hPos - static_cast<float>(hi);
+                float win = hann[hi] + hf * (hann[hi + 1] - hann[hi]);
+
+                if (rp >= bufLen) rp -= bufLen;
+                size_t i0 = static_cast<size_t>(rp);
+                if (i0 >= sz) i0 = 0;
+                size_t i1 = (i0 + 1 < sz) ? (i0 + 1) : 0;
+                float fr = static_cast<float>(rp - static_cast<double>(i0));
+                float sL = sLData[i0] + fr * (sLData[i1] - sLData[i0]);
+                float sR = sRData[i0] + fr * (sRData[i1] - sRData[i0]);
+
+                outL[i] += sL * win * pL;
+                outR[i] += sR * win * pR;
+
+                rp += step;
+                ph += phaseInc;
+            }
+
+            gr.phase = ph;
+            gr.readPos = rp;
+            gr.needsInit = needInit;
+        }
+    }
+
     inline void process(const GranularSampleBuffer& sample,
                         float freqHz,
                         float sampleRate,
@@ -194,6 +285,7 @@ public:
         const float grainDurSec = 0.035f + 0.205f * (1.0f - juce::jlimit(0.0f, 1.0f, warp01 * 0.85f));
         const float phaseInc = 1.0f / std::max(64.0f, grainDurSec * sampleRate);
 
+        const auto& hann = getHannLUT();
         float sumL = 0.0f, sumR = 0.0f;
         for (int g = 0; g < kNumGrains; ++g)
         {
@@ -206,20 +298,26 @@ public:
                 double startNorm = juce::jlimit(0.0, 0.98, static_cast<double>(pos01 + scatter));
                 gr.readPos = startNorm * bufLen;
                 gr.pan = nextRandSigned(rngState) * width01 * 0.65f;
+                // Precompute stereo pan gains ONCE per grain spawn (eliminates 12x std::sin/cos per voice per sample!)
+                gr.panL = std::cos((gr.pan + 1.0f) * 0.785398f);
+                gr.panR = std::sin((gr.pan + 1.0f) * 0.785398f);
                 gr.pitchJit = 1.0 + static_cast<double>(nextRandSigned(rngState) * detune01 * 0.018f);
             }
 
-            // Smooth Hann window (zero grain clicks!)
-            float win = 0.5f * (1.0f - std::cos(6.2831853f * gr.phase));
+            // Smooth Hann window from L1 LUT (zero std::cos per sample!)
+            float hPos = gr.phase * 512.0f;
+            int hi = juce::jlimit(0, 511, static_cast<int>(hPos));
+            float hf = hPos - static_cast<float>(hi);
+            float win = hann[static_cast<size_t>(hi)] + hf * (hann[static_cast<size_t>(hi + 1)] - hann[static_cast<size_t>(hi)]);
+
             float sL = 0.0f, sR = 0.0f;
             sample.sampleStereo(gr.readPos, sL, sR);
 
-            float panL = std::cos((gr.pan + 1.0f) * 0.785398f);
-            float panR = std::sin((gr.pan + 1.0f) * 0.785398f);
-            sumL += sL * win * panL;
-            sumR += sR * win * panR;
+            sumL += sL * win * gr.panL;
+            sumR += sR * win * gr.panR;
 
             gr.readPos += pitchRatio * gr.pitchJit;
+            if (gr.readPos >= bufLen) gr.readPos -= bufLen;
             gr.phase += phaseInc;
         }
 
@@ -228,12 +326,26 @@ public:
     }
 
 private:
+    static const std::array<float, 513>& getHannLUT() noexcept
+    {
+        static const std::array<float, 513> lut = []()
+        {
+            std::array<float, 513> t {};
+            for (int i = 0; i <= 512; ++i)
+                t[static_cast<size_t>(i)] = 0.5f * (1.0f - std::cos(6.2831853f * static_cast<float>(i) / 512.0f));
+            return t;
+        }();
+        return lut;
+    }
+
     struct Grain
     {
         float phase = 0.0f;
         double readPos = 0.0;
         double pitchJit = 1.0;
         float pan = 0.0f;
+        float panL = 0.7071f;
+        float panR = 0.7071f;
         float jitter = 0.0f;
         bool needsInit = true;
     };

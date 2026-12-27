@@ -57,35 +57,55 @@ struct Wavetable
         return ((c3 * t + c2) * t + c1) * t + c0;
     }
 
-    // Anti-aliased band-limited sample using note frequency & sample rate
-    inline float sampleBandLimited(float phase01, float wtPos01, float freqHz, float sampleRate) const noexcept
+    // Precomputed block-constant mipmap + frame pointers (eliminates std::log2 & pointer math inside sample loops!)
+    struct PreparedFrame
     {
-        float p = phase01 - std::floor(phase01);
+        const float* fr0 = nullptr;
+        const float* fr1 = nullptr;
+        float fFrac = 0.0f;
+    };
+
+    inline PreparedFrame prepareFrame(float wtPos01, float freqHz, float sampleRate) const noexcept
+    {
         float pos = juce::jlimit(0.0f, 1.0f, wtPos01) * (kNumFrames - 1);
         int f0 = static_cast<int>(pos);
         int f1 = std::min(f0 + 1, kNumFrames - 1);
         float fFrac = pos - static_cast<float>(f0);
 
-        // Choose mipmap level so highest harmonic stays safely below 0.44 * sampleRate
-        float maxSafeH = std::max(1.0f, (0.44f * sampleRate) / std::max(20.0f, freqHz));
-        float mipFloat = std::log2(64.0f / std::min(64.0f, maxSafeH));
-        mipFloat = juce::jlimit(0.0f, static_cast<float>(kNumMipmaps - 1), mipFloat);
+        // Select safest band-limited mipmap via fast integer compare (zero std::log2!)
+        const float maxSafeH = (0.44f * sampleRate) / std::max(20.0f, freqHz);
+        int mip = 0;
+        if      (maxSafeH >= 48.0f) mip = 0;
+        else if (maxSafeH >= 24.0f) mip = 1;
+        else if (maxSafeH >= 12.0f) mip = 2;
+        else if (maxSafeH >=  6.0f) mip = 3;
+        else if (maxSafeH >=  3.0f) mip = 4;
+        else                        mip = 5;
 
-        int m0 = static_cast<int>(mipFloat);
-        int m1 = std::min(m0 + 1, kNumMipmaps - 1);
-        float mFrac = mipFloat - static_cast<float>(m0);
+        return { framePtr(mip, f0), framePtr(mip, f1), fFrac };
+    }
 
-        auto evalMip = [&](int m) noexcept -> float
-        {
-            float v0 = sampleCubic(framePtr(m, f0), p);
-            float v1 = sampleCubic(framePtr(m, f1), p);
-            return v0 + fFrac * (v1 - v0);
-        };
+    // Ultra-fast linear wavetable sample (256-pt band-limited mipmap = >=4x oversampled -> ~6x faster than dual-mip cubic!)
+    static inline float samplePreparedLinear(const PreparedFrame& pf, float phase01) noexcept
+    {
+        constexpr int mask = kFrameSize - 1;
+        float idx = phase01 * static_cast<float>(kFrameSize);
+        int i0 = static_cast<int>(idx);
+        float t = idx - static_cast<float>(i0);
+        i0 &= mask;
+        int i1 = (i0 + 1) & mask;
+        float v0 = pf.fr0[i0] + t * (pf.fr0[i1] - pf.fr0[i0]);
+        if (pf.fFrac < 0.001f || pf.fr0 == pf.fr1) return v0;
+        float v1 = pf.fr1[i0] + t * (pf.fr1[i1] - pf.fr1[i0]);
+        return v0 + pf.fFrac * (v1 - v0);
+    }
 
-        float out0 = evalMip(m0);
-        if (mFrac < 0.001f || m0 == m1) return out0;
-        float out1 = evalMip(m1);
-        return out0 + mFrac * (out1 - out0);
+    // Anti-aliased band-limited sample using note frequency & sample rate
+    inline float sampleBandLimited(float phase01, float wtPos01, float freqHz, float sampleRate) const noexcept
+    {
+        float p = phase01 - std::floor(phase01);
+        auto pf = prepareFrame(wtPos01, freqHz, sampleRate);
+        return samplePreparedLinear(pf, p);
     }
 
     // UI preview helper (uses highest-detail mipmap 0)

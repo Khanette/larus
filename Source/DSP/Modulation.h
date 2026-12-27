@@ -92,7 +92,7 @@ public:
                     cachedRelCoeff = std::exp(-5.0f / std::max(1.0f, releaseSec * sr));
                 }
                 value *= cachedRelCoeff;
-                if (value < 0.0002f)
+                if (value < 0.0005f)
                 {
                     value = 0.0f;
                     stage = Idle;

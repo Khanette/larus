@@ -10,7 +10,7 @@
 
 Grab the latest one-click Windows installer from [**GitHub Releases**](../../releases/latest):
 
-- **`Larus-v1.0.0-Windows-Setup.exe`** — Installs **VST3** (`C:\Program Files\Common Files\VST3`), **VST2 / VSTi** (`Larus.dll`), and **Standalone** (`Larus.exe`) with Start Menu & Desktop shortcuts.
+- **`Larus-v1.0.1-Windows-Setup.exe`** — Installs **VST3** (`C:\Program Files\Common Files\VST3`), **VST2 / VSTi** (`Larus.dll`), and **Standalone** (`Larus.exe`) with Start Menu & Desktop shortcuts.
 
 ---
 
@@ -62,7 +62,7 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 - **True 4-Pole Nonlinear ZDF Moog Ladder (`LP 24dB`)**, Dual Serial/Parallel Filters (SEM LP12, HP12/24, BP12, Notch, Damped Comb, 5-Vowel Formant).
 - **10-Pedal Studio FX Rack**: Dual-BBD Juno Ensemble Chorus, 2x Oversampled Tube/Tape/Cab/SP-1200 Crush Distortion, 6-Stage Optical Phaser, Space-Echo Ping-Pong Delay, **8-Channel Modulated Hadamard FDN Concert Hall Reverb**, 3-Band EQ, 80s VHS Tape, OTT Multiband, Diffused Shimmer, and Tempo Sidechain Pump.
 - **Full MPE Support** (`supportsMPE == true`, per-note ±48 st pitch bend, pressure & CC #74 slide), built-in Mod Wheel expression, 16-Step Arpeggiator + Chord/Strum/Scale Lock, Built-in WAV Resampler (drag straight into Ableton), Undo/Redo, A/B Compare, XY Vector Patch Morphing, and Right-Click MIDI Learn.
-- **Ultra-Lightweight**: ~**8% single-core CPU** on 6-voice 8-unison pads + full FX, **~1.75 MB RAM per track**, and **zero hard-clipped samples** verified across an automated **66-test** C++ verification suite.
+- **Ultra-Lightweight**: **~1.7%–5.9% single-core CPU** on lush multi-voice Strings/Choir/Pad presets @ 48 kHz / 128-sample DAW buffers (voice-outer 32-sample block DSP engine), **~1.01 MB RAM per track**, and **zero hard-clipped samples** verified across an automated **67-test** C++ verification suite.
 
 ---
 

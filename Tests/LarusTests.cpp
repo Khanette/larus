@@ -1209,6 +1209,73 @@ int main()
                   && GeminiClient::buildSystemPrompt().contains("Solstice 80"),
                   "AI prompt, root/params JSON & bilingual auto-router automatically select the best synth across all 11 instruments");
         }
+
+        // 19. Stress-Benchmark Ableton-Grade Real-Time CPU @ 48 kHz / 128-sample buffers (BOTH Sustained Average AND 6-Note Chord NoteOn Peak Spike!)
+        {
+            auto proc = std::make_unique<LarusAudioProcessor>();
+            const double sr = 48000.0;
+            const int blkSize = 128;
+            const double blkDurMs = (static_cast<double>(blkSize) / sr) * 1000.0; // 2.667 ms
+            proc->prepareToPlay(sr, blkSize);
+            const auto& all = FactoryPresets::getAll();
+
+            auto benchPreset = [&](const char* nameNeedle, double& outPeakCpuPct) -> double
+            {
+                int found = -1;
+                for (int i = 0; i < static_cast<int>(all.size()); ++i)
+                    if (all[static_cast<size_t>(i)].name.containsIgnoreCase(nameNeedle)) { found = i; break; }
+                if (found < 0) return -1.0;
+
+                proc->loadFactoryPreset(found);
+                juce::AudioBuffer<float> buf(2, blkSize);
+                juce::MidiBuffer midi1, midi2, empty;
+                // Measure realistic two-hand 6-note chord NoteOn + overlapping 2nd 6-note chord (12 overlapping voices!)
+                const int chord1[6] = { 36, 48, 52, 55, 59, 64 };
+                const int chord2[6] = { 41, 53, 57, 60, 64, 67 };
+                for (int n : chord1) midi1.addEvent(juce::MidiMessage::noteOn(1, n, 0.85f), 0);
+                for (int n : chord2) midi2.addEvent(juce::MidiMessage::noteOn(1, n, 0.85f), 0);
+
+                // Warm up cache/branch predictors
+                proc->processBlock(buf, empty);
+
+                double peakBlockMs = 0.0;
+                double totalMs = 0.0;
+                const int blocksFor1Sec = 375; // 375 * 128 = 48000 samples (1.0s @ 48 kHz)
+                for (int b = 0; b < blocksFor1Sec; ++b)
+                {
+                    auto& m = (b == 0) ? midi1 : ((b == 40) ? midi2 : empty);
+                    auto t0 = std::chrono::high_resolution_clock::now();
+                    proc->processBlock(buf, m);
+                    auto t1 = std::chrono::high_resolution_clock::now();
+                    double dt = std::chrono::duration<double, std::milli>(t1 - t0).count();
+                    totalMs += dt;
+                    if (dt > peakBlockMs) peakBlockMs = dt;
+                }
+                double avgCpuPct = (totalMs / 1000.0) * 100.0;
+                outPeakCpuPct = (peakBlockMs / blkDurMs) * 100.0;
+                std::cout << "[BENCH 48k/128] " << all[static_cast<size_t>(found)].name
+                          << " -> AVG: " << avgCpuPct << "% | PEAK CHORD SPIKE: " << outPeakCpuPct << "%\n";
+                return avgCpuPct;
+            };
+
+            double pkOxy = 0, pkChoir = 0, pkGran = 0, pkHelios = 0, pkSol = 0, pkJuno = 0, pkLead = 0;
+            double avgOxy    = benchPreset("Oxygene Phaser Strings", pkOxy);
+            double avgChoir  = benchPreset("Celestial Angel Choir",  pkChoir);
+            double avgGran   = benchPreset("Granular Choir Horizon", pkGran);
+            double avgHelios = benchPreset("Helios 8 Neon Strings",  pkHelios);
+            double avgSol    = benchPreset("Solstice Ribbon Pad",    pkSol);
+            double avgJuno   = benchPreset("Juno Warm Dream Pad",    pkJuno);
+            double avgLead   = benchPreset("Hyperwave Super Lead",   pkLead);
+
+            check(avgOxy > 0.0 && avgOxy < 8.0 && pkOxy < 18.0
+                  && avgChoir > 0.0 && avgChoir < 8.0 && pkChoir < 18.0
+                  && avgGran > 0.0 && avgGran < 10.0 && pkGran < 22.0
+                  && avgHelios > 0.0 && avgHelios < 8.0 && pkHelios < 18.0
+                  && avgSol > 0.0 && avgSol < 9.0 && pkSol < 20.0
+                  && avgJuno > 0.0 && avgJuno < 9.0 && pkJuno < 20.0
+                  && avgLead > 0.0 && avgLead < 9.0 && pkLead < 20.0,
+                  "All String/Choir/Granular/Analog/Wavetable presets stay under Arturia-grade CPU (<8-10% avg, <18-22% peak spike @ 48kHz/128)");
+        }
     }
 
     std::cout << "=== SUMMARY: " << gPassed << " passed, " << gFailed << " failed ===\n";
