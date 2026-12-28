@@ -148,6 +148,79 @@ struct FairlightStaticRom
     }
 };
 
+// Pre-warmed band-limited 8-Waveform Roland D-50 Linear Arithmetic (LA) PCM Sustaining Loop ROM (0 bytes extra per track!)
+struct Linear50StaticRom
+{
+    enum { kWaves = 8, kMips = 5, kTbl = 256 };
+    float tbl[kWaves][kMips][kTbl];
+    Linear50StaticRom()
+    {
+        constexpr float kTwoPi = 6.28318530718f;
+        constexpr int kMipMaxH[kMips] = { 24, 16, 10, 6, 2 };
+        static constexpr float kHarm[kWaves][16] = {
+            // 0: FANTASIA BELL (pure glassy crystal chime sustain)
+            { 1.00f, 0.28f, 0.14f, 0.22f, 0.06f, 0.12f, 0.18f, 0.04f, 0.09f, 0.03f, 0.07f, 0.02f, 0.05f, 0.02f, 0.03f, 0.01f },
+            // 1: BREATH VOX (velvety D-50 "Ooh/Aah" choir formant loop)
+            { 1.00f, 0.68f, 0.56f, 0.42f, 0.18f, 0.24f, 0.32f, 0.20f, 0.10f, 0.06f, 0.04f, 0.03f, 0.02f, 0.01f, 0.01f, 0.00f },
+            // 2: PIZZAGOGO (warm woody plucked string body)
+            { 1.00f, 0.55f, 0.34f, 0.18f, 0.12f, 0.08f, 0.05f, 0.03f, 0.02f, 0.01f, 0.01f, 0.00f, 0.00f, 0.00f, 0.00f, 0.00f },
+            // 3: BOWED GLASS (shimmering glass harp harmonic tail)
+            { 1.00f, 0.46f, 0.32f, 0.26f, 0.16f, 0.20f, 0.14f, 0.11f, 0.09f, 0.07f, 0.05f, 0.04f, 0.03f, 0.02f, 0.02f, 0.01f },
+            // 4: MARIMBA ATK (hollow wooden rosewood fundamental + 4th harmonic)
+            { 1.00f, 0.06f, 0.10f, 0.36f, 0.04f, 0.04f, 0.02f, 0.06f, 0.02f, 0.04f, 0.01f, 0.01f, 0.00f, 0.00f, 0.00f, 0.00f },
+            // 5: BRASS BITE (bright warm 80s brass core)
+            { 0.92f, 0.85f, 0.72f, 0.58f, 0.46f, 0.36f, 0.28f, 0.22f, 0.16f, 0.12f, 0.09f, 0.07f, 0.05f, 0.04f, 0.03f, 0.02f },
+            // 6: PIPE ORGAN (cathedral drawbar 1,2,3,4,6,8,12 partials)
+            { 0.95f, 0.72f, 0.44f, 0.54f, 0.06f, 0.30f, 0.04f, 0.26f, 0.03f, 0.08f, 0.02f, 0.14f, 0.02f, 0.03f, 0.01f, 0.08f },
+            // 7: STEEL PLUCK (sparkling 12-string / harpsichord sustain)
+            { 0.88f, 0.74f, 0.56f, 0.48f, 0.36f, 0.30f, 0.24f, 0.19f, 0.15f, 0.12f, 0.09f, 0.07f, 0.05f, 0.04f, 0.03f, 0.02f }
+        };
+        for (int w = 0; w < kWaves; ++w)
+        {
+            for (int m = 0; m < kMips; ++m)
+            {
+                const int maxH = std::min(16, kMipMaxH[m]);
+                float pk = 0.001f;
+                for (int i = 0; i < kTbl; ++i)
+                {
+                    const float ph = static_cast<float>(i) / static_cast<float>(kTbl);
+                    float acc = 0.0f;
+                    for (int h = 0; h < maxH; ++h)
+                    {
+                        const float fracH = static_cast<float>(h) / static_cast<float>(maxH);
+                        const float win = (fracH > 0.72f)
+                            ? 0.5f * (1.0f + std::cos(3.14159265f * (fracH - 0.72f) / 0.28f))
+                            : 1.0f;
+                        acc += kHarm[w][h] * win * std::sin(kTwoPi * static_cast<float>(h + 1) * ph);
+                    }
+                    tbl[w][m][i] = acc;
+                    pk = std::max(pk, std::abs(acc));
+                }
+                const float invPk = 0.88f / pk;
+                for (int i = 0; i < kTbl; ++i) tbl[w][m][i] *= invPk;
+            }
+        }
+    }
+    static const Linear50StaticRom& get() { static const Linear50StaticRom rom; return rom; }
+    static inline int pickMip(float freqHz, float sampleRate) noexcept
+    {
+        const float maxSafeH = (0.40f * sampleRate) / std::max(25.0f, freqHz);
+        if (maxSafeH >= 20.0f) return 0;
+        if (maxSafeH >= 14.0f) return 1;
+        if (maxSafeH >=  9.0f) return 2;
+        if (maxSafeH >=  5.0f) return 3;
+        return 4;
+    }
+    static inline float sample(const float* fr, float ph01) noexcept
+    {
+        const float fi = ph01 * static_cast<float>(kTbl);
+        const int i0 = static_cast<int>(fi) & (kTbl - 1);
+        const int i1 = (i0 + 1) & (kTbl - 1);
+        const float t = fi - std::floor(fi);
+        return fr[i0] + t * (fr[i1] - fr[i0]);
+    }
+};
+
 LarusSynthEngine::LarusSynthEngine()
 {
     uint32_t seed = 0x51A7F321u;
@@ -183,6 +256,7 @@ void LarusSynthEngine::prepare(double sr, int maxBlockSize)
     polysixBbd.prepare();
     (void) ClavierStaticRom::get();
     (void) FairlightStaticRom::get();
+    (void) Linear50StaticRom::get();
     reset();
 }
 
@@ -202,7 +276,12 @@ void LarusSynthEngine::reset()
         v.dx7Phase.fill(0.0f);
         v.dx7Fb1 = v.dx7Fb2 = 0.0f;
         v.ssm2044.fill(0.0f);
+        v.ssm2044R.fill(0.0f);
         v.ssmPrevIn = 0.0f;
+        v.ssmPrevInR = 0.0f;
+        v.laPcmAge = 0.0f;
+        v.laRingPrevL = v.laRingPrevR = 0.0f;
+        v.laRingDcL = v.laRingDcR = 0.0f;
         v.filter.reset();
         v.filter2.reset();
         v.subNoise.reset();
@@ -493,7 +572,12 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
         v.dx7Phase.fill(0.0f);
         v.dx7Fb1 = v.dx7Fb2 = 0.0f;
         v.ssm2044.fill(0.0f);
+        v.ssm2044R.fill(0.0f);
         v.ssmPrevIn = 0.0f;
+        v.ssmPrevInR = 0.0f;
+        v.laPcmAge = 0.0f;
+        v.laRingPrevL = v.laRingPrevR = 0.0f;
+        v.laRingDcL = v.laRingDcR = 0.0f;
         if (s.synthModel == Model_Hexa6)
         {
             // Organic independent voice-card PWM & VCO phase per Polysix voice!
@@ -888,7 +972,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     ActiveModSlot activeMods[8];
     int numActiveMods = 0;
     bool needLfo[3] = { false, false, false };
-    bool needEnv[3] = { true, (s.synthModel == Model_Vektor7 || s.synthModel == Model_ClavierII || s.synthModel == Model_PageIIx || s.synthModel == Model_Acidline303), false };
+    bool needEnv[3] = { true, (s.synthModel == Model_Vektor7 || s.synthModel == Model_ClavierII || s.synthModel == Model_PageIIx || s.synthModel == Model_Acidline303 || s.synthModel == Model_Linear50), false };
     bool modWheelRoutedInMatrix = false;
     for (int m = 0; m < 8; ++m)
     {
@@ -1764,6 +1848,250 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                     std::fill(bypassR, bypassR + activeLen, 0.0f);
                 }
             }
+            // === DEDICATED ROLAND D-50 LINEAR ARITHMETIC ENGINE (Model_Linear50: 7 Structures, 8 PCM Attacks/Loops, Synth WG+PWM, 24dB Digital TVF & Ring Mod!) ===
+            else if (s.synthModel == Model_Linear50)
+            {
+                auto polyBlep = [](float t, float dt) noexcept -> float
+                {
+                    if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
+                    if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
+                    return 0.0f;
+                };
+                auto padeTanh = [](float x) noexcept -> float
+                {
+                    x = juce::jlimit(-2.85f, 2.85f, x);
+                    const float x2 = x * x;
+                    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+                };
+
+                // 7 Authentic D-50 LA Structures: 0=S+S, 1=S+S+R, 2=P+S, 3=P+S+R, 4=S+P+R, 5=P+P, 6=P+P+R
+                const int laStruct = juce::jlimit(0, 6, s.oscAWt);
+                const int pcmWave  = juce::jlimit(0, 7, s.oscBWt);
+                const bool p1IsPcm = (laStruct == 2 || laStruct == 3 || laStruct == 5 || laStruct == 6);
+                const bool p2IsPcm = (laStruct == 4 || laStruct == 5 || laStruct == 6);
+                const bool hasRing = (laStruct == 1 || laStruct == 3 || laStruct == 4 || laStruct == 6);
+
+                const float invSr   = 1.0f / sr;
+                const float f0      = baseFreq * v.cachedPitchModA;
+                const float p2SemiR = (s.oscBSemi == 0) ? 1.0f : std::pow(2.0f, static_cast<float>(s.oscBSemi) / 12.0f);
+                const float det     = juce::jlimit(0.0f, 1.0f, s.oscADetune + mod[ModDst_OscADetune]) * 0.0075f;
+                const float f1      = f0 * (1.0f - det * 0.45f);
+                const float f2      = f0 * p2SemiR * (1.0f + det * 0.55f);
+
+                const float dP1 = juce::jlimit(1e-5f, 0.44f, f1 * invSr);
+                const float dP2 = juce::jlimit(1e-5f, 0.44f, f2 * invSr);
+                const float dP2Det = juce::jlimit(1e-5f, 0.44f, f2 * (1.0f - det * 0.90f) * invSr);
+                // Modal bell/mallet high-partial ratios (strictly Nyquist-clamped so zero aliasing!)
+                const float modalRatioA = (pcmWave == 0) ? 2.756f : (pcmWave == 4 ? 3.98f : (pcmWave == 3 ? 2.008f : 1.50f));
+                const float modalRatioB = (pcmWave == 0) ? 5.404f : (pcmWave == 4 ? 9.85f : (pcmWave == 3 ? 4.02f : 3.01f));
+                const float dModA = std::min(0.42f, f1 * modalRatioA * invSr);
+                const float dModB = std::min(0.42f, f1 * modalRatioB * invSr);
+                const float nyqModA = (f1 * modalRatioA < 0.40f * sr) ? 1.0f : 0.0f;
+                const float nyqModB = (f1 * modalRatioB < 0.40f * sr) ? 1.0f : 0.0f;
+
+                // XY Joystick X = Partial 1 <-> Partial 2 equal-power balance; Y = Digital 24dB TVF Cutoff!
+                const float bal = juce::jlimit(0.0f, 1.0f, s.oscABlend);
+                const float wP1 = std::cos(bal * 1.5707963f) * 1.15f;
+                const float wP2 = std::sin(bal * 1.5707963f) * 1.15f;
+                const float pcmPres = juce::jlimit(0.05f, 1.0f, s.oscAWtPos + mod[ModDst_OscAWtPos]);
+                const float ringAmt = hasRing ? juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp]) : 0.0f;
+                const float wgShape = juce::jlimit(0.0f, 1.0f, s.oscBWtPos + mod[ModDst_OscBWtPos]); // 0=Saw, 1=PWM Square
+                const float pwmDep  = juce::jlimit(0.0f, 1.0f, s.oscBWarpAmt + mod[ModDst_OscBWarp]) * 0.36f;
+                const float dacWarm = juce::jlimit(0.0f, 1.0f, s.fltDrive);
+                const float lvl     = s.oscALevel * 0.94f;
+
+                // Authentic D-50 24dB Digital TVF (ONLY filters Synth 'S' partials — PCM 'P' bypasses TVF cleanly!)
+                const float tvfCut = juce::jlimit(45.0f, 18500.0f, s.fltCutoff * v.keytrackRatio * v.cachedCutoffModRatio);
+                const float tvfRes = juce::jlimit(0.0f, 0.88f, s.fltRes + mod[ModDst_FltRes] * 0.45f);
+                const float gHalf  = std::tan(3.14159265f * std::min(tvfCut, 0.42f * sr) / (2.0f * sr));
+                const float g      = gHalf / (1.0f + gHalf);
+                const float kRes   = tvfRes * 3.72f;
+                const float bassComp = 1.0f + kRes * 0.22f;
+
+                const auto& rom  = Linear50StaticRom::get();
+                const auto& trig = FastTrigLUT::get();
+                const float* pcmFr1  = rom.tbl[pcmWave][Linear50StaticRom::pickMip(f1, sr)];
+                const float* pcmFr2A = rom.tbl[pcmWave][Linear50StaticRom::pickMip(f2, sr)];
+                const float* pcmFr2B = rom.tbl[(pcmWave + 1) & 7][Linear50StaticRom::pickMip(f2, sr)];
+
+                // Attack-only vs Sustaining-Loop PCM character per wave archetype (SR-invariant recursive envelopes!)
+                const bool isPercPcm   = (pcmWave == 0 || pcmWave == 2 || pcmWave == 4 || pcmWave == 7);
+                const bool hasBreath   = (pcmWave == 1 || pcmWave == 5 || pcmWave == 6);
+                const float atkTauSec  = isPercPcm ? (0.045f + pcmPres * 0.52f) : (0.065f + pcmPres * 0.22f);
+                const float invAtkTau  = 1.0f / atkTauSec;
+                const float susFloor   = isPercPcm ? (0.06f * pcmPres) : (0.58f + 0.35f * pcmPres);
+                const float atkMul     = std::exp(-invSr * invAtkTau);
+                const float fastMul    = std::exp(-invSr * (invAtkTau * 3.4f));
+                const float brAlpha    = 1.0f - std::exp(-6.2831853f * 2100.0f * invSr); // Exact SR-invariant 2.1 kHz breath LP!
+                const float dcR        = std::exp(-6.2831853f * 20.0f * invSr);          // Exact SR-invariant 20 Hz Ring-Mod DC blocker!
+
+                float ph1    = v.dx7Phase[0];
+                float ph2    = v.dx7Phase[1];
+                float ph2b   = v.dx7Phase[2];
+                float phModA = v.dx7Phase[3];
+                float phModB = v.dx7Phase[4];
+                float brLp   = v.dx7Phase[5];
+                float age    = v.laPcmAge;
+                float atkEnv  = std::exp(-age * invAtkTau);
+                float fastEnv = std::exp(-age * (invAtkTau * 3.4f));
+                float pwmPh   = std::fmod(age * 1.15f, 1.0f);
+                const float dPwmPh = 1.15f * invSr;
+                float s0L = v.ssm2044[0],  s1L = v.ssm2044[1],  s2L = v.ssm2044[2],  s3L = v.ssm2044[3];
+                float s0R = v.ssm2044R[0], s1R = v.ssm2044R[1], s2R = v.ssm2044R[2], s3R = v.ssm2044R[3];
+                float prevTvfInL = v.ssmPrevIn;
+                float prevTvfInR = v.ssmPrevInR;
+                float rmPrevL = v.laRingPrevL, rmPrevR = v.laRingPrevR;
+                float rmDcL   = v.laRingDcL,   rmDcR   = v.laRingDcR;
+
+                auto evalSynthWg = [&](float ph, float dt, float pwmLfo) noexcept -> float
+                {
+                    float saw = (2.0f * ph - 1.0f) - polyBlep(ph, dt);
+                    float pw  = juce::jlimit(0.10f, 0.90f, 0.50f + pwmLfo * pwmDep);
+                    float sq  = (ph < pw ? 1.0f : -1.0f) + polyBlep(ph, dt)
+                              - polyBlep(ph - pw + (ph < pw ? 1.0f : 0.0f), dt);
+                    return saw + wgShape * (sq - saw);
+                };
+
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    const float pwmLfo = trig.sin01(pwmPh);
+
+                    // Synthesize LA PCM Partial 1 (modal crystal/mallet/breath attack + band-limited loop)
+                    float pcm1 = 0.0f;
+                    float modalSig = 0.0f;
+                    if (p1IsPcm || p2IsPcm)
+                    {
+                        modalSig = (trig.sin01(phModA) * 0.42f * nyqModA + trig.sin01(phModB) * 0.28f * nyqModB)
+                                 * (isPercPcm ? (atkEnv * (0.45f + 0.65f * pcmPres)) : (fastEnv * 0.35f));
+                    }
+                    if (p1IsPcm)
+                    {
+                        float loopSig = Linear50StaticRom::sample(pcmFr1, ph1);
+                        float air = 0.0f;
+                        if (hasBreath)
+                        {
+                            v.rngState = v.rngState * 1664525u + 1013904223u;
+                            float wn = (static_cast<float>(v.rngState >> 9) * (1.0f / 4194304.0f) - 1.0f);
+                            brLp += brAlpha * (wn - brLp);
+                            air = (wn - brLp) * (0.28f * fastEnv + (pcmWave == 1 ? 0.055f : 0.015f)) * pcmPres;
+                        }
+                        pcm1 = loopSig * (susFloor + (1.0f - susFloor) * atkEnv) + modalSig + air;
+                    }
+
+                    // Synthesize Partial 1 & Partial 2 signals
+                    const float p1Raw = p1IsPcm ? pcm1 : evalSynthWg(ph1, dP1, pwmLfo);
+                    float p2RawL = 0.0f, p2RawR = 0.0f;
+                    if (p2IsPcm)
+                    {
+                        // Authentic stereo Dual-PCM (75% selected PCM bank + 25% harmonic companion + crisp mallet transient!)
+                        float lA = Linear50StaticRom::sample(pcmFr2A, ph2)  * 0.75f + Linear50StaticRom::sample(pcmFr2B, ph2)  * 0.25f;
+                        float lB = Linear50StaticRom::sample(pcmFr2A, ph2b) * 0.75f + Linear50StaticRom::sample(pcmFr2B, ph2b) * 0.25f;
+                        float env2 = susFloor + (1.0f - susFloor) * atkEnv;
+                        p2RawL = (lA * 0.72f + lB * 0.28f) * env2 + modalSig * 0.55f;
+                        p2RawR = (lB * 0.72f + lA * 0.28f) * env2 + modalSig * 0.55f;
+                    }
+                    else
+                    {
+                        float wA = evalSynthWg(ph2, dP2, pwmLfo);
+                        float wB = evalSynthWg(ph2b, dP2Det, -pwmLfo);
+                        p2RawL = wA * 0.68f + wB * 0.32f;
+                        p2RawR = wB * 0.68f + wA * 0.32f;
+                    }
+
+                    // Route Synth ('S') partials through TRUE STEREO 2x-OS Digital 24dB TVF (zero unfiltered side-channel bleed!)
+                    // PCM ('P') partials bypass TVF completely (exact 1987 Roland D-50 LA architecture!)
+                    float synthL = (!p1IsPcm ? p1Raw * wP1 : 0.0f) + (!p2IsPcm ? p2RawL * wP2 : 0.0f);
+                    float synthR = (!p1IsPcm ? p1Raw * wP1 : 0.0f) + (!p2IsPcm ? p2RawR * wP2 : 0.0f);
+                    float tvfOutL = 0.0f, tvfOutR = 0.0f;
+                    if (!p1IsPcm || !p2IsPcm)
+                    {
+                        const float xOsL[2] = { 0.5f * (prevTvfInL + synthL), synthL };
+                        const float xOsR[2] = { 0.5f * (prevTvfInR + synthR), synthR };
+                        prevTvfInL = synthL;
+                        prevTvfInR = synthR;
+                        for (int os = 0; os < 2; ++os)
+                        {
+                            const float fbL = padeTanh(s3L);
+                            const float uL  = padeTanh(xOsL[os] * bassComp - kRes * fbL);
+                            const float v0L = (uL  - s0L) * g; const float y0L = v0L + s0L; s0L = y0L + v0L;
+                            const float v1L = (y0L - s1L) * g; const float y1L = v1L + s1L; s1L = y1L + v1L;
+                            const float v2L = (y1L - s2L) * g; const float y2L = v2L + s2L; s2L = y2L + v2L;
+                            const float v3L = (y2L - s3L) * g; const float y3L = v3L + s3L; s3L = y3L + v3L;
+                            tvfOutL += 0.5f * y3L;
+
+                            const float fbR = padeTanh(s3R);
+                            const float uR  = padeTanh(xOsR[os] * bassComp - kRes * fbR);
+                            const float v0R = (uR  - s0R) * g; const float y0R = v0R + s0R; s0R = y0R + v0R;
+                            const float v1R = (y0R - s1R) * g; const float y1R = v1R + s1R; s1R = y1R + v1R;
+                            const float v2R = (y1R - s2R) * g; const float y2R = v2R + s2R; s2R = y2R + v2R;
+                            const float v3R = (y2R - s3R) * g; const float y3R = v3R + s3R; s3R = y3R + v3R;
+                            tvfOutR += 0.5f * y3R;
+                        }
+                    }
+
+                    // Recombine TVF-filtered Stereo Synth bus + crystal-clear bypassed PCM partials + DC-blocked LA Ring Modulator!
+                    float pcmBusL = (p1IsPcm ? p1Raw * wP1 : 0.0f) + (p2IsPcm ? p2RawL * wP2 : 0.0f);
+                    float pcmBusR = (p1IsPcm ? p1Raw * wP1 : 0.0f) + (p2IsPcm ? p2RawR * wP2 : 0.0f);
+
+                    float outSmpL = tvfOutL + pcmBusL;
+                    float outSmpR = tvfOutR + pcmBusR;
+
+                    if (hasRing && ringAmt > 0.004f)
+                    {
+                        // Use TVF-filtered Synth signal for Synth partials (band-limited sidebands!) & DC-block product (zero unison DC!)
+                        const float rmIn1L = p1IsPcm ? p1Raw  : ((!p2IsPcm) ? p1Raw  * 0.55f + tvfOutL * 0.45f : tvfOutL);
+                        const float rmIn1R = p1IsPcm ? p1Raw  : ((!p2IsPcm) ? p1Raw  * 0.55f + tvfOutR * 0.45f : tvfOutR);
+                        const float rmIn2L = p2IsPcm ? p2RawL : ((!p1IsPcm) ? p2RawL * 0.55f + tvfOutL * 0.45f : tvfOutL);
+                        const float rmIn2R = p2IsPcm ? p2RawR : ((!p1IsPcm) ? p2RawR * 0.55f + tvfOutR * 0.45f : tvfOutR);
+                        const float rawRmL = rmIn1L * rmIn2L * 2.15f;
+                        const float rawRmR = rmIn1R * rmIn2R * 2.15f;
+                        rmDcL = rawRmL - rmPrevL + dcR * rmDcL; rmPrevL = rawRmL;
+                        rmDcR = rawRmR - rmPrevR + dcR * rmDcR; rmPrevR = rawRmR;
+                        outSmpL = outSmpL * (1.0f - 0.45f * ringAmt) + rmDcL * ringAmt;
+                        outSmpR = outSmpR * (1.0f - 0.45f * ringAmt) + rmDcR * ringAmt;
+                    }
+
+                    if (dacWarm > 0.02f)
+                    {
+                        const float dG = 1.0f + dacWarm * 0.45f;
+                        const float iG = 1.0f / (1.0f + dacWarm * 0.26f);
+                        outSmpL = padeTanh(outSmpL * dG) * iG;
+                        outSmpR = padeTanh(outSmpR * dG) * iG;
+                    }
+
+                    toFltL[i] = outSmpL * lvl;
+                    toFltR[i] = outSmpR * lvl;
+
+                    ph1    += dP1;    if (ph1    >= 1.0f) ph1    -= 1.0f;
+                    ph2    += dP2;    if (ph2    >= 1.0f) ph2    -= 1.0f;
+                    ph2b   += dP2Det; if (ph2b   >= 1.0f) ph2b   -= 1.0f;
+                    phModA += dModA;  if (phModA >= 1.0f) phModA -= std::floor(phModA);
+                    phModB += dModB;  if (phModB >= 1.0f) phModB -= std::floor(phModB);
+                    pwmPh  += dPwmPh; if (pwmPh  >= 1.0f) pwmPh  -= 1.0f;
+                    atkEnv  *= atkMul;
+                    fastEnv *= fastMul;
+                    age     += invSr;
+                }
+
+                if (!(s3L > -1e4f && s3L < 1e4f)) { s0L = s1L = s2L = s3L = 0.0f; prevTvfInL = 0.0f; }
+                if (!(s3R > -1e4f && s3R < 1e4f)) { s0R = s1R = s2R = s3R = 0.0f; prevTvfInR = 0.0f; }
+                if (!(rmDcL > -1e4f && rmDcL < 1e4f)) { rmDcL = rmPrevL = 0.0f; }
+                if (!(rmDcR > -1e4f && rmDcR < 1e4f)) { rmDcR = rmPrevR = 0.0f; }
+                v.dx7Phase[0] = ph1; v.dx7Phase[1] = ph2; v.dx7Phase[2] = ph2b;
+                v.dx7Phase[3] = phModA; v.dx7Phase[4] = phModB; v.dx7Phase[5] = brLp;
+                v.laPcmAge = age;
+                v.ssm2044[0]  = s0L; v.ssm2044[1]  = s1L; v.ssm2044[2]  = s2L; v.ssm2044[3]  = s3L;
+                v.ssm2044R[0] = s0R; v.ssm2044R[1] = s1R; v.ssm2044R[2] = s2R; v.ssm2044R[3] = s3R;
+                v.ssmPrevIn  = prevTvfInL;
+                v.ssmPrevInR = prevTvfInR;
+                v.laRingPrevL = rmPrevL; v.laRingPrevR = rmPrevR;
+                v.laRingDcL   = rmDcL;   v.laRingDcR   = rmDcR;
+                if (anyBypass)
+                {
+                    std::fill(bypassL, bypassL + activeLen, 0.0f);
+                    std::fill(bypassR, bypassR + activeLen, 0.0f);
+                }
+            }
             else
             {
             // 3. Render Oscillators B & A over the contiguous activeLen sub-block!
@@ -1903,10 +2231,10 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             }
             } // end else (!Model_Vektor7)
 
-            // 5. Filter 1 & Optional Dual Filter 2 (Model_Hexa6 & Model_PageIIx run their own dedicated SSM2044/SSM2045 analog filters!)
+            // 5. Filter 1 & Optional Dual Filter 2 (Hexa 6, Page IIx & Linear 50 run their own dedicated SSM2044/SSM2045/TVF filters!)
             float* voiceSigL = toFltL;
             float* voiceSigR = toFltR;
-            if (s.fltOn && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx)
+            if (s.fltOn && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50)
             {
                 // Iconic TB-303 Velocity + ACCENT Knob Capacitor Bite on accented notes!
                 const float accentKnob = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[1]) * 1.4f);

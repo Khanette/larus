@@ -22,8 +22,16 @@ public:
         KnobMoogSkirt = 0,     // Minimoog Model D / Prophet-5 (scalloped bakelite + spun silver conical cap + scale ticks)
         KnobOberheimFluted,    // OB-Xa (deep 12-flute black barrel + silver crown + bold pointer)
         KnobKorgPointed,       // Korg MS-20 (matte black drum + chrome ring + bold white pointer + white 0..10 scale)
-        KnobAcid303,           // Roland TB-303 (silver bezel + dark brushed cap + high-contrast orange/red pointer)
-        VerticalFader          // Roland / Yamaha / ARP sculpted concave saddle fader
+        KnobAcid303,           // Roland TB-303 (recessed well + ribbed silver skirt + brushed aluminum top cap)
+        KnobAcid303Bar,        // Roland TB-303 iconic sculpted diagonal silver bar selector (TRACK / MODE)
+        KnobProphetBlack,      // Sequential Prophet-5 (matte black fluted skirt + dark gunmetal insert + crisp white pointer)
+        KnobProphetWhite,      // Sequential Prophet-5 MASTER TUNE & VOLUME (black fluted skirt + iconic pearlescent white cap!)
+        KnobSH101,             // Roland SH-101 matte charcoal knob with vivid orange pointer bar
+        KnobPolysixCream,      // 1981 Korg Polysix black fluted skirt + warm vintage cream-ivory cap + dark pointer!
+        KnobSynclavierSilver,  // 1980 Synclavier II oversized spun brushed-aluminum Data Entry dial!
+        VerticalFader,         // Roland / Yamaha / ARP sculpted concave saddle fader
+        HorizontalFader,       // ARP 2600 horizontal ivory-white cap slider!
+        FaderSH101             // Roland SH-101 / ARP Odyssey matte-black fader with vivid colored inlaid center stripe!
     };
 
     VintageHardwareControl(juce::AudioProcessorValueTreeState& apvts,
@@ -37,8 +45,10 @@ public:
         : paramId(paramIdIn), labelText(labelIn), style(styleIn),
           capAccent(capAccentIn), labelCol(labelColIn), lightFace(lightFaceIn), ledTip(ledTipIn)
     {
-        if (style == VerticalFader)
+        if (style == VerticalFader || style == FaderSH101)
             slider.setSliderStyle(juce::Slider::LinearVertical);
+        else if (style == HorizontalFader)
+            slider.setSliderStyle(juce::Slider::LinearHorizontal);
         else
             slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
 
@@ -86,7 +96,8 @@ private:
 class VintageHardwareSwitch : public juce::Component
 {
 public:
-    enum SwitchStyle { RockerMoog = 0, ChicletRoland, ToggleMetal };
+    enum SwitchStyle { RockerMoog = 0, ChicletRoland, ToggleMetal, ProphetButton, JupiterChiclet, Cs80ToneButton,
+                       ButtonTB303, ButtonSH101, SlideSH101, ButtonDx7Membrane, ButtonOrkRed };
 
     VintageHardwareSwitch(const juce::String& labelIn,
                           SwitchStyle styleIn,
@@ -244,6 +255,28 @@ private:
     bool  lastHall   = false;
 };
 
+// Photorealistic 1987 Roland D-50 3D Recessed Circular XY Vector / Partial Balance Joystick!
+// Drag X = Partial 1 (PCM Attack) <-> Partial 2 (Warm Synth Pad); Drag Y = Digital 24dB TVF Cutoff/Brilliance!
+class Linear50Joystick : public juce::Component
+{
+public:
+    explicit Linear50Joystick(juce::AudioProcessorValueTreeState& apvtsRef) : apvts(apvtsRef)
+    {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override { applyPos(e.position); }
+    void mouseUp(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
+
+private:
+    void applyPos(juce::Point<float> pt);
+    juce::AudioProcessorValueTreeState& apvts;
+    bool dragging = false;
+};
+
 // Museum-Grade Photorealistic Desktop Hardware Deck for all 10 Legendary Classic Synth Emulations!
 class ClassicSynthDeck : public juce::Component
 {
@@ -292,6 +325,9 @@ private:
     void drawAcid303StepStrip(juce::Graphics& g, juce::Rectangle<float> strip);
     void drawVektor7Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
     void drawClavier2Monitor(juce::Graphics& g, juce::Rectangle<float> mon);
+    void drawLinear50Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
+    void drawLinear50Schematics(juce::Graphics& g, juce::Rectangle<float> panel);
+    void drawHelios8Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
 
     void addCtrl(const juce::String& paramId, const juce::String& lbl,
                  VintageHardwareControl::Style st, juce::Colour accent,
@@ -317,6 +353,12 @@ private:
     juce::AudioProcessorValueTreeState& apvts;
     LarusSynthEngine& engine;
     int currentModel = Model_OracleV;
+    int oracle5ProgramNum = 111;
+    int helios8PatchIdx = 0;
+    int cs80ToneIdx = 8; // Default: Iconic Blade Runner Brass Swell (Row 2 Col 1!)
+    int juno60PatchNum = 11; // Live 2-digit red 7-segment Juno-60 MEMORY readout!
+    int obXaProgIdx = 0;     // Active OB-Xa Programmer slot (0..7)!
+    int hexa6ProgIdx = 0;    // Active Korg Polysix Programmer slot (0..7)!
     int lastModelVMode = -1;
     int   lastDx7Alg  = -1;
     float lastDx7Fm   = -1.0f;
@@ -331,11 +373,17 @@ private:
     std::unique_ptr<ExpressiveRibbonStrip> ribbonStrip;
     std::unique_ptr<ChimeraAnatomyCRT> anatomyCrt;
     std::unique_ptr<FairlightCrtMonitor> fairlightCrt;
+    std::unique_ptr<Linear50Joystick> linear50Joy;
     std::unique_ptr<juce::TextEditor> lyricsEdit;
     std::unique_ptr<juce::ComboBox> beatPresetBox;
     juce::Rectangle<float> acidStripBounds;
     juce::Rectangle<float> dx7LcdBounds;
     juce::Rectangle<float> clavierMonBounds;
+    juce::Rectangle<float> linear50LcdBounds;
+    juce::Rectangle<float> linear50StructBounds;
+    juce::Rectangle<float> oracle5LedBounds;
+    juce::Rectangle<float> helios8LcdBounds;
+    juce::Rectangle<float> juno60LedBounds;
     juce::Image faceCache;
 };
 

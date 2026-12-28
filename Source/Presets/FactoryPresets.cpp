@@ -1197,6 +1197,86 @@ const std::vector<PresetData>& FactoryPresets::getAll()
             list.push_back(p);
         }
 
+        // === LINEAR 50 (Roland D-50 1987 Linear Arithmetic Synthesizer) SIGNATURE PRESETS (76..79) ===
+        // 76. Linear 50: I-11 Fantasia (Iconic Bell-Attack + Warm Pad)
+        {
+            PresetData p;
+            p.name = "Linear 50 I-11 Fantasia"; p.category = "Linear 50";
+            p.description = "Legendary 1987 Roland D-50 I-11 Fantasia: shimmering LA PCM bell transient melting into a warm stereo TVF pad.";
+            p.macroNames = { "PARTIAL XY", "TVF CUT", "RING", "HALL" };
+            p.params = getClassicInitParams(Model_Linear50);
+            list.push_back(p);
+        }
+        // 77. Linear 50: I-12 Soundtrack (Fifths Breath Vox + Warm Swell Pad)
+        {
+            PresetData p;
+            p.name = "Linear 50 I-12 Soundtrack"; p.category = "Linear 50";
+            p.description = "Iconic 80s D-50 I-12 Soundtrack: airy PCM breath-vox attack layered with a majestic fifth-tuned analog TVF pad.";
+            p.macroNames = { "PARTIAL XY", "TVF CUT", "DECAY", "HALL" };
+            p.params = getClassicInitParams(Model_Linear50);
+            p.params["osca_wt"] = 2.0f;       // Struct 3: P + S
+            p.params["oscb_wt"] = 1.0f;       // PCM 2: BREATH VOX
+            p.params["osca_blend"] = 0.56f;   // Rich warm synth pad balance
+            p.params["osca_wt_pos"] = 0.68f;  // Sustained breath shimmer
+            p.params["osca_warp_amt"] = 0.0f;
+            p.params["oscb_wt_pos"] = 0.28f;  // Warm saw synth WG
+            p.params["oscb_semi"] = 7.0f;     // Classic Soundtrack fifth harmonic!
+            p.params["osca_detune"] = 0.44f;
+            p.params["flt_cutoff"] = 2600.0f;
+            p.params["flt_res"] = 0.24f;
+            p.params["env1_attack"] = 0.34f; p.params["env1_decay"] = 1.80f; p.params["env1_sustain"] = 0.88f; p.params["env1_release"] = 1.75f;
+            p.params["env2_attack"] = 0.30f; p.params["env2_decay"] = 1.40f; p.params["env2_sustain"] = 0.55f;
+            p.params["fx_chorus_on"] = 1.0f; p.params["fx_chorus_mix"] = 0.38f;
+            p.params["fx_reverb_size"] = 0.90f; p.params["fx_reverb_mix"] = 0.44f;
+            list.push_back(p);
+        }
+        // 78. Linear 50: I-13 Staccato Heaven (Bowed Glass + Ring Mod + Shimmer)
+        {
+            PresetData p;
+            p.name = "Linear 50 I-13 Staccato Heaven"; p.category = "Linear 50";
+            p.description = "Crystalline 1987 D-50 Staccato Heaven: bowed glass PCM, ring-modulated sparkle & ethereal octave synth shimmer.";
+            p.macroNames = { "PARTIAL XY", "RING MOD", "TVF CUT", "CHASE" };
+            p.params = getClassicInitParams(Model_Linear50);
+            p.params["osca_wt"] = 3.0f;       // Struct 4: P + S + Ring!
+            p.params["oscb_wt"] = 3.0f;       // PCM 4: BOWED GLASS
+            p.params["osca_blend"] = 0.42f;
+            p.params["osca_wt_pos"] = 0.52f;
+            p.params["osca_warp_amt"] = 0.34f;// Crystalline ring mod sparkle
+            p.params["oscb_wt_pos"] = 0.48f;
+            p.params["oscb_semi"] = 12.0f;    // Octave sparkle
+            p.params["osca_detune"] = 0.38f;
+            p.params["flt_cutoff"] = 4800.0f;
+            p.params["flt_res"] = 0.26f;
+            p.params["env1_attack"] = 0.004f; p.params["env1_decay"] = 0.95f; p.params["env1_sustain"] = 0.48f; p.params["env1_release"] = 1.35f;
+            p.params["env2_attack"] = 0.004f; p.params["env2_decay"] = 0.65f; p.params["env2_sustain"] = 0.28f;
+            p.params["fx_chorus_on"] = 1.0f; p.params["fx_chorus_mix"] = 0.36f;
+            p.params["fx_reverb_size"] = 0.88f; p.params["fx_reverb_mix"] = 0.42f;
+            list.push_back(p);
+        }
+        // 79. Linear 50: I-14 Pizzagogo (Dual PCM Woody Pluck)
+        {
+            PresetData p;
+            p.name = "Linear 50 I-14 Pizzagogo"; p.category = "Linear 50";
+            p.description = "Famous 1987 D-50 I-14 Pizzagogo: snappy dual-PCM pizzicato mallet pluck with tight stereo chorus and studio hall.";
+            p.macroNames = { "PCM BAL", "ATK DECAY", "DAC WARM", "HALL" };
+            p.params = getClassicInitParams(Model_Linear50);
+            p.params["osca_wt"] = 5.0f;       // Struct 6: P + P (Dual PCM!)
+            p.params["oscb_wt"] = 2.0f;       // PCM 3: PIZZAGOGO
+            p.params["osca_blend"] = 0.48f;
+            p.params["osca_wt_pos"] = 0.28f;  // Tight snappy pluck transient
+            p.params["osca_warp_amt"] = 0.0f;
+            p.params["oscb_semi"] = 0.0f;
+            p.params["osca_detune"] = 0.26f;
+            p.params["flt_cutoff"] = 9200.0f;
+            p.params["flt_res"] = 0.14f;
+            p.params["flt_drive"] = 0.26f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 0.42f; p.params["env1_sustain"] = 0.14f; p.params["env1_release"] = 0.48f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.30f; p.params["env2_sustain"] = 0.10f;
+            p.params["fx_chorus_on"] = 1.0f; p.params["fx_chorus_mix"] = 0.32f;
+            p.params["fx_reverb_size"] = 0.74f; p.params["fx_reverb_mix"] = 0.30f;
+            list.push_back(p);
+        }
+
         return list;
     }();
     return presets;
@@ -1439,6 +1519,7 @@ static int parseSynthModelFuzzy(const juce::String& s)
     if (low.contains("vektor") || low.contains("dx7") || low.contains("yamahadx")) return Model_Vektor7;
     if (low.contains("clavier") || low.contains("synclavier") || low.contains("ned")) return Model_ClavierII;
     if (low.contains("pageiix") || low.contains("fairlight") || low.contains("cmi")) return Model_PageIIx;
+    if (low.contains("linear50") || low.contains("d50") || low.contains("fantasia") || low.contains("pizzagogo")) return Model_Linear50;
     if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
     return -1;
 }

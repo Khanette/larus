@@ -37,13 +37,13 @@ inline juce::StringArray getThemeNames()
 
 namespace LarusColors
 {
-    // Shared physical hardware console geometry (Arturia desktop synth sitting physically on a wooden studio desk!)
-    inline constexpr int kDeskPadX    = 16;  // Visible warm oak/walnut studio desk reveal left/right
-    inline constexpr int kDeskPadTop  = 10;  // Studio desk reveal above top metal rail
-    inline constexpr int kDeskPadBot  = 18;  // Grounded studio desk & deep 3D cast drop shadow below keybed
-    inline constexpr int kCheekWidth  = 24;  // 3D sculpted wood/anodized hardware side cheeks
-    inline constexpr int kChassisInsetL = kDeskPadX + kCheekWidth;
-    inline constexpr int kChassisInsetR = kDeskPadX + kCheekWidth;
+    // Edge-to-edge full-bleed plugin chassis (each instrument renders its own authentic 3D wood/metal hardware cabinet!)
+    inline constexpr int kDeskPadX    = 0;
+    inline constexpr int kDeskPadTop  = 0;
+    inline constexpr int kDeskPadBot  = 0;
+    inline constexpr int kCheekWidth  = 0;
+    inline constexpr int kChassisInsetL = 0;
+    inline constexpr int kChassisInsetR = 0;
 
     // Dynamic live theme palette
     inline juce::Colour bgDeep        { 0xFF1A1714 };

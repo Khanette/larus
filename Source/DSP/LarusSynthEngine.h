@@ -64,9 +64,16 @@ struct SynthVoice
     std::array<float, 6> dx7Phase {};
     float dx7Fb1 = 0.0f;
     float dx7Fb2 = 0.0f;
-    // Dedicated Korg Polysix SSM2044 / Fairlight SSM2045 4-Pole Nonlinear Filter State + 2x OS prev input (20 bytes!)
+    // Dedicated Korg Polysix SSM2044 / Fairlight SSM2045 / Linear 50 Stereo 24dB TVF + RingMod DC Blocker (zero alloc!)
     std::array<float, 4> ssm2044 {};
+    std::array<float, 4> ssm2044R {};
     float ssmPrevIn = 0.0f;
+    float ssmPrevInR = 0.0f;
+    float laPcmAge = 0.0f; // Sample-accurate elapsed seconds since NoteOn for Roland D-50 LA PCM attack transients!
+    float laRingPrevL = 0.0f;
+    float laRingPrevR = 0.0f;
+    float laRingDcL = 0.0f;
+    float laRingDcR = 0.0f;
 };
 
 class LarusSynthEngine

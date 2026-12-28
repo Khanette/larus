@@ -198,8 +198,8 @@ int main()
                   "AI sanitizer converts normalized cutoff 0..1 to Hz and parses engine names");
         }
 
-        // Verify all 75 factory presets (32 flagship + 20 classic + 3 Model V + 4 Nomad II + 4 Vektor 7 + 4 Clavier II + 4 Hexa 6 + 4 Page IIx!)
-        check(proc->getNumPrograms() == 75, "Factory library contains all 75 studio presets across 17 synthesizers");
+        // Verify all 79 factory presets (32 flagship + 20 classic + 3 Model V + 4 Nomad II + 4 Vektor 7 + 4 Clavier II + 4 Hexa 6 + 4 Page IIx + 4 Linear 50!)
+        check(proc->getNumPrograms() == 79, "Factory library contains all 79 studio presets across 18 synthesizers");
         bool allPresetsClean = true;
         for (int p = 0; p < proc->getNumPrograms(); ++p)
         {
@@ -1174,8 +1174,8 @@ int main()
                     png.writeImageToStream(aiSnap, *fs);
                 larusEd->selectTab(0);
             }
-            check(all11AudioOk, "All 17 Larus Lab instruments (Larus Default + 15 Classic Emulations incl. Page IIx Fairlight CMI + Model V) render clean, audible audio");
-            check(all11UiOk, "All 17 custom desktop hardware synth UIs render & snapshot cleanly");
+            check(all11AudioOk, "All 18 Larus Lab instruments (Larus Default + 16 Classic Emulations incl. Linear 50 D-50 & Page IIx CMI + Model V) render clean, audible audio");
+            check(all11UiOk, "All 18 custom desktop hardware synth UIs render & snapshot cleanly");
 
             // Clavier II Crystal-Clean Anti-Aliasing Audit across C2 (36), C4 (60), and high C6 (84)!
             {
@@ -1249,6 +1249,10 @@ int main()
             proc->applyAIPatchJson(jCmi, nm, ds);
             int m9 = proc->getActiveSynthModel();
 
+            juce::var jD50 = juce::JSON::parse(R"({"name":"D-50 Fantasia","synth_model":"Roland D-50","params":{"osca_wt":2,"oscb_wt":0,"osca_blend":0.45,"flt_cutoff":3600}})");
+            proc->applyAIPatchJson(jD50, nm, ds);
+            int m10 = proc->getActiveSynthModel();
+
             // Verify Model V full AI JSON integration (lyrics, lang, creature_idx, beat_preset!)
             juce::var jModelV = juce::JSON::parse(R"({"name":"Istanbul Choir","synth_model":11,"lyrics":"gece yildizlar parlar","lang":"tr","creature_idx":"whale","beat_preset":3,"params":{"synth_model":11,"osca_wt":1,"oscb_wt":1,"oscb_detune":0.65}})");
             proc->applyAIPatchJson(jModelV, nm, ds);
@@ -1276,6 +1280,7 @@ int main()
             int rSync   = GeminiClient::selectBestSynthModelForPrompt("synclavier II beat it metallic gong glass harp", lazyAnalog);
             int rPs6    = GeminiClient::selectBestSynthModelForPrompt("korg polysix bbd ensemble strings ssm2044", lazyAnalog);
             int rCmi    = GeminiClient::selectBestSynthModelForPrompt("fairlight cmi orch5 orchestra hit arr1 breath choir", lazyAnalog);
+            int rD50    = GeminiClient::selectBestSynthModelForPrompt("roland d-50 fantasia bell pad pizzagogo la synth", lazyAnalog);
 
             // Verify Vektor 7 Op6 feedback (flt_drive) is NOT stripped by text prompt guardrails!
             juce::var dx7GuardTest = juce::JSON::parse(R"({"name":"Clean DX7 Brass","params":{"synth_model":13,"osca_wt":4,"flt_drive":0.52}})");
@@ -1283,11 +1288,11 @@ int main()
             double keptFb = dx7GuardTest.getProperty("params", juce::var()).getDynamicObject()->getProperty("flt_drive");
 
             check(m1 == Model_Solstice80 && m2 == Model_Acidline303 && m3 == Model_MonolithD
-                  && m4 == Model_NomadII && m5 == Model_Vektor7 && m7 == Model_ClavierII && m7Bank == 7 && m8 == Model_Hexa6 && m9 == Model_PageIIx && modelVAiOk
+                  && m4 == Model_NomadII && m5 == Model_Vektor7 && m7 == Model_ClavierII && m7Bank == 7 && m8 == Model_Hexa6 && m9 == Model_PageIIx && m10 == Model_Linear50 && modelVAiOk
                   && rAcid == Model_Acidline303 && rMoog == Model_MonolithD && rJuno == Model_Aurelia106
                   && rCs80 == Model_Solstice80 && rMs20 == Model_Viper20 && rObxa == Model_TitanXa
                   && rJp8 == Model_Helios8 && rModern == Model_LarusDefault && rVocal == Model_ModelV
-                  && rOdy == Model_NomadII && rDx7 == Model_Vektor7 && rBell == Model_Vektor7 && rSync == Model_ClavierII && rPs6 == Model_Hexa6 && rCmi == Model_PageIIx
+                  && rOdy == Model_NomadII && rDx7 == Model_Vektor7 && rBell == Model_Vektor7 && rSync == Model_ClavierII && rPs6 == Model_Hexa6 && rCmi == Model_PageIIx && rD50 == Model_Linear50
                   && keptFb > 0.48
                   && GeminiClient::buildSystemPrompt().contains("Acidline 303")
                   && GeminiClient::buildSystemPrompt().contains("Nomad II")
@@ -1295,8 +1300,9 @@ int main()
                   && GeminiClient::buildSystemPrompt().contains("Clavier II")
                   && GeminiClient::buildSystemPrompt().contains("Hexa 6")
                   && GeminiClient::buildSystemPrompt().contains("Page IIx")
+                  && GeminiClient::buildSystemPrompt().contains("Linear 50")
                   && GeminiClient::buildSystemPrompt().contains("Model V"),
-                  "AI prompt, root/params JSON & bilingual auto-router automatically select & configure all 17 instruments (incl. Page IIx, Hexa 6, Clavier II, Nomad II, Vektor 7 & Model V)");
+                  "AI prompt, root/params JSON & bilingual auto-router automatically select & configure all 18 instruments (incl. Linear 50, Page IIx, Hexa 6, Clavier II, Nomad II, Vektor 7 & Model V)");
         }
 
         // 19. Stress-Benchmark Ableton-Grade Real-Time CPU @ 48 kHz / 128-sample buffers (BOTH Sustained Average AND 6-Note Chord NoteOn Peak Spike!)
@@ -1347,7 +1353,7 @@ int main()
                 return avgCpuPct;
             };
 
-            double pkOxy = 0, pkChoir = 0, pkGran = 0, pkHelios = 0, pkSol = 0, pkJuno = 0, pkLead = 0, pkOdy = 0, pkDx7 = 0, pkSyn = 0, pkPs6 = 0, pkCmi = 0;
+            double pkOxy = 0, pkChoir = 0, pkGran = 0, pkHelios = 0, pkSol = 0, pkJuno = 0, pkLead = 0, pkOdy = 0, pkDx7 = 0, pkSyn = 0, pkPs6 = 0, pkCmi = 0, pkD50 = 0;
             double avgOxy    = benchPreset("Oxygene Phaser Strings", pkOxy);
             double avgChoir  = benchPreset("Celestial Angel Choir",  pkChoir);
             double avgGran   = benchPreset("Granular Choir Horizon", pkGran);
@@ -1360,6 +1366,7 @@ int main()
             double avgSyn    = benchPreset("Clavier II Glass Harp",  pkSyn);
             double avgPs6    = benchPreset("Hexa 6 Ensemble Strings",pkPs6);
             double avgCmi    = benchPreset("Page IIx ARR1 Choir",    pkCmi);
+            double avgD50    = benchPreset("Linear 50 I-11 Fantasia",pkD50);
 
             check(avgOxy > 0.0 && avgOxy < 8.0 && pkOxy < 18.0
                   && avgChoir > 0.0 && avgChoir < 8.0 && pkChoir < 18.0
@@ -1372,8 +1379,9 @@ int main()
                   && avgDx7 > 0.0 && avgDx7 < 8.0 && pkDx7 < 18.0
                   && avgSyn > 0.0 && avgSyn < 8.0 && pkSyn < 18.0
                   && avgPs6 > 0.0 && avgPs6 < 8.0 && pkPs6 < 18.0
-                  && avgCmi > 0.0 && avgCmi < 8.0 && pkCmi < 18.0,
-                  "All String/Choir/Granular/Analog/Wavetable/Odyssey/DX7/Synclavier/Polysix/Fairlight presets stay under Arturia-grade CPU (<8-10% avg, <18-22% peak spike @ 48kHz/128)");
+                  && avgCmi > 0.0 && avgCmi < 8.0 && pkCmi < 18.0
+                  && avgD50 > 0.0 && avgD50 < 8.0 && pkD50 < 18.0,
+                  "All String/Choir/Granular/Analog/Wavetable/Odyssey/DX7/Synclavier/Polysix/Fairlight/D-50 presets stay under Arturia-grade CPU (<8-10% avg, <18-22% peak spike @ 48kHz/128)");
         }
 
         // 20. Verify All 6 Integrated Pro Open-Source Libraries (Signalsmith DSP/Stretch, Airwindows, DaisySP, RTNeural, Gin)
@@ -1828,14 +1836,14 @@ int main()
             }
             if (!multiSrOk)
                 std::cout << "[TORTURE FAIL 22a] " << multiSrFailDetail << "\n";
-            check(multiSrOk, "All 17 synths render finite, audible, clip-free audio at 44.1 kHz, 96 kHz, and 192 kHz");
+            check(multiSrOk, "All 18 synths render finite, audible, clip-free audio at 44.1 kHz, 96 kHz, and 192 kHz");
 
             // 22b. Adversarial Variable Host Buffer Sizes (prepared @ 256, fed 1, 7, 13, 64, 513, 1024 samples!)
             bool varBlockOk = true;
             {
                 auto proc = std::make_unique<LarusAudioProcessor>();
                 proc->prepareToPlay(48000.0, 256);
-                const int keyModels[7] = { Model_MonolithD, Model_Acidline303, Model_Viper20, Model_Aurelia106, Model_Hexa6, Model_PageIIx, Model_ModelV };
+                const int keyModels[8] = { Model_MonolithD, Model_Acidline303, Model_Viper20, Model_Aurelia106, Model_Hexa6, Model_PageIIx, Model_Linear50, Model_ModelV };
                 const int oddSizes[6]  = { 1, 7, 13, 64, 513, 1024 };
                 for (int m : keyModels)
                 {
@@ -1984,8 +1992,248 @@ int main()
                     }
                 }
             }
-            std::cout << "[TORTURE 22e] Silence convergence across all 17 synths: worstTail=" << worstTail << " (model=" << worstTailModel << ")\n";
-            check(silenceOk, "All 17 synths converge cleanly to silence after release (zero stuck DC, zero runaway resonance/FX tails)");
+            std::cout << "[TORTURE 22e] Silence convergence across all 18 synths: worstTail=" << worstTail << " (model=" << worstTailModel << ")\n";
+            check(silenceOk, "All 18 synths converge cleanly to silence after release (zero stuck DC, zero runaway resonance/FX tails)");
+        }
+
+        // 23. DEEP FORENSIC VERIFICATION OF LINEAR 50 (ROLAND D-50 LA SYNTHESIS ENGINE + 3D HARDWARE UI!)
+        {
+            auto proc = std::make_unique<LarusAudioProcessor>();
+            proc->prepareToPlay(48000.0, 256);
+
+            auto setRaw = [&](const juce::String& id, float rawVal)
+            {
+                if (auto* p = proc->getAPVTS().getParameter(id))
+                    p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(rawVal)));
+            };
+            auto disableAllFx = [&]()
+            {
+                setRaw(ParamID::fxChorusOn, 0.0f); setRaw(ParamID::fxReverbOn, 0.0f);
+                setRaw(ParamID::fxDelayOn,  0.0f); setRaw(ParamID::fxPhaserOn, 0.0f);
+                setRaw(ParamID::fxDistOn,   0.0f); setRaw(ParamID::fxShimmerOn, 0.0f);
+                setRaw(ParamID::fxVhsOn,    0.0f); setRaw(ParamID::fxOttOn, 0.0f);
+                setRaw(ParamID::fxEqOn,     0.0f); setRaw(ParamID::fxPumpOn, 0.0f);
+            };
+
+            struct LinearStats { float peak = 0, rmsL = 0, rmsR = 0, midRms = 0, sideRms = 0, dc = 0, hfMid = 0, hfSide = 0; bool finite = true; };
+            auto measureNote = [&](int midiNote, int blocks, float vel = 0.88f) -> LinearStats
+            {
+                proc->getEngine().reset();
+                juce::AudioBuffer<float> buf(2, 256);
+                juce::MidiBuffer onM, empty;
+                onM.addEvent(juce::MidiMessage::noteOn(1, midiNote, vel), 0);
+                LinearStats st;
+                double sumL2 = 0, sumR2 = 0, sumM2 = 0, sumS2 = 0, sumDc = 0, diffM2 = 0, diffS2 = 0;
+                float prevM = 0.0f, prevS = 0.0f;
+                const int totalN = blocks * 256;
+                for (int b = 0; b < blocks; ++b)
+                {
+                    proc->processBlock(buf, b == 0 ? onM : empty);
+                    const float* L = buf.getReadPointer(0);
+                    const float* R = buf.getReadPointer(1);
+                    for (int i = 0; i < 256; ++i)
+                    {
+                        if (!std::isfinite(L[i]) || !std::isfinite(R[i])) { st.finite = false; continue; }
+                        st.peak = std::max(st.peak, std::max(std::abs(L[i]), std::abs(R[i])));
+                        sumL2 += static_cast<double>(L[i]) * L[i];
+                        sumR2 += static_cast<double>(R[i]) * R[i];
+                        const float m = 0.5f * (L[i] + R[i]);
+                        const float s = 0.5f * (L[i] - R[i]);
+                        sumM2 += static_cast<double>(m) * m;
+                        sumS2 += static_cast<double>(s) * s;
+                        sumDc += static_cast<double>(m);
+                        const float dm = m - prevM; const float ds = s - prevS;
+                        diffM2 += static_cast<double>(dm) * dm;
+                        diffS2 += static_cast<double>(ds) * ds;
+                        prevM = m; prevS = s;
+                    }
+                }
+                st.rmsL    = static_cast<float>(std::sqrt(sumL2 / totalN));
+                st.rmsR    = static_cast<float>(std::sqrt(sumR2 / totalN));
+                st.midRms  = static_cast<float>(std::sqrt(sumM2 / totalN));
+                st.sideRms = static_cast<float>(std::sqrt(sumS2 / totalN));
+                st.dc      = static_cast<float>(sumDc / totalN);
+                st.hfMid   = static_cast<float>(std::sqrt(diffM2 / std::max(1e-12, sumM2)));
+                st.hfSide  = static_cast<float>(std::sqrt(diffS2 / std::max(1e-12, sumS2)));
+                return st;
+            };
+
+            // 23a. All 7 LA Structures (S+S .. P+P+R) render clean, distinct, clip-free audio
+            bool all7StructOk = true;
+            std::array<float, 7> structRms {};
+            for (int st = 0; st < 7; ++st)
+            {
+                proc->selectSynthModel(Model_Linear50, true);
+                disableAllFx();
+                setRaw(ParamID::oscAWt, static_cast<float>(st));
+                setRaw(ParamID::oscBWt, 0.0f);
+                setRaw(ParamID::oscABlend, 0.50f);
+                setRaw(ParamID::oscAWarpAmt, 0.55f);
+                setRaw(ParamID::oscBSemi, 7.0f);
+                setRaw(ParamID::fltCutoff, 4200.0f);
+                auto res = measureNote(60, 14);
+                structRms[static_cast<size_t>(st)] = res.midRms;
+                if (!res.finite || res.peak < 0.02f || res.peak > 0.98f || std::abs(res.dc) > 0.01f)
+                    all7StructOk = false;
+            }
+            check(all7StructOk, "Linear 50 Gate 23a: All 7 LA Structures (S+S .. P+P+R) render finite, audible, DC-free, clip-free audio");
+
+            // 23b. All 8 PCM ROM Waveforms across C2 (36), C4 (60), and high C6 (84) — zero aliasing or runaway!
+            bool all8PcmOk = true;
+            float worstPcmHf = 0.0f;
+            for (int w = 0; w < 8; ++w)
+            {
+                proc->selectSynthModel(Model_Linear50, true);
+                disableAllFx();
+                setRaw(ParamID::oscAWt, 2.0f); // P+S
+                setRaw(ParamID::oscBWt, static_cast<float>(w));
+                setRaw(ParamID::oscABlend, 0.05f); // Almost pure PCM!
+                for (int note : { 36, 60, 84 })
+                {
+                    auto res = measureNote(note, 12);
+                    worstPcmHf = std::max(worstPcmHf, res.hfMid);
+                    if (!res.finite || res.peak < 0.01f || res.peak > 0.98f || std::abs(res.dc) > 0.012f)
+                        all8PcmOk = false;
+                }
+            }
+            std::cout << "[LINEAR 50 GATE 23b] 8 PCM waves x C2..C6 max HF roughness=" << worstPcmHf << "\n";
+            check(all8PcmOk && worstPcmHf < 0.95f, "Linear 50 Gate 23b: All 8 LA PCM ROM waves stay clean, finite & band-limited from C2 to C6");
+
+            // 23c. True Stereo 24dB TVF Isolation (Zero Unfiltered Side Bleed!) + Authentic PCM TVF-Bypass Proof!
+            proc->selectSynthModel(Model_Linear50, true);
+            disableAllFx();
+            setRaw(ParamID::oscAWt, 0.0f); // Structure 1: S+S (100% Synth!)
+            setRaw(ParamID::oscABlend, 0.72f);
+            setRaw(ParamID::oscADetune, 0.85f); // Wide stereo detuned saws!
+            setRaw(ParamID::fltRes, 0.0f);
+            setRaw(ParamID::envAttack(1), 0.002f); setRaw(ParamID::envSustain(1), 1.0f);
+            setRaw(ParamID::fltCutoff, 16000.0f);
+            auto synthBright = measureNote(48, 16);
+            setRaw(ParamID::fltCutoff, 180.0f);
+            auto synthDark   = measureNote(48, 16);
+            // Both Mid HF AND Stereo Side HF must drop sharply when TVF closes (proves ZERO unfiltered synthSide leak!)
+            const float midHfDropDb  = 20.0f * std::log10(std::max(1e-6f, synthDark.hfMid  / std::max(1e-6f, synthBright.hfMid)));
+            const float sideHfDropDb = 20.0f * std::log10(std::max(1e-6f, synthDark.hfSide / std::max(1e-6f, synthBright.hfSide)));
+
+            // Now test PCM TVF-Bypass: Structure 3 (P+S) with BAL=0.0 (100% PCM) — closing TVF MUST NOT muffle PCM!
+            setRaw(ParamID::oscAWt, 2.0f); // P+S
+            setRaw(ParamID::oscBWt, 0.0f); // FANTASIA BELL
+            setRaw(ParamID::oscABlend, 0.0f); // 100% PCM P1!
+            setRaw(ParamID::fltCutoff, 16000.0f);
+            auto pcmOpen = measureNote(60, 12);
+            setRaw(ParamID::fltCutoff, 180.0f);
+            auto pcmClosed = measureNote(60, 12);
+            const float pcmDeltaDb = std::abs(20.0f * std::log10(std::max(1e-6f, pcmClosed.midRms / std::max(1e-6f, pcmOpen.midRms))));
+            std::cout << "[LINEAR 50 GATE 23c] Stereo TVF HF drop: Mid=" << midHfDropDb << " dB, Side=" << sideHfDropDb
+                      << " dB | PCM TVF-bypass delta=" << pcmDeltaDb << " dB\n";
+            check(midHfDropDb < -12.0f && sideHfDropDb < -12.0f && pcmDeltaDb < 0.35f,
+                  "Linear 50 Gate 23c: True Stereo 24dB TVF filters BOTH Mid & Side Synth channels while PCM cleanly bypasses TVF");
+
+            // 23d. Ring Modulator Zero-DC Proof (Even at Unison P2 SEMI=0, DETUNE=0!) & Audible Sideband Depth
+            proc->selectSynthModel(Model_Linear50, true);
+            disableAllFx();
+            setRaw(ParamID::oscAWt, 1.0f); // S+S+R
+            setRaw(ParamID::oscABlend, 0.50f);
+            setRaw(ParamID::oscADetune, 0.0f);
+            setRaw(ParamID::oscBSemi, 0.0f); // Worst-case unison x^2!
+            setRaw(ParamID::fltCutoff, 6500.0f);
+            setRaw(ParamID::oscAWarpAmt, 1.0f);
+            auto rmUnisonSS = measureNote(60, 24);
+            setRaw(ParamID::oscAWt, 6.0f); // P+P+R unison!
+            auto rmUnisonPP = measureNote(60, 24);
+            setRaw(ParamID::oscAWt, 3.0f); // P+S+R with fifth interval -> strong metallic sidebands!
+            setRaw(ParamID::oscBSemi, 7.0f);
+            setRaw(ParamID::oscAWarpAmt, 0.0f);
+            auto rmOff = measureNote(60, 14);
+            setRaw(ParamID::oscAWarpAmt, 0.90f);
+            auto rmOn  = measureNote(60, 14);
+            std::cout << "[LINEAR 50 GATE 23d] RingMod Unison DC: S+S+R=" << rmUnisonSS.dc << " P+P+R=" << rmUnisonPP.dc
+                      << " | P+S+R HF off=" << rmOff.hfMid << " on=" << rmOn.hfMid << "\n";
+            check(std::abs(rmUnisonSS.dc) < 0.005f && std::abs(rmUnisonPP.dc) < 0.005f
+                  && std::abs(rmOn.hfMid - rmOff.hfMid) > 0.025f,
+                  "Linear 50 Gate 23d: Ring Modulator maintains <0.005 DC even at unison and generates distinct metallic sidebands");
+
+            // 23e. Sample-Rate Invariance (44.1 kHz vs 96 kHz vs 192 kHz on I-11 Fantasia & Breath-heavy I-12 Soundtrack!)
+            bool srInvOk = true;
+            double refRmsFant = 0.0, refRmsSnd = 0.0;
+            float worstSrDb = 0.0f;
+            for (double testSr : { 44100.0, 96000.0, 192000.0 })
+            {
+                auto pSr = std::make_unique<LarusAudioProcessor>();
+                pSr->prepareToPlay(testSr, 256);
+                const int blks = static_cast<int>(std::round((0.18 * testSr) / 256.0));
+                for (int pIdx : { 75, 76 }) // 75 = I-11 Fantasia, 76 = I-12 Soundtrack (Breath Vox!)
+                {
+                    pSr->loadFactoryPreset(pIdx);
+                    juce::AudioBuffer<float> bSr(2, 256);
+                    juce::MidiBuffer onM, empty;
+                    onM.addEvent(juce::MidiMessage::noteOn(1, 60, 0.85f), 0);
+                    double sq = 0.0;
+                    for (int k = 0; k < blks; ++k)
+                    {
+                        pSr->processBlock(bSr, k == 0 ? onM : empty);
+                        const float* L = bSr.getReadPointer(0);
+                        for (int i = 0; i < 256; ++i)
+                        {
+                            if (!std::isfinite(L[i]) || std::abs(L[i]) > 0.99f) srInvOk = false;
+                            sq += static_cast<double>(L[i]) * L[i];
+                        }
+                    }
+                    double rms = std::sqrt(sq / static_cast<double>(blks * 256));
+                    if (testSr == 44100.0) { if (pIdx == 75) refRmsFant = rms; else refRmsSnd = rms; }
+                    else
+                    {
+                        double ref = (pIdx == 75) ? refRmsFant : refRmsSnd;
+                        float db = static_cast<float>(std::abs(20.0 * std::log10(std::max(1e-6, rms / std::max(1e-6, ref)))));
+                        worstSrDb = std::max(worstSrDb, db);
+                    }
+                }
+            }
+            std::cout << "[LINEAR 50 GATE 23e] 44.1/96/192 kHz invariance worst delta=" << worstSrDb << " dB\n";
+            check(srInvOk && worstSrDb < 2.0f,
+                  "Linear 50 Gate 23e: Fantasia & Breath-Vox Soundtrack remain sample-rate invariant (<2.0 dB) across 44.1/96/192 kHz");
+
+            // 23f. All 4 Signature Presets Lush Stereo + Rapid 16th-Note Retrigger Click-Free Test
+            bool all4PresetsOk = true;
+            for (int pIdx = 75; pIdx <= 78; ++pIdx)
+            {
+                proc->loadFactoryPreset(pIdx);
+                auto res = measureNote(60, 20);
+                if (!res.finite || res.peak < 0.03f || res.peak > 0.97f || (res.sideRms / std::max(1e-5f, res.midRms)) < 0.05f)
+                    all4PresetsOk = false;
+            }
+            // Rapid 16th-note retrigger stress on I-14 Pizzagogo (no NaN, no clip!)
+            proc->loadFactoryPreset(78);
+            juce::AudioBuffer<float> rBuf(2, 256);
+            for (int step = 0; step < 32; ++step)
+            {
+                juce::MidiBuffer m;
+                m.addEvent(juce::MidiMessage::noteOn(1, 55 + (step % 12), 0.85f), 0);
+                m.addEvent(juce::MidiMessage::noteOff(1, 55 + (step % 12)), 200);
+                proc->processBlock(rBuf, m);
+                if (rBuf.getMagnitude(0, 256) > 0.985f) all4PresetsOk = false;
+            }
+            check(all4PresetsOk, "Linear 50 Gate 23f: All 4 signature presets render lush stereo & survive rapid 16th-note retriggering click/clip-free");
+
+            // 23g. DAW State Save/Recall Round-Trip for Linear 50 Structure, PCM Wave, XY Joystick Balance & TVF Cutoff!
+            bool d50StateOk = false;
+            {
+                auto pA = std::make_unique<LarusAudioProcessor>();
+                pA->prepareToPlay(48000.0, 256);
+                pA->loadFactoryPreset(77); // I-13 Staccato Heaven (Struct 3, PCM 3, Ring 0.34, Semi +12)
+                juce::MemoryBlock mb;
+                pA->getStateInformation(mb);
+
+                auto pB = std::make_unique<LarusAudioProcessor>();
+                pB->prepareToPlay(48000.0, 256);
+                pB->setStateInformation(mb.getData(), static_cast<int>(mb.getSize()));
+
+                int stB  = static_cast<int>(std::round(pB->getAPVTS().getRawParameterValue(ParamID::oscAWt)->load()));
+                int pcmB = static_cast<int>(std::round(pB->getAPVTS().getRawParameterValue(ParamID::oscBWt)->load()));
+                float rmB = pB->getAPVTS().getRawParameterValue(ParamID::oscAWarpAmt)->load();
+                d50StateOk = (pB->getActiveSynthModel() == Model_Linear50) && (stB == 3) && (pcmB == 3) && (std::abs(rmB - 0.34f) < 0.01f);
+            }
+            check(d50StateOk, "Linear 50 Gate 23g: DAW state save/recall round-trip faithfully restores LA Structure, PCM Bank & Ring Mod");
         }
     }
 

@@ -490,6 +490,21 @@ void SynthwaveLookAndFeel::drawThemeBackground(juce::Graphics& g, juce::Rectangl
     const float padBot = static_cast<float>(LarusColors::kDeskPadBot);
     const float cheekW = static_cast<float>(LarusColors::kCheekWidth);
 
+    // Clean full-bleed hardware chassis when outer desk/side-cheek frame is disabled (each synth owns its own 3D cabinet!)
+    if (cheekW <= 0.5f && padX <= 0.5f)
+    {
+        juce::ColourGradient deckG(LarusColors::deckTop, bounds.getTopLeft(),
+                                   LarusColors::deckBot, bounds.getBottomLeft(), false);
+        g.setGradientFill(deckG);
+        g.fillRect(bounds);
+
+        juce::ColourGradient overheadSheen(juce::Colours::white.withAlpha(0.04f), w * 0.5f, 0.0f,
+                                           juce::Colours::transparentBlack, w * 0.5f, h * 0.65f, true);
+        g.setGradientFill(overheadSheen);
+        g.fillRect(bounds);
+        return;
+    }
+
     // 1. PHOTOREALISTIC WARM STUDIO WOODEN DESK SURFACE (overhead studio lamp + natural oak/walnut planks!)
     juce::ColourGradient deskG(LarusColors::deskTop.brighter(0.14f), w * 0.5f, 0.0f,
                                LarusColors::deskBot.darker(0.25f),   w * 0.5f, h, false);

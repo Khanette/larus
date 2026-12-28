@@ -160,6 +160,13 @@ inline const SynthModelProfile& getSynthModelProfile(int modelIndex) noexcept
             8, 0.03f, 0.06f, 0.12f, 0.24f, 0.20f, 0.0f, 0.10f,
             0xFFCDC7B8u, 0xFF9E9889u, 0xFFB8B2A3u, 0xFF7A7467u, 0xFF3E3B34u,
             0xFF36F268u, 0xFF1CC852u, 0xFF181A18u, 0xFF4A4E48u, true, true
+        },
+        // 17: Linear 50 (Roland D-50 1987 inspired — Matte Charcoal-Black Ribbed Chassis, Electric-Blue Logo, Olive LCD & XY Joystick!)
+        {
+            Model_Linear50, "Linear 50", "LA-50 LINEAR", "8-VOICE LINEAR ARITHMETIC PCM+SYNTH WORKSTATION",
+            8, 0.03f, 0.04f, 0.10f, 0.28f, 0.22f, 0.0f, 0.12f,
+            0xFF1A1C20u, 0xFF0E1013u, 0xFF15171Bu, 0xFF2B2F36u, 0xFF121418u,
+            0xFF28B4F2u, 0xFFFF3A3Au, 0xFFE6ECF2u, 0xFF929CA8u, true, false
         }
     }};
 
@@ -450,6 +457,34 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
                 {"mod1_src", 4.0f}, {"mod1_dst", 3.0f}, {"mod1_amt", 0.03f},
                 {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.38f}, {"fx_chorus_depth", 0.36f}, {"fx_chorus_mix", 0.24f},
                 {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.84f}, {"fx_reverb_damp", 0.36f}, {"fx_reverb_mix", 0.34f}
+            };
+            break;
+
+        case Model_Linear50: // Roland D-50 (1987) — Iconic I-11 "Fantasia" (Structure 3: PCM Bell Attack + Warm TVF Pad + Chorus & Hall!)
+            p = {
+                {"synth_model", 17.0f}, {"poly_mode", 0.0f}, {"vintage_drift", 0.04f},
+                {"osca_on", 1.0f}, {"osca_engine", 4.0f}, {"osca_wt", 2.0f}, // Structure 3: P (PCM Attack) + S (Warm Synth TVF)!
+                {"osca_wt_pos", 0.62f},   // PCM Attack Decay / Presence
+                {"osca_warp_amt", 0.25f}, // Ring Modulator Depth (active in Structures 2, 4, 5, 7)
+                {"osca_blend", 0.48f},    // XY Joystick X: Partial 1 (PCM) <-> Partial 2 (Synth) Balance!
+                {"osca_detune", 0.34f},   // Lush 1987 Dual-Tone Stereo Detune Spread
+                {"osca_level", 0.86f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt", 0.0f}, // PCM Wave 0: FANTASIA BELL!
+                {"oscb_wt_pos", 0.24f},   // Synth WG Shape (0=Rich Saw -> 1=PWM Square)
+                {"oscb_warp_amt", 0.36f}, // Synth WG PWM Depth
+                {"oscb_semi", 0.0f},      // Lower/Partial 2 Semitone Offset
+                {"oscb_level", 0.72f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 2650.0f}, {"flt_res", 0.22f}, // XY Joystick Y: Digital 24dB TVF!
+                {"flt_drive", 0.18f},     // 1987 32 kHz Digital DAC Warmth
+                {"flt_keytrack", 0.50f},
+                {"env1_attack", 0.008f}, {"env1_decay", 1.85f}, {"env1_sustain", 0.82f}, {"env1_release", 1.45f}, // TVA
+                {"env2_attack", 0.32f},  {"env2_decay", 1.40f}, {"env2_sustain", 0.42f}, {"env2_release", 1.10f}, // TVF
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 4.2f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.34f}, // TVF Envelope Depth!
+                {"mod2_src", 4.0f}, {"mod2_dst", 3.0f},  {"mod2_amt", 0.03f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.52f}, {"fx_chorus_depth", 0.54f}, {"fx_chorus_mix", 0.42f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_damp", 0.30f}, {"fx_reverb_mix", 0.38f},
+                {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.25f}, {"fx_delay_time_r", 0.375f}, {"fx_delay_fb", 0.34f}, {"fx_delay_mix", 0.22f}
             };
             break;
 

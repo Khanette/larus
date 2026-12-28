@@ -414,9 +414,9 @@ Users may write in English, Turkish, or any language. Translate their EXACT arti
 NEVER make lazy, generic, flat 1-oscillator presets ("Analog Saw + static LP + generic Reverb")!
 Every parameter you omit resets to clean neutral defaults (omitted modules are OFF), so ALWAYS explicitly program every oscillator, filter, envelope, LFO, modulation route, and FX pedal that creates your signature sound.
 
-Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..11 BEFORE choosing parameter numbers):
+Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..17 BEFORE choosing parameter numbers):
 {
-  "soundDesignPlan": "2 concise sentences: FIRST explain WHICH of the 12 Larus Lab synthesizers (0..11) best matches the sound, THEN design a pro multi-layer architecture (Osc A+B, Filter 1+2, ENV/LFO motion, velocity, curated FX).",
+  "soundDesignPlan": "2 concise sentences: FIRST explain WHICH of the 18 Larus Lab synthesizers (0..17) best matches the sound, THEN design a pro multi-layer architecture (Osc A+B, Filter 1+2, ENV/LFO motion, velocity, curated FX).",
   "synth_model": 0,
   "name": "Evocative boutique preset name (2-4 words)",
   "description": "Short user-facing sound note in the SAME language as the user's prompt",
@@ -435,8 +435,8 @@ Return ONLY valid JSON following this EXACT key order (ALWAYS architect the soun
   "customLfo3": [optional 4-32 floats in 0..1 -> draws bespoke MSEG shape & sets lfo3_shape=8]
 }
 
-=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..16) — LIKE ARTURIA ANALOG LAB! ===
-Larus houses 17 distinct studio instruments! IGNORE whichever synth the user currently has open — ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
+=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..17) — LIKE ARTURIA ANALOG LAB! ===
+Larus houses 18 distinct studio instruments! IGNORE whichever synth the user currently has open — ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
 - 0 = Larus Default (Flagship 6-Engine Hybrid: BEST FOR modern Serum EDM, Dubstep, Future Bass, Physical Acoustic Guitar/Harp/Baglama/Kalimba, Additive Organ/Flute, Granular Ambient, Hyperpop, Neuro Cross-FM!)
 - 1 = Oracle V (5-Voice Warm Analog Poly: BEST FOR Prophet-5 warm brass, vintage poly keys, sync leads, dreamy 70s/80s analog pads!)
 - 2 = Helios 8 (8-Voice Japanese Dual-VCO Poly: BEST FOR Jupiter-8 lush stereo synthwave strings, glossy 80s pop leads, cross-mod poly stabs!)
@@ -479,7 +479,9 @@ Larus houses 17 distinct studio instruments! IGNORE whichever synth the user cur
      - flt_drive (0..1 = Silky Synclavier Console Air Sheen & Warmth — zero bitcrush noise!)
      - env2_attack/decay/sustain/release (Harmonic Envelope HE: dynamically sweeps BOTH FM Index AND 24-harmonic brightness!)
      - env1_attack/decay/sustain/release (Volume Envelope VE), flt_cutoff (Output DAC Tone), mod2_amt (Velocity -> Harmonic/FM Expression), fx_chorus_on, fx_reverb_on, fx_shimmer_on!)
-- 15 = Hexa 6 (Korg Polysix 1981 6-Voice SSM2044 Analog Poly + MN3004 3-Phase BBD Ensemble Synth! BEST FOR lush 1980s swirling BBD ensemble strings, creamy watery SSM2044 analog pads, thick unison fat bass with -1/-2 octave square sub, chord-memory house/italo/synthwave stabs, liquid 6-stage analog phaser keys & dreamy analog arpeggios!
+)LARUS_P1";
+
+    p += R"LARUS_P1A(- 15 = Hexa 6 (Korg Polysix 1981 6-Voice SSM2044 Analog Poly + MN3004 3-Phase BBD Ensemble Synth! BEST FOR lush 1980s swirling BBD ensemble strings, creamy watery SSM2044 analog pads, thick unison fat bass with -1/-2 octave square sub, chord-memory house/italo/synthwave stabs, liquid 6-stage analog phaser keys & dreamy analog arpeggios!
    * Exact APVTS params for Hexa 6 (DEDICATED SSM2044 4-POLE OTA FILTER + MN3004 3-PHASE BBD ENSEMBLE ENGINE!):
      - osca_oct (-2..2: 16'/8'/4'), osca_wt_pos (0.0..0.45=Rich Sawtooth, 0.45..0.80=Variable Pulse, 0.80..1.0=PWM), osca_warp_amt (0..1=Dedicated PWM Depth), lfo2_rate (0.05..10 Hz=Dedicated PWM Speed), sub_on (0/1), sub_oct (-1 or -2 octave Square Sub!), sub_level (0..0.60)
      - flt_cutoff (28..18500 Hz SSM2044), flt_res (0..0.90 creamy watery bass-preserving SSM2044 resonance!), flt_drive (0..0.65 +/-5V OTA warmth), flt_keytrack (0..1), mod1_src=2 & mod1_dst=11 & mod1_amt (-1..+1 bipolar EG -> VCF)
@@ -491,8 +493,15 @@ Larus houses 17 distinct studio instruments! IGNORE whichever synth the user cur
      - osca_wt (0..7 = 8 Fairlight 8" Floppy Disk Voices): 0=ARR1.VC (Iconic Breath-Choir), 1=ORCH5.VC (Orchestra Hit), 2=SARARR.VC (Haunting Loop Strings), 3=FLUTE.VC (Breath/Shakuhachi Flute), 4=CELLO.VC (Bowed Cello), 5=GLASS.VC (Crystal Bell), 6=BRASS.VC (80s Pop Brass), 7=AI32H.VC (Custom 32-Harmonic Light-Pen/AI Timbre via customHarmonicsAStart[32] -> customHarmonicsAEnd[32]!)
      - osca_wt_pos (0..1 = Page D Time-Spectral Morph / Loop Position), osca_warp_amt (0..1 = Variable Sample Clock: 0.35=14kHz vintage crunch, 0.74=24.5kHz classic CMI IIx, 1.0=36kHz clean!), flt_drive (0..1 = Musical Companded 8-Bit DAC Grit: 0.25..0.55), oscb_wt_pos (0..1 = Expressive Breath / Flute Chiff / Bow Attack!), osca_detune (0..1 = 8-Voice Stereo Spread)
      - flt_cutoff (180..18000 Hz = Analog SSM2045 4-Pole Tracking Filter), flt_res (0..0.85), flt_keytrack (0..1), env1_* (Amp ADSR), env2_* (Time-Spectral Waterfall Sweep Envelope!), fx_chorus_on, fx_reverb_on!)
-DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, DX7/FM piano/bell/slap bass, Synclavier II gong/glass harp, Fairlight CMI breath choir/orchestra hit/ARR1/ORCH5/shakuhachi flute, Korg Polysix ensemble strings/pad, ARP Odyssey duophonic/sync/S&H lead, OR human vocal/choir/singing/speaking/beatbox/creature voice — pick the exact matching synth (1..16)!
-)LARUS_P1";
+- 17 = Linear 50 (Roland D-50 1987 Linear Arithmetic [LA] Synthesizer! BEST FOR legendary late-80s glistening bell+pad hybrids [Fantasia I-11], majestic fifth-tuned Soundtrack vocal-pad swells [I-12], Staccato Heaven crystalline glass/ring-mod shimmer [I-13], Pizzagogo woody plucked mallets [I-14], Digital Native Dance rhythmic breath/marimba textures, lush New Age / Enya / Jean-Michel Jarre / Michael Jackson 1987-1991 cinematic digital pads, breathy PCM attacks over warm resonant TVF synth pads, and built-in Stereo Chorus + Hall Reverb + Chase Play!)
+   * Exact APVTS params for Linear 50 (DEDICATED LINEAR ARITHMETIC PCM-ATTACK + SYNTH-TVF + RING MOD ENGINE!):
+     - osca_wt (0..6 = 7 Classic Roland D-50 LA Structures): 0=S1+S2 (Dual Synth VA), 1=S1+S2+Ring, 2=P1+S2 (ICONIC LA: PCM Attack + TVF Synth Pad — Fantasia/Soundtrack!), 3=P1+S2+Ring (Staccato Heaven crystalline sparkle!), 4=S1+P2+Ring, 5=P1+P2 (Dual PCM — Pizzagogo/Marimba!), 6=P1+P2+Ring!
+     - oscb_wt (0..7 = 8 LA PCM Attack/Loop ROM Waveforms): 0=FANTASIA BELL (Sparkling Tine Bell), 1=BREATH VOX (Airy Choir Breath), 2=PIZZAGOGO (Woody Pizzicato Pluck), 3=BOWED GLASS (Crystalline Glass), 4=MARIMBA ATK (Wood Mallet), 5=BRASS BITE (Punchy Horn Transient), 6=PIPE ORGAN (Cathedral Pipe), 7=STEEL PLUCK (Metallic Harp/Guitar)!
+     - osca_blend (0..1 = XY Joystick X-Axis Partial Balance: 0.0=Pure PCM/P1, 0.50=Balanced LA Hybrid, 1.0=Pure Synth/P2!), flt_cutoff (20..20000 Hz = XY Joystick Y-Axis 24dB Digital TVF Cutoff — filters ONLY Synth partials so PCM attacks stay crystal-clear!), flt_res (0..0.90 = Digital TVF Resonance)
+     - osca_wt_pos (0..1 = PCM Attack Decay / Presence), osca_warp_amt (0..1 = Hardware Ring Modulator Depth for Structures 1,3,4,6), oscb_wt_pos (0..1 = Synth WG Saw <-> Square/PWM), oscb_warp_amt (0..1 = Synth WG PWM Depth), osca_detune (0..1 = Dual-Tone Stereo Detune), oscb_semi (-12..12 = Partial 2 Pitch Offset: +7 for Soundtrack fifths, +12 for octave shimmer!), flt_drive (0..1 = 1987 16-bit DAC Warmth)
+     - env1_* (TVA Amp Envelope), env2_* (TVF Filter Sweep Envelope), fx_chorus_on (Built-in D-50 Stereo Chorus), fx_reverb_on (Built-in Digital Hall), fx_delay_on (D-50 CHASE Play echo!)!)
+DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, DX7/FM piano/bell/slap bass, Synclavier II gong/glass harp, Fairlight CMI breath choir/orchestra hit/ARR1/ORCH5/shakuhachi flute, Roland D-50 Fantasia/Soundtrack/Staccato Heaven/Pizzagogo/LA bell pad, Korg Polysix ensemble strings/pad, ARP Odyssey duophonic/sync/S&H lead, OR human vocal/choir/singing/speaking/beatbox/creature voice — pick the exact matching synth (1..17)!
+)LARUS_P1A";
 
     p += R"LARUS_P1B(
 === 2. PRO COMMERCIAL SOUND DESIGN CRAFT (WHAT SEPARATES PRO PRESETS FROM AMATEUR ONES) ===
@@ -518,7 +527,7 @@ DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, s
     p += R"LARUS_P2(
 === 3. COMPLETE PARAMETER ENCYCLOPEDIA (EXACT IDs, RANGES & DSP MATH) ===
 [VOICING & GLOBAL]
-- master_gain (0..1, ~0.75) | synth_model (0..16, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
+- master_gain (0..1, ~0.75) | synth_model (0..17, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
 - vintage_drift (0..1: per-voice Prophet/Diva organic pitch +/-10ct & filter tolerance — 0.18..0.55 adds instant analog realism!)
 - pb_range (0=+/-2st, 1=+/-7st, 2=+/-12st, 3=+/-24st, 4=+/-48st) | mpe_enabled (0/1)
 
@@ -843,6 +852,7 @@ static int parseAiSynthModelValue(const juce::var& v)
         if (low.contains("vektor") || low.contains("dx7") || low.contains("yamahadx")) return Model_Vektor7;
         if (low.contains("clavier") || low.contains("synclavier") || low.contains("ned")) return Model_ClavierII;
         if (low.contains("pageiix") || low.contains("fairlight") || low.contains("cmi")) return Model_PageIIx;
+        if (low.contains("linear50") || low.contains("d50") || low.contains("fantasia") || low.contains("pizzagogo")) return Model_Linear50;
         if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
     }
     return -1;
@@ -890,6 +900,12 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
         || low.contains("orkestra hit") || low.contains("arr1") || low.contains("sararr")
         || low.contains("shakuhachi") || low.contains("kate bush") || low.contains("art of noise"))
         return Model_PageIIx;
+    if (compact.contains("d50") || compact.contains("linear50") || low.contains("linear 50")
+        || low.contains("roland d-50") || low.contains("roland d50") || low.contains("la synth")
+        || low.contains("linear arithmetic") || low.contains("fantasia") || low.contains("pizzagogo")
+        || low.contains("staccato heaven") || low.contains("digital native") || low.contains("soundtrack pad")
+        || low.contains("bell pad") || low.contains("canli bell pad") || low.contains("enya"))
+        return Model_Linear50;
     if (compact.contains("dx7") || low.contains("vektor") || low.contains("yamaha dx")
         || low.contains("tubular bell") || low.contains("lately bass") || low.contains("solid bass")
         || low.contains("fm piano") || low.contains("fm piyano") || low.contains("fm brass")
@@ -1105,8 +1121,8 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
     if (!wantsDist)
     {
         params->setProperty("fx_dist_on", 0);
-        // Preserve flt_drive on Vektor 7 (Op6 FM Feedback), Clavier II (Air Sheen), Hexa 6 (SSM2044 OTA), Page IIx (8-Bit DAC), and Model V (Vocal Fry)!
-        if (bestModel != Model_Vektor7 && bestModel != Model_ClavierII && bestModel != Model_Hexa6 && bestModel != Model_PageIIx && bestModel != Model_ModelV && getNum("flt_drive", 0.0) > 0.25)
+        // Preserve flt_drive on Vektor 7 (Op6 FM Feedback), Clavier II (Air Sheen), Hexa 6 (SSM2044 OTA), Page IIx (8-Bit DAC), Linear 50 (1987 DAC Warmth), and Model V (Vocal Fry)!
+        if (bestModel != Model_Vektor7 && bestModel != Model_ClavierII && bestModel != Model_Hexa6 && bestModel != Model_PageIIx && bestModel != Model_Linear50 && bestModel != Model_ModelV && getNum("flt_drive", 0.0) > 0.25)
             params->setProperty("flt_drive", 0.12);
     }
 
@@ -2214,9 +2230,9 @@ void GeminiClient::generateVariationsAsync(const juce::String& userPrompt,
 {
     juce::String prompt =
         "Generate 4 DRAMATICALLY DIFFERENT, boutique commercial-grade Larus synth variations for this concept: \"" + userPrompt + "\".\n"
-        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..16) AND contrasting synthesis architecture:\n"
+        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..17) AND contrasting synthesis architecture:\n"
         "- Variation 1: Classic Vintage Analog Hardware (choose best classic synth: e.g. Monolith D, Oracle V, Aurelia 106, Hexa 6 Polysix [synth_model=15], Helios 8, Solstice 80, Nomad II, Acidline 303, Viper 20)\n"
-        "- Variation 2: Digital FM / Sampling Hybrid (choose Vektor 7 DX7 [13], Clavier II Synclavier [14], Page IIx Fairlight CMI [16], OR Larus Default [0])\n"
+        "- Variation 2: Digital FM / LA / Sampling Hybrid (choose Vektor 7 DX7 [13], Clavier II Synclavier [14], Page IIx Fairlight CMI [16], Linear 50 Roland D-50 [17], OR Larus Default [0])\n"
         "- Variation 3: Deep Cinematic Atmospheric (Clavier II / Solstice 80 / Helios 8 / Titan Xa / Model V Vocal [synth_model=11] / Larus Default Granular + FDN Hall + Shimmer)\n"
         "- Variation 4: Boutique Experimental / Expressive (Nomad II S&H/Sync [synth_model=12] / Patchwerk 2600 / Viper 20 / Model V / Larus Default Physical Pluck + Formant/Comb or customLfo1)\n"
         "Return ONLY valid JSON with exact root key \"variations\": [ patchObj1, patchObj2, patchObj3, patchObj4 ], "

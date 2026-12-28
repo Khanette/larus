@@ -202,6 +202,7 @@ enum SynthModelId
     Model_ClavierII,        // 24-Harmonic Additive + FM Partial Timbre Synth (Synclavier II inspired)
     Model_Hexa6,            // 6-Voice SSM2044 Analog Poly + MN3004 BBD Ensemble (Korg Polysix inspired)
     Model_PageIIx,          // 8-Voice 8-Bit Variable-Rate Sampler + 32H Time-Spectral CRT Synth (Fairlight CMI IIx inspired)
+    Model_Linear50,         // 8-Voice Linear Arithmetic PCM+Synth+RingMod Workstation (Roland D-50 inspired)
     Model_Count
 };
 
@@ -224,7 +225,8 @@ inline juce::StringArray getSynthModelNames()
         "Vektor 7",
         "Clavier II",
         "Hexa 6",
-        "Page IIx"
+        "Page IIx",
+        "Linear 50"
     };
 }
 

@@ -942,7 +942,8 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
     // Subtle studio overhead desk lighting vignette via FigBug/Gin (runs once on resize/theme change -> 0% steady CPU!)
     gin::applyVignette(bgCache, 0.16f, 0.78f, 0.42f);
 
-    // Photorealistic Gaussian-like chassis ambient shadow via gin::applyStackBlur
+    // Photorealistic Gaussian-like chassis ambient shadow via gin::applyStackBlur (only when outer desk margin exists)
+    if (LarusColors::kDeskPadX > 0 || LarusColors::kCheekWidth > 0)
     {
         juce::Image shadowLayer(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
         {
@@ -1051,7 +1052,7 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
 
     g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
     g.setColour(LarusColors::cyan);
-    g.drawText(curModel == 0 ? "STUDIO LAB  17-SYNTH" : getSynthModelProfile(curModel).badgeCode,
+    g.drawText(curModel == 0 ? "STUDIO LAB  18-SYNTH" : getSynthModelProfile(curModel).badgeCode,
                titleX + 1, titleY + 25, 114, 13, juce::Justification::centredLeft);
 
     // 4. Flush Recessed Smoked-Glass AI Command Console (melatonin_blur SIMD InnerShadow -> true recessed glass depth!)
@@ -1103,11 +1104,11 @@ void LarusAudioProcessorEditor::paintOverChildren(juce::Graphics& g)
 void LarusAudioProcessorEditor::resized()
 {
     auto bounds = getLocalBounds();
-    // Respect physical wooden studio desk rim, 3D angled front chin, and sculpted 3D side cheeks!
-    bounds.removeFromTop(LarusColors::kDeskPadTop + 1);
-    bounds.removeFromBottom(LarusColors::kDeskPadBot + 9);
-    bounds.removeFromLeft(LarusColors::kChassisInsetL);
-    bounds.removeFromRight(LarusColors::kChassisInsetR);
+    // Edge-to-edge layout when outer desk/side-cheek frame is disabled (each synth owns its own 3D hardware cabinet!)
+    if (LarusColors::kDeskPadTop > 0) bounds.removeFromTop(LarusColors::kDeskPadTop + 1);
+    if (LarusColors::kDeskPadBot > 0) bounds.removeFromBottom(LarusColors::kDeskPadBot + 9);
+    if (LarusColors::kChassisInsetL > 0) bounds.removeFromLeft(LarusColors::kChassisInsetL);
+    if (LarusColors::kChassisInsetR > 0) bounds.removeFromRight(LarusColors::kChassisInsetR);
 
     // 1. Sleek Machined Top Master Toolbar (48px)
     auto hdr = bounds.removeFromTop(48).reduced(8, 3);
