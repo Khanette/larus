@@ -625,6 +625,13 @@ void LarusAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     state.setProperty("customBStart", vecToCsv(engine.getWavetableBank().getCustomHarmonicsStart(1)), nullptr);
     state.setProperty("customBEnd",   vecToCsv(engine.getWavetableBank().getCustomHarmonicsEnd(1)), nullptr);
 
+    // Persist Model V (CHIMERA Vocal) lyrics, language, creature & beatbox preset in DAW project state!
+    const auto& chv = engine.getChimeraVocal();
+    state.setProperty("chimeraLyrics",     chv.getLyrics(), nullptr);
+    state.setProperty("chimeraLang",       chv.getLang(), nullptr);
+    state.setProperty("chimeraCreature",   chv.getCreatureIndex(), nullptr);
+    state.setProperty("chimeraBeatPreset", chv.getBeatPreset(), nullptr);
+
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     copyXmlToBinary(*xml, destData);
 }
@@ -659,6 +666,19 @@ void LarusAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
         auto b0 = csvToVec(tree.getProperty("customBStart", "").toString());
         auto b1 = csvToVec(tree.getProperty("customBEnd", "").toString());
         if (!b0.empty()) engine.getWavetableBank().setCustomHarmonics(1, b0, b1.empty() ? b0 : b1);
+
+        // Restore Model V (CHIMERA Vocal) lyrics, language, creature & beatbox preset cleanly!
+        auto& chv = engine.getChimeraVocal();
+        if (tree.hasProperty("chimeraLyrics") || tree.hasProperty("chimeraLang"))
+        {
+            juce::String lyr = tree.getProperty("chimeraLyrics", chv.getLyrics()).toString();
+            int lng = static_cast<int>(tree.getProperty("chimeraLang", chv.getLang()));
+            chv.setLyrics(lyr, lng);
+        }
+        if (tree.hasProperty("chimeraCreature"))
+            chv.setCreatureIndex(static_cast<int>(tree.getProperty("chimeraCreature", 0)));
+        if (tree.hasProperty("chimeraBeatPreset"))
+            chv.setBeatPreset(static_cast<int>(tree.getProperty("chimeraBeatPreset", 0)));
     }
 }
 

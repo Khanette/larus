@@ -188,6 +188,7 @@ public:
                     midi.addEvent(juce::MidiMessage::noteOff(1, n), 0);
                 activeOutputNotes.clear();
                 heldNotes.clear();
+                pendingStrumNotes.clear();
                 currentPlayStep.store(-1, std::memory_order_relaxed);
             }
             return;

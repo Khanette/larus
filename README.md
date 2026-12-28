@@ -10,7 +10,7 @@
 
 Grab the latest one-click Windows installer from [**GitHub Releases**](../../releases/latest):
 
-- **`Larus-v1.2.0-Windows-Setup.exe`** — Installs **VST3** (`C:\Program Files\Common Files\VST3`), **VST2 / VSTi** (`Larus.dll`), and **Standalone** (`Larus.exe`) with Start Menu & Desktop shortcuts.
+- **`Larus-v1.2.1-Windows-Setup.exe`** — Installs **VST3** (`C:\Program Files\Common Files\VST3`), **VST2 / VSTi** (`Larus.dll`), and **Standalone** (`Larus.exe`) with Start Menu & Desktop shortcuts.
 
 ---
 
@@ -68,6 +68,19 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 
 ## Key Features
 
+### What's New in v1.2.1 (Circuit-Accuracy, Real-Time Safety & Playability Polish)
+- **Authentic Nonlinear Circuit Filter Topologies**:
+  - **`Acidline 303`**: True **2×-oversampled ZDF 18 dB/oct 4-stage coupled diode-ladder filter** (`C1 = C/2`) with in-loop asymmetric diode squelch + `ACCENT` knob capacitor bite.
+  - **`Viper 20`**: True **2×-oversampled Korg-35 Sallen-Key LPF & HPF** solving asymmetric silicon-diode feedback clipping **inside the resonant loop** via a strictly monotone 2-step Newton solver.
+  - **`Monolith D`**: **CP3 discrete asymmetric mixer overdrive** + **2×-oversampled 4-stage per-pole `tanh` transistor ladder** with linear 2× upsampling and Nyquist-null decimation.
+  - **Per-Chip Analog Voicings**: Dedicated `ProphetOTA` (`Oracle V`), `RolandIR3109` (`Helios 8`, `Aurelia 106`, `Pulse 101`), `YamahaIG00156` + Poly-Aftertouch Sub-Vibrato (`Solstice 80`), `OberheimCEM` + authentic 8-voice deterministic pan trim map (`Titan Xa`), `Arp4012` + dual-spring tank voicing & true **balanced Ring Modulator** (`Patchwerk 2600` & `Nomad II`), plus active hardware output air/walnut shelf voicing (`highShelfAir`).
+- **True `MN3009` Dual-BBD Chorus I/II (`Aurelia 106`) & Phase-Locked CMOS Sub-Divider (`Pulse 101` / `Aurelia 106`)**: Anti-phase triangle-LFO BBD clock modulation, `+5.5 dB` pre-emphasis, 2-pole Butterworth AA/reconstruction filters (`9.6 kHz`), soft MN3009 headroom saturation, Cubic Hermite delay readout, exact de-emphasis, and zero-drift CMOS flip-flop sub-divider.
+- **Playability & Numerical Precision Fixes across All 17 Synths**:
+  - **Mono / Legato Last-Note-Priority Held-Note Stack** for authentic Minimoog / 303 / MS-20 / SH-101 / ARP trills and slides.
+  - **Sub-Oscillator Pitch Tracking** now follows Mod Wheel vibrato, MPE per-note slides, Vintage Drift & aftertouch cleanly.
+  - **Band-Limited Hard Sync (`Warp_Sync`)** master-reset PolyBLEP, **Carson-rule anti-aliased FM** (`Larus Default`) & **DX7 Keyboard Level Scaling** (`Vektor 7`), linear 2× OS + Cubic Hermite BBD upgrades (`Hexa 6`, `Page IIx`), per-stage ADSR sample-rate caching, and full **44.1 / 48 / 96 / 192 kHz** sample-rate invariance (including `ToTape6` and `Polysix` 4096-sample BBD buffer).
+  - **Zero Audio-Thread Heap Allocations & Full DAW State Recall**: Pre-allocated Comb/Physical/BBD buffers, pre-warmed `Clavier II` & `Page IIx` ROMs, and full DAW project save/recall for **Model V** lyrics, language, creature & beatbox preset — verified by an **80-test** adversarial C++ torture suite (`44.1/96/192 kHz`, variable host buffers `1..1024`, 160-block fuzzing, `-164 dB` silence convergence).
+
 ### What's New in v1.2.0
 - **`Page IIx` (3D Green-Phosphor CRT Digital Sampling Workstation)**: Full sculpted 1983 cream-putty 3D CRT monitor with dual 8-inch floppy drives, docked aluminum Light Pen, curved P31 green-phosphor glass + scanlines, interactive **Page D 3D Isometric Spectral Waterfall**, **Page 6 Waveform Monitor**, **Page 4 Light-Pen 32-Harmonic Painter**, and 8 clickable `.VC` disk voices (`ARR1`, `ORCH5`, `SARARR`, `FLUTE`, `CELLO`, `GLASS`, `BRASS`, `AI32H`) running through a variable-rate companded 8-bit DAC and 2×-oversampled `SSM2045` analog tracking filter (**~2.43% AVG CPU**).
 - **`Hexa 6` (SSM2044 + MN3004 BBD Ensemble 6-Voice Poly)**: Dedicated PolyBLEP VCO + independent PWM LFO + phase-locked `-1/-2 Oct` square sub + thick Unison mode + 2×-oversampled ±5V `SSM2044` 4-pole creamy liquid OTA filter + authentic **0°/120°/240° 3-phase dual-LFO MN3004 BBD String Ensemble**, Stereo Chorus & 6-stage analog Phaser (**~1.85% AVG CPU**).
@@ -90,7 +103,7 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 - **Custom C++20 Synth Engines**: All 16 synthesizer DSP engines (6-engine flagship, ZDF Moog Ladder, Diode 303, 6-Op FM, 6-mip 24H Additive+FM, SSM2044 + 3-Phase MN3004 BBD Ensemble, 32H Time-Spectral + SSM2045) are hand-crafted in C++20 inside `Source/DSP/`.
 - **9 Integrated MIT / BSD-3 Libraries**: `Signalsmith DSP & Stretch` (FFT & Shimmer), `Airwindows` (`PurestDrive` & `ToTape6`), `RTNeural` (12AX7 triode tube), `Voxengo r8brain-free-src` (24-bit resampler), `Cycfi Q` (BACF pitch detector), `CHIMERA Vocal Synth` (Rust FDTD airway engine), `Sudara melatonin_blur` & `FigBug Gin` (CPU-accelerated UI depth with `JUCE_DIRECT2D=0`).
 - **Studio Specs**: **75 studio factory presets** across **17 synthesizers**, full **MPE**, Mod Wheel expression, 16-step Arp/Chord/Strum/Scale Lock, 10-pedal FX rack, 24-bit WAV Resampler, Undo/Redo, A/B Compare, XY Morph & MIDI Learn.
-- **Verified Performance**: **~1.7%–5.8% single-core CPU** @ 48 kHz / 128 buffers, **~1.26 MB RAM per track**, **0 hard-clipped samples**, verified by an automated **69-test** C++ verification suite.
+- **Verified Performance**: **~1.7%–7.1% single-core CPU** @ 48 kHz / 128 buffers, **~1.92 MB RAM per track** (zero audio-thread heap allocations), **0 hard-clipped samples**, verified by an automated **80-test** C++ verification & torture suite.
 
 ---
 

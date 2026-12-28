@@ -78,6 +78,16 @@ public:
 
     WavetableOscillator() = default;
 
+    void prepare()
+    {
+        if (ksBuffer.size() != kMaxKsDelay)
+            ksBuffer.assign(kMaxKsDelay, 0.0f);
+        else
+            std::fill(ksBuffer.begin(), ksBuffer.end(), 0.0f);
+    }
+
+    float getPrimaryPhase() const noexcept { return phases[0]; }
+
     void reset(int activeEngine, float randPhaseAmount, uint32_t& rngState, float freqHz = 261.63f, float sampleRate = 44100.0f, float velocity = 0.8f) noexcept
     {
         for (int u = 0; u < kMaxUnison; ++u)
@@ -101,9 +111,8 @@ public:
     void excitePhysical(float freqHz, float sampleRate, float velocity, uint32_t& rngState) noexcept
     {
         if (ksBuffer.size() != kMaxKsDelay)
-            ksBuffer.assign(kMaxKsDelay, 0.0f);
-        else
-            std::fill(ksBuffer.begin(), ksBuffer.end(), 0.0f);
+            return;
+        std::fill(ksBuffer.begin(), ksBuffer.end(), 0.0f);
         float sr = std::max(8000.0f, sampleRate);
         int period = juce::jlimit(16, kMaxKsDelay - 4, static_cast<int>(sr / std::max(28.0f, freqHz)));
         ksWrite = period & (kMaxKsDelay - 1);
@@ -189,9 +198,9 @@ public:
         {
             if (ksBuffer.size() != kMaxKsDelay)
             {
-                uint32_t dummyRng = rngState ? *rngState : 0x12345678u;
-                excitePhysical(baseFreqHz, sr, 0.8f, dummyRng);
-                if (rngState) *rngState = dummyRng;
+                std::fill(outL, outL + numSamples, 0.0f);
+                std::fill(outR, outR + numSamples, 0.0f);
+                return;
             }
             float panL = std::cos((prm.pan + 1.0f) * 0.78539816f) * 1.414f * prm.level;
             float panR = std::sin((prm.pan + 1.0f) * 0.78539816f) * 1.414f * prm.level;
@@ -421,9 +430,12 @@ public:
                 const float m2Inc = inc * op3Ratio;
                 const float nyqAtten  = juce::jlimit(0.0f, 1.0f, (sr * 0.38f - freq * fmRatio)  * invSrNyq);
                 const float nyqAtten3 = juce::jlimit(0.0f, 1.0f, (sr * 0.38f - freq * op3Ratio) * invSrNyq);
-                const float op3Depth  = op3DepthBase * nyqAtten3;
-                const float fb        = prm.warpAmt * 0.42f * nyqAtten * 0.15915494f;
-                const float modIdx01  = prm.wtPos * prm.wtPos * 4.8f * nyqAtten * 0.15915494f;
+                // Carson-rule bandwidth-aware key scaling prevents high-octave FM sideband foldover!
+                const float carson1   = 1.0f / (1.0f + (freq + freq * fmRatio)  / (0.18f * sr));
+                const float carson3   = 1.0f / (1.0f + (freq + freq * op3Ratio) / (0.18f * sr));
+                const float op3Depth  = op3DepthBase * nyqAtten3 * carson3;
+                const float fb        = prm.warpAmt * 0.42f * nyqAtten * carson1 * 0.15915494f;
+                const float modIdx01  = prm.wtPos * prm.wtPos * 4.8f * nyqAtten * carson1 * 0.15915494f;
                 const float gL = cachedGainL[static_cast<size_t>(u)] * scale;
                 const float gR = cachedGainR[static_cast<size_t>(u)] * scale;
 
@@ -707,11 +719,15 @@ public:
         return 0.0f;
     }
 
-    // Authentic Analog VA VCO (PolyBLEP + warm capacitor curvature + branch-eliminated fast path!)
+    // Authentic Analog VA VCO (PolyBLEP + Band-Limited Hard Sync + warm capacitor curvature!)
     // Continuous morph: Sine (0.0) -> Warm Triangle (0.33) -> Vintage Analog Saw (0.66) -> Variable Pulse (1.0)
     static inline float evalAnalogPolyBLEP(float p, float dt, float shapePos, int warpMode, float warpAmt, float fmSample) noexcept
     {
+        const float masterP = p;
         float effDt = dt;
+        float syncRatio = 1.0f;
+        const bool isSync = (warpMode == Warp_Sync && warpAmt > 1e-4f);
+
         if (warpMode != Warp_Off && warpAmt > 1e-4f)
         {
             if (warpMode == Warp_FM)
@@ -719,12 +735,12 @@ public:
                 p += fmSample * warpAmt * 0.28f;
                 p -= std::floor(p);
             }
-            else if (warpMode == Warp_Sync)
+            else if (isSync)
             {
-                float ratio = 1.0f + warpAmt * 3.5f;
-                p *= ratio;
+                syncRatio = 1.0f + warpAmt * 3.5f;
+                p *= syncRatio;
                 p -= std::floor(p);
-                effDt = std::min(0.45f, dt * ratio);
+                effDt = std::min(0.45f, dt * syncRatio);
             }
             else if (warpMode == Warp_BendPlus)
             {
@@ -737,63 +753,65 @@ public:
         }
 
         const auto& trig = FastTrigLUT::get();
-        auto evalSaw = [&]() noexcept -> float
+        auto evalWaveAt = [&](float ph, float stepDt, bool applyBlep) noexcept -> float
         {
-            float saw = (2.0f * p - 1.0f) - polyBLEP(p, effDt);
-            return saw - 0.11f * (saw * saw - 0.3333f);
-        };
-        auto evalTri = [&](float sineVal) noexcept -> float
-        {
-            float t = p + 0.25f;
-            if (t >= 1.0f) t -= 1.0f;
-            float tri = (t < 0.5f) ? (4.0f * t - 1.0f) : (3.0f - 4.0f * t);
-            return tri * 0.90f + sineVal * 0.12f;
+            auto evalSaw = [&]() noexcept -> float
+            {
+                float saw = (2.0f * ph - 1.0f) - (applyBlep ? polyBLEP(ph, stepDt) : 0.0f);
+                return saw - 0.11f * (saw * saw - 0.3333f);
+            };
+            auto evalTri = [&](float sineVal) noexcept -> float
+            {
+                float t = ph + 0.25f;
+                if (t >= 1.0f) t -= 1.0f;
+                float tri = (t < 0.5f) ? (4.0f * t - 1.0f) : (3.0f - 4.0f * t);
+                return tri * 0.90f + sineVal * 0.12f;
+            };
+
+            if (shapePos < 0.3333f)
+            {
+                float sine = trig.sin01(ph);
+                float tri  = evalTri(sine);
+                return sine + (shapePos * 3.0f) * (tri - sine);
+            }
+            if (shapePos < 0.6666f)
+            {
+                float k = (shapePos - 0.3333f) * 3.0f;
+                float saw = evalSaw();
+                if (k > 0.97f) return saw;
+                float tri = evalTri(trig.sin01(ph));
+                return tri + k * (saw - tri);
+            }
+            float k = (shapePos - 0.6666f) * 3.0f;
+            if (k < 0.025f) return evalSaw();
+
+            float pw = (warpMode == Warp_PWM) ? (0.5f - 0.40f * warpAmt) : 0.5f;
+            float sq = (ph < pw) ? 1.0f : -1.0f;
+            if (applyBlep)
+            {
+                sq += polyBLEP(ph, stepDt);
+                float pShift = ph - pw;
+                if (pShift < 0.0f) pShift += 1.0f;
+                sq -= polyBLEP(pShift, stepDt);
+            }
+            sq = sq * 0.92f + 0.08f * trig.sin01(ph);
+            if (k > 0.98f) return sq;
+            float saw = evalSaw();
+            return saw + k * (sq - saw);
         };
 
-        float s = 0.0f;
-        if (shapePos < 0.3333f)
+        float s = evalWaveAt(p, effDt, true);
+
+        // Band-limited master-reset PolyBLEP for Hard Sync (eliminates aliasing buzz on non-integer sync ratios!)
+        if (isSync && (masterP < dt || masterP > 1.0f - dt))
         {
-            float sine = trig.sin01(p);
-            float tri  = evalTri(sine);
-            s = sine + (shapePos * 3.0f) * (tri - sine);
-        }
-        else if (shapePos < 0.6666f)
-        {
-            float k = (shapePos - 0.3333f) * 3.0f;
-            float saw = evalSaw();
-            if (k > 0.97f)
+            const float endSlavePh = syncRatio - std::floor(syncRatio);
+            if (endSlavePh > 0.002f && endSlavePh < 0.998f)
             {
-                s = saw; // Pure vintage saw fast path (skips sine + triangle!)
-            }
-            else
-            {
-                float tri = evalTri(trig.sin01(p));
-                s = tri + k * (saw - tri);
-            }
-        }
-        else
-        {
-            float k = (shapePos - 0.6666f) * 3.0f;
-            if (k < 0.025f)
-            {
-                s = evalSaw(); // Pure vintage saw fast path (skips pulse + 2x PolyBLEP + sine!)
-            }
-            else
-            {
-                float pw = (warpMode == Warp_PWM) ? (0.5f - 0.40f * warpAmt) : 0.5f;
-                float sq = (p < pw) ? 1.0f : -1.0f;
-                sq += polyBLEP(p, effDt);
-                float pShift = p - pw;
-                if (pShift < 0.0f) pShift += 1.0f;
-                sq -= polyBLEP(pShift, effDt);
-                sq = sq * 0.92f + 0.08f * trig.sin01(p);
-                if (k > 0.98f)
-                    s = sq;
-                else
-                {
-                    float saw = evalSaw();
-                    s = saw + k * (sq - saw);
-                }
+                const float valBeforeReset = evalWaveAt(endSlavePh, effDt, false);
+                const float valAfterReset  = evalWaveAt(0.0f,       effDt, false);
+                const float jumpStep       = valAfterReset - valBeforeReset; // positive jump -> add +0.5*jump*polyBLEP
+                s += 0.5f * jumpStep * polyBLEP(masterP, dt);
             }
         }
 
@@ -1053,9 +1071,34 @@ public:
     void reset() noexcept
     {
         subPhase = 0.0f;
+        cmosDivCount = 0;
+        cmosPrevPhase = 0.0f;
         pinkB0 = pinkB1 = pinkB2 = 0.0f;
         lpState = 0.0f;
         hpState = 0.0f;
+    }
+
+    // Authentic Phase-Locked Roland SH-101 / Juno-106 CMOS Flip-Flop Sub-Oscillator Divider!
+    // Locks sample-accurately to the primary VCO/DCO phase with zero drift + PolyBLEP anti-aliasing.
+    inline float processLockedCmosSub(float masterPhase, float freqHz, float sampleRate, int octShift, bool pulse25) noexcept
+    {
+        if (masterPhase < cmosPrevPhase - 0.5f)
+            cmosDivCount = (cmosDivCount + 1) & 3;
+        cmosPrevPhase = masterPhase;
+
+        const bool isTwoOct = (octShift <= -2);
+        const float divPhase = isTwoOct
+            ? ((static_cast<float>(cmosDivCount) + masterPhase) * 0.25f)
+            : ((static_cast<float>(cmosDivCount & 1) + masterPhase) * 0.5f);
+        const float dt = juce::jlimit(1e-5f, 0.42f, (freqHz * (isTwoOct ? 0.25f : 0.5f)) / std::max(8000.0f, sampleRate));
+        const float pw = (isTwoOct && pulse25) ? 0.25f : 0.50f;
+
+        float sq = (divPhase < pw) ? 1.0f : -1.0f;
+        sq += WavetableOscillator::polyBLEP(divPhase, dt);
+        float p2 = divPhase - pw;
+        if (p2 < 0.0f) p2 += 1.0f;
+        sq -= WavetableOscillator::polyBLEP(p2, dt);
+        return sq * 0.86f;
     }
 
     // Anti-aliased PolyBLEP Sub Oscillator (zero std::pow / std::sin per sample!)
@@ -1135,6 +1178,8 @@ public:
 
 private:
     float subPhase = 0.0f;
+    int cmosDivCount = 0;
+    float cmosPrevPhase = 0.0f;
     float pinkB0 = 0.0f, pinkB1 = 0.0f, pinkB2 = 0.0f;
     float lpState = 0.0f;
     float hpState = 0.0f;

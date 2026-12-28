@@ -263,7 +263,7 @@ public:
                 float hf = hPos - static_cast<float>(hi);
                 float win = hann[hi] + hf * (hann[hi + 1] - hann[hi]);
 
-                if (rp >= bufLen) rp -= bufLen;
+                if (rp >= bufLen) rp -= std::floor(rp / bufLen) * bufLen;
                 size_t i0 = static_cast<size_t>(rp);
                 if (i0 >= sz) i0 = 0;
                 size_t i1 = (i0 + 1 < sz) ? (i0 + 1) : 0;
@@ -336,7 +336,7 @@ public:
             sumR += sR * win * gr.panR;
 
             gr.readPos += pitchRatio * gr.pitchJit;
-            if (gr.readPos >= bufLen) gr.readPos -= bufLen;
+            if (gr.readPos >= bufLen) gr.readPos -= std::floor(gr.readPos / bufLen) * bufLen;
             gr.phase += phaseInc;
         }
 

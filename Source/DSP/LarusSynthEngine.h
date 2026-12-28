@@ -64,8 +64,9 @@ struct SynthVoice
     std::array<float, 6> dx7Phase {};
     float dx7Fb1 = 0.0f;
     float dx7Fb2 = 0.0f;
-    // Dedicated Korg Polysix SSM2044 4-Pole +/-5V Nonlinear OTA Filter State (16 bytes!)
+    // Dedicated Korg Polysix SSM2044 / Fairlight SSM2045 4-Pole Nonlinear Filter State + 2x OS prev input (20 bytes!)
     std::array<float, 4> ssm2044 {};
+    float ssmPrevIn = 0.0f;
 };
 
 class LarusSynthEngine
@@ -262,6 +263,11 @@ private:
     float lastMonoFreq = 261.63f;
     bool hasLastMonoNote = false;
 
+    // Zero-allocation Mono / Legato Last-Note-Priority Held-Note Stack (authentic Minimoog / 303 / MS-20 / SH-101 trills!)
+    struct MonoHeldNote { int note = 60; int channel = 1; float velocity = 0.85f; };
+    std::array<MonoHeldNote, 16> monoNoteStack {};
+    int monoStackSize = 0;
+
     std::array<float, kScopeSize> scopeBufferL {};
     std::array<float, kScopeSize> scopeBufferR {};
     std::atomic<int> scopeWritePos { 0 };
@@ -288,7 +294,7 @@ private:
     // Dedicated Korg Polysix MN3004 3-Phase BBD Ensemble / Chorus / 6-Stage Analog Phaser (lazy-allocated: 0 bytes until Hexa 6 is used!)
     struct PolysixBbdUnit
     {
-        static constexpr int kBufSize = 2048;
+        static constexpr int kBufSize = 4096; // 16 KB -> supports up to 192 kHz without buffer wrap!
         std::vector<float> delayLine;
         int writeIdx = 0;
         float phSlow = 0.0f;
@@ -299,6 +305,13 @@ private:
         float apR[6] {};
         float phFbL = 0.0f;
         float phFbR = 0.0f;
+
+        void prepare()
+        {
+            if (delayLine.size() != static_cast<size_t>(kBufSize))
+                delayLine.assign(static_cast<size_t>(kBufSize), 0.0f);
+            reset();
+        }
 
         void reset()
         {
@@ -311,8 +324,8 @@ private:
         void process(float* outL, float* outR, int numSamples, float sr, int mode, float speed01, float mix01)
         {
             if (mode <= 0 || mix01 <= 0.002f) return;
-            if (delayLine.empty())
-                delayLine.assign(static_cast<size_t>(kBufSize), 0.0f);
+            if (delayLine.size() != static_cast<size_t>(kBufSize))
+                return;
 
             const float invSr = 1.0f / std::max(8000.0f, sr);
             const auto& trig = FastTrigLUT::get();
@@ -365,14 +378,22 @@ private:
             const float slowDepthMs = isEnsemble ? (2.6f + spd * 1.4f) : (1.8f + spd * 2.6f);
             const float fastDepthMs = isEnsemble ? (0.42f + spd * 0.32f) : 0.0f;
 
+            // 4-point Cubic Hermite BBD readout preserves crisp upper-harmonic shimmer on Polysix Ensemble strings!
             auto readTap = [&](float delaySamp) noexcept -> float
             {
                 float rPos = static_cast<float>(writeIdx) - delaySamp;
                 while (rPos < 0.0f) rPos += static_cast<float>(kBufSize);
-                int i0 = static_cast<int>(rPos) & (kBufSize - 1);
-                int i1 = (i0 + 1) & (kBufSize - 1);
-                float frac = rPos - std::floor(rPos);
-                return delayLine[static_cast<size_t>(i0)] + frac * (delayLine[static_cast<size_t>(i1)] - delayLine[static_cast<size_t>(i0)]);
+                const int i0 = static_cast<int>(rPos) & (kBufSize - 1);
+                const float t = rPos - std::floor(rPos);
+                const float ym1 = delayLine[static_cast<size_t>((i0 - 1) & (kBufSize - 1))];
+                const float y0  = delayLine[static_cast<size_t>(i0)];
+                const float y1  = delayLine[static_cast<size_t>((i0 + 1) & (kBufSize - 1))];
+                const float y2  = delayLine[static_cast<size_t>((i0 + 2) & (kBufSize - 1))];
+                const float c0 = y0;
+                const float c1 = 0.5f * (y1 - ym1);
+                const float c2 = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2;
+                const float c3 = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
+                return ((c3 * t + c2) * t + c1) * t + c0;
             };
 
             for (int i = 0; i < numSamples; ++i)

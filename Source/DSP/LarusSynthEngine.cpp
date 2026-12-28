@@ -9,6 +9,145 @@ static inline float midiNoteToHz(float midiNote) noexcept
     return 440.0f * std::pow(2.0f, (midiNote - 69.0f) / 12.0f);
 }
 
+// Pre-warmed process-wide band-limited ROMs for Clavier II (Synclavier II) & Page IIx (Fairlight CMI)
+// Initialized off-audio-thread in prepare() -> ZERO first-note audio-thread dropout spike & 0 extra RAM per track!
+struct ClavierStaticRom
+{
+    enum { kTbl = 512, kMips = 6 };
+    float warm[7][kMips][kTbl];
+    float full[7][kMips][kTbl];
+    ClavierStaticRom()
+    {
+        constexpr float kTwoPi = 6.28318530718f;
+        constexpr int kMipMaxH[kMips] = { 24, 16, 12, 8, 5, 2 };
+        for (int b = 0; b < 7; ++b)
+        {
+            std::array<float, 24> hWarm {}, hFull {};
+            getClavier24Harmonics(b, 0.08f, hWarm);
+            getClavier24Harmonics(b, 1.00f, hFull);
+            for (int mip = 0; mip < kMips; ++mip)
+            {
+                const int maxH = kMipMaxH[mip];
+                float pkW = 0.001f, pkF = 0.001f;
+                for (int i = 0; i < kTbl; ++i)
+                {
+                    const float ph = static_cast<float>(i) / static_cast<float>(kTbl);
+                    float sw = 0.0f, sf = 0.0f;
+                    for (int h = 0; h < maxH; ++h)
+                    {
+                        const float fracH = static_cast<float>(h) / static_cast<float>(maxH);
+                        const float win = (fracH > 0.72f)
+                            ? 0.5f * (1.0f + std::cos(3.14159265f * (fracH - 0.72f) / 0.28f))
+                            : 1.0f;
+                        const float sVal = std::sin(kTwoPi * static_cast<float>(h + 1) * ph) * win;
+                        sw += hWarm[static_cast<size_t>(h)] * sVal;
+                        sf += hFull[static_cast<size_t>(h)] * sVal;
+                    }
+                    warm[b][mip][i] = sw; full[b][mip][i] = sf;
+                    pkW = std::max(pkW, std::abs(sw));
+                    pkF = std::max(pkF, std::abs(sf));
+                }
+                const float invW = 0.88f / pkW, invF = 0.88f / pkF;
+                for (int i = 0; i < kTbl; ++i) { warm[b][mip][i] *= invW; full[b][mip][i] *= invF; }
+            }
+        }
+    }
+    static const ClavierStaticRom& get() { static const ClavierStaticRom rom; return rom; }
+    static inline int pickMip(float freqHz, float sampleRate) noexcept
+    {
+        const float maxSafeH = (0.36f * sampleRate) / std::max(25.0f, freqHz);
+        if (maxSafeH >= 24.0f) return 0;
+        if (maxSafeH >= 16.0f) return 1;
+        if (maxSafeH >= 12.0f) return 2;
+        if (maxSafeH >=  8.0f) return 3;
+        if (maxSafeH >=  5.0f) return 4;
+        return 5;
+    }
+    static inline float sampleMip(const float* wt, const float* ft, float phPlus4, float morph) noexcept
+    {
+        const float fi = phPlus4 * static_cast<float>(kTbl);
+        const int i0 = static_cast<int>(fi);
+        const float frac = fi - static_cast<float>(i0);
+        const int m0 = i0 & (kTbl - 1);
+        const int m1 = (m0 + 1) & (kTbl - 1);
+        const float w = wt[m0] + frac * (wt[m1] - wt[m0]);
+        const float f = ft[m0] + frac * (ft[m1] - ft[m0]);
+        return w + morph * (f - w);
+    }
+};
+
+struct FairlightStaticRom
+{
+    enum { kVoices = 7, kFrames = 8, kMips = 6, kTbl = 256 };
+    std::vector<float> data;
+    FairlightStaticRom() : data(static_cast<size_t>(kVoices * kFrames * kMips * kTbl), 0.0f)
+    {
+        constexpr float kTwoPi = 6.28318530718f;
+        constexpr int kMipMaxH[kMips] = { 32, 22, 14, 9, 5, 2 };
+        for (int vc = 0; vc < kVoices; ++vc)
+        {
+            for (int fr = 0; fr < kFrames; ++fr)
+            {
+                const float t01 = static_cast<float>(fr) / static_cast<float>(kFrames - 1);
+                std::array<float, 32> h32 {};
+                getFairlight32Harmonics(vc, t01, h32);
+                for (int mip = 0; mip < kMips; ++mip)
+                {
+                    const int maxH = kMipMaxH[mip];
+                    float* dst = framePtr(vc, fr, mip);
+                    float pk = 0.001f;
+                    for (int i = 0; i < kTbl; ++i)
+                    {
+                        const float ph = static_cast<float>(i) / static_cast<float>(kTbl);
+                        float acc = 0.0f;
+                        for (int h = 0; h < maxH; ++h)
+                        {
+                            const float fracH = static_cast<float>(h) / static_cast<float>(maxH);
+                            const float win = (fracH > 0.72f)
+                                ? 0.5f * (1.0f + std::cos(3.14159265f * (fracH - 0.72f) / 0.28f))
+                                : 1.0f;
+                            acc += h32[static_cast<size_t>(h)] * win * std::sin(kTwoPi * static_cast<float>(h + 1) * ph);
+                        }
+                        dst[i] = acc;
+                        pk = std::max(pk, std::abs(acc));
+                    }
+                    const float invPk = 0.88f / pk;
+                    for (int i = 0; i < kTbl; ++i) dst[i] *= invPk;
+                }
+            }
+        }
+    }
+    inline float* framePtr(int vc, int fr, int mip) noexcept
+    {
+        return data.data() + (static_cast<size_t>((vc * kFrames + fr) * kMips + mip) * kTbl);
+    }
+    inline const float* framePtr(int vc, int fr, int mip) const noexcept
+    {
+        return data.data() + (static_cast<size_t>((vc * kFrames + fr) * kMips + mip) * kTbl);
+    }
+    static const FairlightStaticRom& get() { static const FairlightStaticRom rom; return rom; }
+    static inline int pickMip(float freqHz, float sampleRate) noexcept
+    {
+        const float maxSafeH = (0.40f * sampleRate) / std::max(25.0f, freqHz);
+        if (maxSafeH >= 32.0f) return 0;
+        if (maxSafeH >= 22.0f) return 1;
+        if (maxSafeH >= 14.0f) return 2;
+        if (maxSafeH >=  9.0f) return 3;
+        if (maxSafeH >=  5.0f) return 4;
+        return 5;
+    }
+    static inline float sampleTwoFrames(const float* f0, const float* f1, float fFrac, float ph01) noexcept
+    {
+        const float fi = ph01 * static_cast<float>(kTbl);
+        const int i0 = static_cast<int>(fi) & (kTbl - 1);
+        const int i1 = (i0 + 1) & (kTbl - 1);
+        const float t = fi - std::floor(fi);
+        const float v0 = f0[i0] + t * (f0[i1] - f0[i0]);
+        const float v1 = f1[i0] + t * (f1[i1] - f1[i0]);
+        return v0 + fFrac * (v1 - v0);
+    }
+};
+
 LarusSynthEngine::LarusSynthEngine()
 {
     uint32_t seed = 0x51A7F321u;
@@ -31,9 +170,19 @@ LarusSynthEngine::LarusSynthEngine()
 void LarusSynthEngine::prepare(double sr, int maxBlockSize)
 {
     sampleRate = std::max(8000.0, sr);
+    for (auto& v : voices)
+    {
+        v.oscA.prepare();
+        v.oscB.prepare();
+        v.filter.prepare(true);
+        v.filter2.prepare(true);
+    }
     chimeraVocal.prepare(sampleRate);
     arpEngine.prepare(sampleRate);
     fxRack.prepare(sampleRate, maxBlockSize);
+    polysixBbd.prepare();
+    (void) ClavierStaticRom::get();
+    (void) FairlightStaticRom::get();
     reset();
 }
 
@@ -53,6 +202,7 @@ void LarusSynthEngine::reset()
         v.dx7Phase.fill(0.0f);
         v.dx7Fb1 = v.dx7Fb2 = 0.0f;
         v.ssm2044.fill(0.0f);
+        v.ssmPrevIn = 0.0f;
         v.filter.reset();
         v.filter2.reset();
         v.subNoise.reset();
@@ -64,6 +214,7 @@ void LarusSynthEngine::reset()
     mpeChanSlide.fill(0.0f);
     mpeMasterSlide = 0.0f;
     sustainPedalDown = false;
+    monoStackSize = 0;
     livePitchBend.store(0.0f, std::memory_order_relaxed);
     liveModWheel.store(0.0f, std::memory_order_relaxed);
     modWheelSmooth = 0.0f;
@@ -342,6 +493,7 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
         v.dx7Phase.fill(0.0f);
         v.dx7Fb1 = v.dx7Fb2 = 0.0f;
         v.ssm2044.fill(0.0f);
+        v.ssmPrevIn = 0.0f;
         if (s.synthModel == Model_Hexa6)
         {
             // Organic independent voice-card PWM & VCO phase per Polysix voice!
@@ -386,6 +538,25 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
         // In MPE mode, ALWAYS allow polyphonic per-channel voices (never collapse MPE chords into Mono!)
         if (!s.mpeEnabled && (s.polyMode == 1 || s.polyMode == 2))
         {
+            // Push/move note onto zero-alloc Mono Held-Note Stack (last-note priority for authentic trills & 303 slides!)
+            for (int i = 0; i < monoStackSize; ++i)
+            {
+                if (monoNoteStack[static_cast<size_t>(i)].note == note)
+                {
+                    for (int j = i; j < monoStackSize - 1; ++j)
+                        monoNoteStack[static_cast<size_t>(j)] = monoNoteStack[static_cast<size_t>(j + 1)];
+                    --monoStackSize;
+                    break;
+                }
+            }
+            if (monoStackSize >= static_cast<int>(monoNoteStack.size()))
+            {
+                for (int j = 0; j < monoStackSize - 1; ++j)
+                    monoNoteStack[static_cast<size_t>(j)] = monoNoteStack[static_cast<size_t>(j + 1)];
+                --monoStackSize;
+            }
+            monoNoteStack[static_cast<size_t>(monoStackSize++)] = { note, ch, vel };
+
             bool anyHeld = voices[0].active && voices[0].held;
             bool legato = (s.polyMode == 2 && anyHeld);
             for (int i = 1; i < kMaxVoices; ++i)
@@ -499,6 +670,27 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
             chimeraVocal.noteOffRT(note, ch);
             return;
         }
+        // Mono / Legato Last-Note-Priority return (holding C2 + hammering G2 + releasing G2 smoothly returns to C2!)
+        if (!s.mpeEnabled && (s.polyMode == 1 || s.polyMode == 2))
+        {
+            for (int i = 0; i < monoStackSize; ++i)
+            {
+                if (monoNoteStack[static_cast<size_t>(i)].note == note)
+                {
+                    for (int j = i; j < monoStackSize - 1; ++j)
+                        monoNoteStack[static_cast<size_t>(j)] = monoNoteStack[static_cast<size_t>(j + 1)];
+                    --monoStackSize;
+                    break;
+                }
+            }
+            if (monoStackSize > 0 && voices[0].active)
+            {
+                const auto& prev = monoNoteStack[static_cast<size_t>(monoStackSize - 1)];
+                if (voices[0].midiNote != prev.note)
+                    triggerVoice(voices[0], prev.note, prev.channel, prev.velocity, s, s.polyMode == 2);
+                return;
+            }
+        }
         for (auto& v : voices)
         {
             bool chMatches = (!s.mpeEnabled) || (v.midiChannel == ch);
@@ -517,6 +709,7 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
         if (s.synthModel == Model_ModelV)
             chimeraVocal.reset();
         sustainPedalDown = false;
+        monoStackSize = 0;
         for (auto& v : voices)
         {
             v.held = false;
@@ -611,6 +804,8 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                                    double ppqPosition,
                                    bool hostPlaying)
 {
+    juce::ScopedNoDenormals noDenormals;
+
     const int numSamples = buffer.getNumSamples();
     buffer.clear();
     if (numSamples <= 0 || buffer.getNumChannels() < 2)
@@ -621,9 +816,12 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
 
     ParamSnapshot s;
     readParameters(apvts, s);
-    s.fx.bpm         = bpm;
-    s.fx.ppqPosition = ppqPosition;
-    s.fx.hostPlaying = hostPlaying;
+    s.fx.bpm              = bpm;
+    s.fx.ppqPosition      = ppqPosition;
+    s.fx.hostPlaying      = hostPlaying;
+    s.fx.junoBbdMode      = (s.synthModel == Model_Aurelia106);
+    s.fx.springReverbMode = (s.synthModel == Model_Patchwerk2600);
+    s.fx.highShelfAir     = (s.synthModel <= Model_Pulse101) ? getSynthModelProfile(s.synthModel).highShelfAir : 0.0f;
 
     float* outL = buffer.getWritePointer(0);
     float* outR = buffer.getWritePointer(1);
@@ -660,6 +858,24 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     const auto& modelProf = getSynthModelProfile(s.synthModel);
     const float effVintageDrift = std::max(s.vintageDrift, modelProf.baseDrift);
 
+    // Map each earlier classic hardware model (0..10) to its circuit-accurate filter topology (12..16 untouched!)
+    int filterCircuit = Circuit_Standard;
+    switch (s.synthModel)
+    {
+        case Model_OracleV:       filterCircuit = Circuit_ProphetOTA;    break;
+        case Model_Helios8:       filterCircuit = Circuit_RolandIR3109;  break;
+        case Model_Solstice80:    filterCircuit = Circuit_YamahaIG00156; break;
+        case Model_Aurelia106:    filterCircuit = Circuit_RolandIR3109;  break;
+        case Model_TitanXa:       filterCircuit = Circuit_OberheimCEM;   break;
+        case Model_MonolithD:     filterCircuit = Circuit_MoogLadder2x;  break;
+        case Model_Patchwerk2600: filterCircuit = Circuit_Arp4012;       break;
+        case Model_Viper20:       filterCircuit = Circuit_Korg35_2x;     break;
+        case Model_Acidline303:   filterCircuit = Circuit_Diode303_2x;   break;
+        case Model_Pulse101:      filterCircuit = Circuit_RolandIR3109;  break;
+        case Model_NomadII:       filterCircuit = Circuit_Arp4012;       break; // Authentic ARP 4075 24dB filter bite!
+        default:                  filterCircuit = Circuit_Standard;      break;
+    }
+
     // Precompute block-constant oscillator pitch ratios & active modulation slot list ONCE per block!
     const float basePitchA = (s.oscAOct == 0 && s.oscASemi == 0 && std::abs(s.oscAFine) < 1e-3f)
         ? 1.0f
@@ -672,7 +888,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     ActiveModSlot activeMods[8];
     int numActiveMods = 0;
     bool needLfo[3] = { false, false, false };
-    bool needEnv[3] = { true, (s.synthModel == Model_Vektor7 || s.synthModel == Model_ClavierII || s.synthModel == Model_PageIIx), false };
+    bool needEnv[3] = { true, (s.synthModel == Model_Vektor7 || s.synthModel == Model_ClavierII || s.synthModel == Model_PageIIx || s.synthModel == Model_Acidline303), false };
     bool modWheelRoutedInMatrix = false;
     for (int m = 0; m < 8; ++m)
     {
@@ -761,8 +977,11 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 if (vc > chimeraActiveVoices) chimeraActiveVoices = vc;
                 for (int i = 0; i < n; ++i)
                 {
-                    outL[samplePos + i] *= vGain;
-                    outR[samplePos + i] *= vGain;
+                    float sL = outL[samplePos + i] * vGain;
+                    float sR = outR[samplePos + i] * vGain;
+                    // Finite/NaN numeric safety guard across FFI boundary (audio-numerics-review!)
+                    outL[samplePos + i] = std::isfinite(sL) ? juce::jlimit(-2.0f, 2.0f, sL) : 0.0f;
+                    outR[samplePos + i] = std::isfinite(sR) ? juce::jlimit(-2.0f, 2.0f, sR) : 0.0f;
                 }
             }
             samplePos = chunkEnd;
@@ -891,8 +1110,18 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             }
 
             const float effPres = std::max(aftertouch, v.mpePressureSmooth);
+            float cs80AftertouchVibRatio = 1.0f;
             if (effPres > 0.005f && (s.mpeEnabled || modelProf.aftertouchBoost > 0.01f))
+            {
                 v.cachedMod[ModDst_FltCutoff] += effPres * ((s.mpeEnabled ? 0.22f : 0.0f) + modelProf.aftertouchBoost * 0.45f);
+                // Authentic Yamaha CS-80 Poly-Aftertouch -> Expressive Sub-Vibrato (classic Vangelis brass bloom!)
+                if (s.synthModel == Model_Solstice80)
+                {
+                    const float vibPhase = v.vintageDriftPhase * 28.0f;
+                    const float vibCents = FastTrigLUT::get().sin01(vibPhase - std::floor(vibPhase)) * effPres * 32.0f;
+                    cs80AftertouchVibRatio = std::pow(2.0f, vibCents * (1.0f / 1200.0f));
+                }
+            }
 
             float driftPitchRatio = 1.0f;
             if (effVintageDrift > 0.002f)
@@ -913,7 +1142,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             }
 
             const auto& mod = v.cachedMod;
-            const float sharedPitchMul = mpeBendRatio * driftPitchRatio * defaultVibRatio;
+            const float sharedPitchMul = mpeBendRatio * driftPitchRatio * defaultVibRatio * cs80AftertouchVibRatio;
             v.cachedPitchModA = sharedPitchMul * ((std::abs(mod[ModDst_OscAPitch]) < 1e-4f)
                 ? basePitchA : (basePitchA * std::pow(2.0f, mod[ModDst_OscAPitch])));
             v.cachedPitchModB = sharedPitchMul * ((std::abs(mod[ModDst_OscBPitch]) < 1e-4f)
@@ -987,8 +1216,11 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 };
 
                 const float eMod = envVal[1];
-                const float idx1 = fmBase * (0.18f + 1.05f * eMod);
-                const float idx2 = fmBase * (0.12f + 1.35f * eMod * eMod) * (0.35f + 0.95f * tineMix);
+                // Authentic Yamaha DX7 Keyboard Level Scaling (KLS) prevents high-octave 14:1 tine FM sideband foldover!
+                const float klsMod  = 1.0f / (1.0f + (f0 * (1.0f + modRatio))  / (0.24f * sr));
+                const float klsTine = 1.0f / (1.0f + (f0 * (1.0f + tineRatio)) / (0.22f * sr));
+                const float idx1 = fmBase * (0.18f + 1.05f * eMod) * klsMod;
+                const float idx2 = fmBase * (0.12f + 1.35f * eMod * eMod) * (0.35f + 0.95f * tineMix) * klsTine;
 
                 for (int i = 0; i < activeLen; ++i)
                 {
@@ -1112,73 +1344,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             // === DEDICATED ULTRA-CLEAN BAND-LIMITED 24-HARMONIC ADDITIVE + KEY-SCALED FM 4-PARTIAL ENGINE (Model_ClavierII / Synclavier II!) ===
             else if (s.synthModel == Model_ClavierII)
             {
-                // 6-Octave Band-Limited Mipmapped 512-Sample Additive ROM (24 KB per bank -> 100% L1 cache resident, 21x oversampled @ H24!)
-                struct ClavierRom
-                {
-                    enum { kTbl = 512, kMips = 6 };
-                    float warm[7][kMips][kTbl];
-                    float full[7][kMips][kTbl];
-                    ClavierRom()
-                    {
-                        constexpr float kTwoPi = 6.28318530718f;
-                        constexpr int kMipMaxH[kMips] = { 24, 16, 12, 8, 5, 2 };
-                        for (int b = 0; b < 7; ++b)
-                        {
-                            std::array<float, 24> hWarm {}, hFull {};
-                            getClavier24Harmonics(b, 0.08f, hWarm);
-                            getClavier24Harmonics(b, 1.00f, hFull);
-                            for (int mip = 0; mip < kMips; ++mip)
-                            {
-                                const int maxH = kMipMaxH[mip];
-                                float pkW = 0.001f, pkF = 0.001f;
-                                for (int i = 0; i < kTbl; ++i)
-                                {
-                                    const float ph = static_cast<float>(i) / static_cast<float>(kTbl);
-                                    float sw = 0.0f, sf = 0.0f;
-                                    for (int h = 0; h < maxH; ++h)
-                                    {
-                                        // Smooth Lanczos/raised-cosine rolloff near mip cutoff prevents Gibbs ringing!
-                                        const float fracH = static_cast<float>(h) / static_cast<float>(maxH);
-                                        const float win = (fracH > 0.72f)
-                                            ? 0.5f * (1.0f + std::cos(3.14159265f * (fracH - 0.72f) / 0.28f))
-                                            : 1.0f;
-                                        const float sVal = std::sin(kTwoPi * static_cast<float>(h + 1) * ph) * win;
-                                        sw += hWarm[static_cast<size_t>(h)] * sVal;
-                                        sf += hFull[static_cast<size_t>(h)] * sVal;
-                                    }
-                                    warm[b][mip][i] = sw; full[b][mip][i] = sf;
-                                    pkW = std::max(pkW, std::abs(sw));
-                                    pkF = std::max(pkF, std::abs(sf));
-                                }
-                                const float invW = 0.88f / pkW, invF = 0.88f / pkF;
-                                for (int i = 0; i < kTbl; ++i) { warm[b][mip][i] *= invW; full[b][mip][i] *= invF; }
-                            }
-                        }
-                    }
-                    static const ClavierRom& get() { static const ClavierRom rom; return rom; }
-                    static inline int pickMip(float freqHz, float sampleRate) noexcept
-                    {
-                        // Leave generous headroom below Nyquist (0.36*sr) so even gentle FM sidebands NEVER fold back!
-                        const float maxSafeH = (0.36f * sampleRate) / std::max(25.0f, freqHz);
-                        if (maxSafeH >= 24.0f) return 0;
-                        if (maxSafeH >= 16.0f) return 1;
-                        if (maxSafeH >= 12.0f) return 2;
-                        if (maxSafeH >=  8.0f) return 3;
-                        if (maxSafeH >=  5.0f) return 4;
-                        return 5;
-                    }
-                    static inline float sampleMip(const float* wt, const float* ft, float phPlus4, float morph) noexcept
-                    {
-                        const float fi = phPlus4 * static_cast<float>(kTbl);
-                        const int i0 = static_cast<int>(fi);
-                        const float frac = fi - static_cast<float>(i0);
-                        const int m0 = i0 & (kTbl - 1);
-                        const int m1 = (m0 + 1) & (kTbl - 1);
-                        const float w = wt[m0] + frac * (wt[m1] - wt[m0]);
-                        const float f = ft[m0] + frac * (ft[m1] - ft[m0]);
-                        return w + morph * (f - w);
-                    }
-                };
+                using ClavierRom = ClavierStaticRom;
 
                 static constexpr float kNedFmRatios[8] = { 0.50f, 1.00f, 1.4142f, 2.00f, 2.756f, 3.1416f, 5.00f, 7.00f };
                 const int bank = juce::jlimit(0, 7, s.oscAWt);
@@ -1405,18 +1571,20 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                         sig += subSq * subGain;
                     }
 
-                    // 2x-Oversampled +/-5V SSM2044 4-Pole OTA Lowpass Filter!
+                    // 2x-Oversampled +/-5V SSM2044 4-Pole OTA Lowpass Filter (Linear 2x upsample + Nyquist-null decimation!)
                     const float xIn = sig * (0.72f * otaDrive);
+                    const float xOs[2] = { 0.5f * (v.ssmPrevIn + xIn), xIn };
+                    v.ssmPrevIn = xIn;
                     float yOut = 0.0f;
                     for (int os = 0; os < 2; ++os)
                     {
                         const float fb = padeTanh(s3 * 1.05f);
-                        const float u = padeTanh(xIn * bassComp - kRes * fb);
+                        const float u = padeTanh(xOs[os] * bassComp - kRes * fb);
                         const float v0 = (u - s0) * g;  const float y0 = v0 + s0; s0 = y0 + v0;
                         const float v1 = (y0 - s1) * g; const float y1 = v1 + s1; s1 = y1 + v1;
                         const float v2 = (y1 - s2) * g; const float y2 = v2 + s2; s2 = y2 + v2;
                         const float v3 = (y2 - s3) * g; const float y3 = v3 + s3; s3 = y3 + v3;
-                        yOut = y3;
+                        yOut += 0.5f * y3;
                     }
                     const float outSample = yOut * (1.18f / (1.0f + 0.35f * (otaDrive - 1.0f)));
 
@@ -1430,6 +1598,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
 
                 v.dx7Phase[0] = phVco; v.dx7Phase[1] = phSub; v.dx7Phase[2] = phPwm;
                 v.dx7Phase[3] = phUni1; v.dx7Phase[4] = phUni2;
+                if (!(s3 > -1e4f && s3 < 1e4f)) { s0 = s1 = s2 = s3 = 0.0f; v.ssmPrevIn = 0.0f; }
                 v.ssm2044[0] = s0; v.ssm2044[1] = s1; v.ssm2044[2] = s2; v.ssm2044[3] = s3;
                 if (anyBypass)
                 {
@@ -1440,79 +1609,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             // === DEDICATED FAIRLIGHT CMI SERIES IIx ENGINE (Model_PageIIx: 32H Time-Spectral + Breath/Chiff + Var-Rate 8-Bit + SSM2045!) ===
             else if (s.synthModel == Model_PageIIx)
             {
-                // 7 Voices x 8 Time Frames x 6 Mipmaps x 256 Samples = band-limited 32-harmonic Fairlight CMI ROM!
-                // Zero aliasing at any pitch + authentic time-spectral evolution matching the 3D Green CRT Page D waterfall!
-                struct FairlightRom
-                {
-                    enum { kVoices = 7, kFrames = 8, kMips = 6, kTbl = 256 };
-                    std::vector<float> data; // 7*8*6*256 = 86016 floats (~336 KB, allocated once lazily on first Page IIx note!)
-                    FairlightRom() : data(static_cast<size_t>(kVoices * kFrames * kMips * kTbl), 0.0f)
-                    {
-                        constexpr float kTwoPi = 6.28318530718f;
-                        constexpr int kMipMaxH[kMips] = { 32, 22, 14, 9, 5, 2 };
-                        for (int vc = 0; vc < kVoices; ++vc)
-                        {
-                            for (int fr = 0; fr < kFrames; ++fr)
-                            {
-                                const float t01 = static_cast<float>(fr) / static_cast<float>(kFrames - 1);
-                                std::array<float, 32> h32 {};
-                                getFairlight32Harmonics(vc, t01, h32);
-                                for (int mip = 0; mip < kMips; ++mip)
-                                {
-                                    const int maxH = kMipMaxH[mip];
-                                    float* dst = framePtr(vc, fr, mip);
-                                    float pk = 0.001f;
-                                    for (int i = 0; i < kTbl; ++i)
-                                    {
-                                        const float ph = static_cast<float>(i) / static_cast<float>(kTbl);
-                                        float acc = 0.0f;
-                                        for (int h = 0; h < maxH; ++h)
-                                        {
-                                            const float fracH = static_cast<float>(h) / static_cast<float>(maxH);
-                                            const float win = (fracH > 0.72f)
-                                                ? 0.5f * (1.0f + std::cos(3.14159265f * (fracH - 0.72f) / 0.28f))
-                                                : 1.0f;
-                                            acc += h32[static_cast<size_t>(h)] * win * std::sin(kTwoPi * static_cast<float>(h + 1) * ph);
-                                        }
-                                        dst[i] = acc;
-                                        pk = std::max(pk, std::abs(acc));
-                                    }
-                                    const float invPk = 0.88f / pk;
-                                    for (int i = 0; i < kTbl; ++i) dst[i] *= invPk;
-                                }
-                            }
-                        }
-                    }
-                    inline float* framePtr(int vc, int fr, int mip) noexcept
-                    {
-                        return data.data() + (static_cast<size_t>((vc * kFrames + fr) * kMips + mip) * kTbl);
-                    }
-                    inline const float* framePtr(int vc, int fr, int mip) const noexcept
-                    {
-                        return data.data() + (static_cast<size_t>((vc * kFrames + fr) * kMips + mip) * kTbl);
-                    }
-                    static const FairlightRom& get() { static const FairlightRom rom; return rom; }
-                    static inline int pickMip(float freqHz, float sampleRate) noexcept
-                    {
-                        const float maxSafeH = (0.40f * sampleRate) / std::max(25.0f, freqHz);
-                        if (maxSafeH >= 32.0f) return 0;
-                        if (maxSafeH >= 22.0f) return 1;
-                        if (maxSafeH >= 14.0f) return 2;
-                        if (maxSafeH >=  9.0f) return 3;
-                        if (maxSafeH >=  5.0f) return 4;
-                        return 5;
-                    }
-                    static inline float sampleTwoFrames(const float* f0, const float* f1, float fFrac, float ph01) noexcept
-                    {
-                        const float fi = ph01 * static_cast<float>(kTbl);
-                        const int i0 = static_cast<int>(fi) & (kTbl - 1);
-                        const int i1 = (i0 + 1) & (kTbl - 1);
-                        const float t = fi - std::floor(fi);
-                        const float v0 = f0[i0] + t * (f0[i1] - f0[i0]);
-                        const float v1 = f1[i0] + t * (f1[i1] - f1[i0]);
-                        return v0 + fFrac * (v1 - v0);
-                    }
-                };
+                using FairlightRom = FairlightStaticRom;
 
                 auto padeTanh = [](float x) noexcept -> float
                 {
@@ -1633,19 +1730,21 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                         }
                     }
 
-                    // Dedicated 2x-Oversampled SSM2045 4-Pole Analog Tracking Low-Pass Filter (melts digital steps into warm Fairlight silk!)
+                    // Dedicated 2x-Oversampled SSM2045 4-Pole Analog Tracking Low-Pass Filter (Linear 2x upsample + Nyquist-null decimation!)
                     const float monoF = 0.5f * (heldL + heldR);
                     const float sideF = 0.5f * (heldL - heldR);
+                    const float mOs[2] = { 0.5f * (v.ssmPrevIn + monoF), monoF };
+                    v.ssmPrevIn = monoF;
                     float yOut = 0.0f;
                     for (int os = 0; os < 2; ++os)
                     {
                         const float fb = padeTanh(s3);
-                        const float u = padeTanh(monoF * (1.0f + kRes * 0.22f) - kRes * fb);
+                        const float u = padeTanh(mOs[os] * (1.0f + kRes * 0.22f) - kRes * fb);
                         const float v0 = (u - s0) * g;  const float y0 = v0 + s0; s0 = y0 + v0;
                         const float v1 = (y0 - s1) * g; const float y1 = v1 + s1; s1 = y1 + v1;
                         const float v2 = (y1 - s2) * g; const float y2 = v2 + s2; s2 = y2 + v2;
                         const float v3 = (y2 - s3) * g; const float y3 = v3 + s3; s3 = y3 + v3;
-                        yOut = y3;
+                        yOut += 0.5f * y3;
                     }
 
                     toFltL[i] = (yOut + sideF * 0.65f) * lvl;
@@ -1655,6 +1754,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                     ph1 += dP1; if (ph1 >= 1.0f) ph1 -= 1.0f;
                 }
 
+                if (!(s3 > -1e4f && s3 < 1e4f)) { s0 = s1 = s2 = s3 = 0.0f; v.ssmPrevIn = 0.0f; }
                 v.dx7Phase[0] = ph0; v.dx7Phase[1] = ph1; v.dx7Phase[2] = clkAccum;
                 v.dx7Phase[3] = heldL; v.dx7Phase[4] = heldR; v.dx7Phase[5] = breathLp;
                 v.ssm2044[0] = s0; v.ssm2044[1] = s1; v.ssm2044[2] = s2; v.ssm2044[3] = s3;
@@ -1687,6 +1787,10 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                     for (int i = 0; i < activeLen; ++i) fmMono[i] = 0.5f * (bBufL[i] + bBufR[i]);
             }
 
+            const bool arp2600RingMod = ((s.synthModel == Model_Patchwerk2600 || s.synthModel == Model_NomadII)
+                                         && s.oscAOn && s.oscBOn
+                                         && s.oscAWarpMode == Warp_FM && s.oscAWarpAmt > 0.005f);
+            const float oscAPhaseStart = v.oscA.getPrimaryPhase();
             if (s.oscAOn)
             {
                 WavetableOscillator::Params pa;
@@ -1698,15 +1802,15 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 pa.detune     = juce::jlimit(0.0f, 1.0f, s.oscADetune + mod[ModDst_OscADetune]);
                 pa.blend      = s.oscABlend;
                 pa.width      = s.oscAWidth;
-                pa.warpMode   = s.oscAWarpMode;
-                pa.warpAmt    = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp]);
+                pa.warpMode   = arp2600RingMod ? Warp_Off : s.oscAWarpMode;
+                pa.warpAmt    = arp2600RingMod ? 0.0f : juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp]);
                 pa.level      = juce::jlimit(0.0f, 1.0f, s.oscALevel + mod[ModDst_OscALevel]);
                 pa.pan        = s.oscAPan;
                 v.oscA.processBlock(wavetableBank, baseFreq * v.cachedPitchModA, sr, pa, aBufL, aBufR, activeLen,
-                                    needFmBuf ? fmMono : nullptr, &granA, &v.rngState);
+                                    (needFmBuf && !arp2600RingMod) ? fmMono : nullptr, &granA, &v.rngState);
             }
 
-            // 4. Route & Mix Sources (Osc A, Osc B, Sub, Noise) into Filter & Bypass Buffers
+            // 4. Route & Mix Sources (Osc A, Osc B, ARP 2600 Balanced Ring Modulator, Sub, Noise) into Filter & Bypass Buffers
             std::fill(toFltL, toFltL + activeLen, 0.0f);
             std::fill(toFltR, toFltR + activeLen, 0.0f);
             if (anyBypass)
@@ -1727,16 +1831,55 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 float* dstR = routeB ? toFltR : bypassR;
                 for (int i = 0; i < activeLen; ++i) { dstL[i] += bBufL[i]; dstR[i] += bBufR[i]; }
             }
+            if (arp2600RingMod)
+            {
+                // Authentic ARP 2600 4014 Balanced Ring Modulator (VCO1 x VCO2) controlled by the faceplate RING MOD fader!
+                // Compensate product level (RMS(A*B) ~ RMS(A)*RMS(B)) and duck dry carriers smoothly at high Ring Mod depth
+                // so sweeping RING MOD 0->100% transforms the voice into iconic metallic ARP 2600 sidebands!
+                const float rmRaw = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp]);
+                const float dryAtten = 1.0f - 0.52f * rmRaw;
+                const float rmGain   = rmRaw * 3.4f / std::max(0.25f, std::sqrt(std::max(0.05f, s.oscALevel * s.oscBLevel)));
+                float* dstL = routeA ? toFltL : bypassL;
+                float* dstR = routeA ? toFltR : bypassR;
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    dstL[i] = dstL[i] * dryAtten + (aBufL[i] * bBufL[i]) * rmGain;
+                    dstR[i] = dstR[i] * dryAtten + (aBufR[i] * bBufR[i]) * rmGain;
+                }
+            }
             if (s.subOn)
             {
                 const float subGain = juce::jlimit(0.0f, 1.0f, s.subLevel + mod[ModDst_SubLevel]) * 0.55f;
                 float* dstL = routeSub ? toFltL : bypassL;
                 float* dstR = routeSub ? toFltR : bypassR;
-                for (int i = 0; i < activeLen; ++i)
+                const bool useCmosDivider = ((s.synthModel == Model_Pulse101 || s.synthModel == Model_Aurelia106)
+                                             && s.subShape == 3 && s.oscAOn && s.oscAEngine == Engine_Analog && s.oscAUnison == 1);
+                if (useCmosDivider)
                 {
-                    float subS = v.subNoise.processSub(baseFreq, sr, s.subShape, s.subOct) * subGain;
-                    dstL[i] += subS;
-                    dstR[i] += subS;
+                    // Authentic Roland SH-101 / Juno-106 Phase-Locked CMOS Flip-Flop Sub-Divider (zero phase drift!)
+                    const float masterHz = juce::jlimit(18.0f, sr * 0.44f, baseFreq * v.cachedPitchModA);
+                    const float dMaster  = masterHz / sr;
+                    const bool pulse25   = (s.synthModel == Model_Pulse101 && s.subOct <= -2);
+                    float mPh = oscAPhaseStart;
+                    for (int i = 0; i < activeLen; ++i)
+                    {
+                        float subS = v.subNoise.processLockedCmosSub(mPh, masterHz, sr, s.subOct, pulse25) * subGain;
+                        dstL[i] += subS;
+                        dstR[i] += subS;
+                        mPh += dMaster;
+                        if (mPh >= 1.0f) mPh -= 1.0f;
+                    }
+                }
+                else
+                {
+                    // Apply full sharedPitchMul (MPE bend, Mod Wheel vibrato, Vintage Drift & CS-80 aftertouch!) so Sub NEVER drifts out of tune!
+                    const float subFreq = baseFreq * sharedPitchMul;
+                    for (int i = 0; i < activeLen; ++i)
+                    {
+                        float subS = v.subNoise.processSub(subFreq, sr, s.subShape, s.subOct) * subGain;
+                        dstL[i] += subS;
+                        dstR[i] += subS;
+                    }
                 }
             }
             if (s.noiseOn)
@@ -1765,11 +1908,16 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             float* voiceSigR = toFltR;
             if (s.fltOn && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx)
             {
-                float cutoff = juce::jlimit(24.0f, 20000.0f, s.fltCutoff * v.keytrackRatio * v.cachedCutoffModRatio);
-                float res = juce::jlimit(0.0f, 0.90f, s.fltRes + mod[ModDst_FltRes] * 0.5f + modelProf.acidDiodeSquelch * 0.14f * s.fltRes);
-                float drv = juce::jlimit(0.0f, 1.0f, s.fltDrive + modelProf.filterDriveBoost + mod[ModDst_FltDrive] * 0.4f);
+                // Iconic TB-303 Velocity + ACCENT Knob Capacitor Bite on accented notes!
+                const float accentKnob = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[1]) * 1.4f);
+                const float accent303 = (s.synthModel == Model_Acidline303 && v.velocity > 0.72f)
+                    ? (((v.velocity - 0.72f) / 0.28f) * (0.35f + 0.65f * accentKnob)) : 0.0f;
+                const float accentCutMul = 1.0f + accent303 * 0.55f * envVal[1];
+                float cutoff = juce::jlimit(24.0f, 20000.0f, s.fltCutoff * v.keytrackRatio * v.cachedCutoffModRatio * accentCutMul);
+                float res = juce::jlimit(0.0f, 0.90f, s.fltRes + mod[ModDst_FltRes] * 0.5f + modelProf.acidDiodeSquelch * 0.14f * s.fltRes + accent303 * 0.08f);
+                float drv = juce::jlimit(0.0f, 1.0f, s.fltDrive + modelProf.filterDriveBoost + mod[ModDst_FltDrive] * 0.4f + accent303 * 0.14f);
                 float fat = juce::jlimit(0.0f, 1.0f, s.fltFat + modelProf.filterFatBoost);
-                v.filter.processStereoBlock(toFltL, toFltR, fltOutL, fltOutR, activeLen, sr, s.fltMode, cutoff, res, drv, fat, s.fltMix);
+                v.filter.processStereoBlock(toFltL, toFltR, fltOutL, fltOutR, activeLen, sr, s.fltMode, cutoff, res, drv, fat, s.fltMix, filterCircuit);
                 voiceSigL = fltOutL;
                 voiceSigR = fltOutR;
             }
@@ -1777,9 +1925,13 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             if (s.flt2On)
             {
                 float cutoff2 = juce::jlimit(24.0f, 20000.0f, s.flt2Cutoff * v.cachedCutoff2ModRatio);
+                // Viper 20 (Korg MS-20) runs BOTH HPF Peak & LPF Peak through true Korg-35 Sallen-Key diode-clipped loops!
+                // Solstice 80 (CS-80) runs BOTH 12dB HPF & LPF through IG00156 silky OTA circuits!
+                const int flt2Circuit = (s.synthModel == Model_Viper20 || s.synthModel == Model_Solstice80)
+                    ? filterCircuit : Circuit_Standard;
                 if (s.flt2Parallel)
                 {
-                    v.filter2.processStereoBlock(toFltL, toFltR, f2BufL, f2BufR, activeLen, sr, s.flt2Mode, cutoff2, s.flt2Res, s.flt2Drive, 0.0f, s.flt2Mix);
+                    v.filter2.processStereoBlock(toFltL, toFltR, f2BufL, f2BufR, activeLen, sr, s.flt2Mode, cutoff2, s.flt2Res, s.flt2Drive, 0.0f, s.flt2Mix, flt2Circuit);
                     for (int i = 0; i < activeLen; ++i)
                     {
                         voiceSigL[i] = 0.5f * (voiceSigL[i] + f2BufL[i]);
@@ -1788,16 +1940,20 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 }
                 else
                 {
-                    v.filter2.processStereoBlock(voiceSigL, voiceSigR, f2BufL, f2BufR, activeLen, sr, s.flt2Mode, cutoff2, s.flt2Res, s.flt2Drive, 0.0f, s.flt2Mix);
+                    v.filter2.processStereoBlock(voiceSigL, voiceSigR, f2BufL, f2BufR, activeLen, sr, s.flt2Mode, cutoff2, s.flt2Res, s.flt2Drive, 0.0f, s.flt2Mix, flt2Circuit);
                     voiceSigL = f2BufL;
                     voiceSigR = f2BufR;
                 }
             }
 
             // 6. Voice-Card Pan, Velocity, Amp Envelope & Sum into Stereo Bus!
-            float voiceCardPan = (modelProf.voicePanSpread > 0.01f)
-                ? ((((vIdx & 1u) == 0u) ? -1.0f : 1.0f) * modelProf.voicePanSpread * 0.42f)
-                : 0.0f;
+            // Authentic 8-Voice Oberheim OB-Xa deterministic voice-card pan trim map (vs simple L/R alternation!)
+            static constexpr float kObXaVoiceCardPan[8] = { -0.75f, +0.62f, -0.35f, +0.80f, -0.58f, +0.28f, -0.82f, +0.48f };
+            float voiceCardPan = 0.0f;
+            if (s.synthModel == Model_TitanXa)
+                voiceCardPan = kObXaVoiceCardPan[vIdx & 7u] * modelProf.voicePanSpread * 0.58f;
+            else if (modelProf.voicePanSpread > 0.01f)
+                voiceCardPan = ((((vIdx & 1u) == 0u) ? -1.0f : 1.0f) * modelProf.voicePanSpread * 0.42f);
             float panM = juce::jlimit(-1.0f, 1.0f, mod[ModDst_MasterPan] + voiceCardPan);
             const float velScale = (0.28f + 0.72f * v.velocity) * 0.45f;
             const float gainL = velScale * (1.0f - std::max(0.0f, panM));
@@ -1829,15 +1985,16 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             }
         }
 
-        // Smooth 4 ms exponential decay of any stolen/retriggered voice tail (eliminates 100% of retrigger clicks!)
+        // Smooth SR-invariant 3 ms exponential decay of any stolen/retriggered voice tail (eliminates 100% of retrigger clicks!)
         if (std::abs(clickTailL) > 1e-6f || std::abs(clickTailR) > 1e-6f)
         {
+            const float tailDecay = std::exp(-1.0f / std::max(1.0f, 0.003f * sr));
             for (int i = 0; i < n; ++i)
             {
                 chunkOutL[i] += clickTailL;
                 chunkOutR[i] += clickTailR;
-                clickTailL *= 0.985f;
-                clickTailR *= 0.985f;
+                clickTailL *= tailDecay;
+                clickTailR *= tailDecay;
             }
         }
         else
@@ -1885,9 +2042,10 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
         int wp = scopeWritePos.load(std::memory_order_relaxed);
         const bool recOn = recordingActive.load(std::memory_order_relaxed);
         int recPos = recWritePos.load(std::memory_order_relaxed);
+        const float masterSmoothA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.004f * sr));
         for (int i = 0; i < numSamples; ++i)
         {
-            masterGainSmooth += 0.005f * (s.masterGain - masterGainSmooth);
+            masterGainSmooth += masterSmoothA * (s.masterGain - masterGainSmooth);
             outL[i] *= masterGainSmooth;
             outR[i] *= masterGainSmooth;
             scopeBufferL[static_cast<size_t>(wp)] = outL[i];

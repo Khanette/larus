@@ -118,8 +118,8 @@ public:
             midRoll = midRoll * (1.0f - rollAmt) + x * rollAmt;
             float highs = x - midRoll;
 
-            // Airwindows ToTape6 nonlinear cubic-damped head-bump accumulator!
-            bump += midRoll * 0.05f;
+            // Airwindows ToTape6 nonlinear cubic-damped head-bump accumulator (sample-rate invariant!)
+            bump += midRoll * (0.05f / overallScale);
             bump -= bump * bump * bump * bumpFreq;
             bump = std::clamp(bump, -1.25f, 1.25f);
             float bumpSin = bump * (1.0f - bump * bump * 0.16666667f);

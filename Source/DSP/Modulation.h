@@ -45,10 +45,10 @@ public:
             case Attack:
             {
                 float safeAtk = std::max(0.002f, attackSec); // 2 ms minimum ramp eliminates harsh onset clicks
-                if (safeAtk != cachedAtkSec || sr != cachedSr)
+                if (safeAtk != cachedAtkSec || sr != cachedAtkSr)
                 {
                     cachedAtkSec = safeAtk;
-                    cachedSr = sr;
+                    cachedAtkSr = sr;
                     // Authentic analog RC convex charging curve (snappier plucks/basses & lusher pad swells than linear!)
                     // Approaches target 1.28 so it reaches 1.0 smoothly in exactly safeAtk seconds: exp(-1.52) ~ 0.218 -> 1.28*(1-0.218)=1.0
                     cachedAtkCoeff = 1.0f - std::exp(-1.52f / std::max(1.0f, safeAtk * sr));
@@ -64,10 +64,10 @@ public:
 
             case Decay:
             {
-                if (decaySec != cachedDecSec || sr != cachedSr)
+                if (decaySec != cachedDecSec || sr != cachedDecSr)
                 {
                     cachedDecSec = decaySec;
-                    cachedSr = sr;
+                    cachedDecSr = sr;
                     cachedDecCoeff = std::exp(-4.5f / std::max(1.0f, decaySec * sr));
                 }
                 value = sustainLvl + (value - sustainLvl) * cachedDecCoeff;
@@ -80,15 +80,23 @@ public:
             }
 
             case Sustain:
-                value += 0.015f * (sustainLvl - value);
+            {
+                // Sample-rate & control-rate invariant 4 ms click-free sustain smoothing!
+                if (sr != cachedSusSr)
+                {
+                    cachedSusSr = sr;
+                    cachedSusAlpha = std::min(1.0f, 1.0f - std::exp(-1.0f / std::max(1.0f, 0.004f * sr)));
+                }
+                value += cachedSusAlpha * (sustainLvl - value);
                 return value;
+            }
 
             case Release:
             {
-                if (releaseSec != cachedRelSec || sr != cachedSr)
+                if (releaseSec != cachedRelSec || sr != cachedRelSr)
                 {
                     cachedRelSec = releaseSec;
-                    cachedSr = sr;
+                    cachedRelSr = sr;
                     cachedRelCoeff = std::exp(-5.0f / std::max(1.0f, releaseSec * sr));
                 }
                 value *= cachedRelCoeff;
@@ -106,10 +114,11 @@ public:
 private:
     Stage stage = Idle;
     float value = 0.0f;
-    float cachedSr = -1.0f;
+    float cachedAtkSr = -1.0f, cachedDecSr = -1.0f, cachedRelSr = -1.0f, cachedSusSr = -1.0f;
     float cachedAtkSec = -1.0f, cachedAtkCoeff = 0.01f;
     float cachedDecSec = -1.0f, cachedDecCoeff = 0.999f;
     float cachedRelSec = -1.0f, cachedRelCoeff = 0.999f;
+    float cachedSusAlpha = 0.015f;
 };
 
 class LFOGenerator

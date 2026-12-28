@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 cmake_policy(SET CMP0141 NEW)
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "Embedded")
-project(Larus VERSION 1.2.0 LANGUAGES C CXX)
+project(Larus VERSION 1.2.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -304,7 +304,7 @@ target_compile_definitions(LarusTests PRIVATE
     JucePlugin_Name="Larus"
     JucePlugin_Desc="Larus AI Wavetable Synthesizer"
     JucePlugin_Manufacturer="Larus Audio"
-    JucePlugin_VersionString="1.2.0"
+    JucePlugin_VersionString="1.2.1"
 )
 target_include_directories(LarusTests PRIVATE
     "${LARUS_SIGNALSMITH_DSP_INC}"
@@ -334,15 +334,15 @@ if(MSVC)
     target_compile_options(LarusTests PRIVATE $<$<CONFIG:Release>:/O2 /Oi /Ot /fp:fast>)
 endif()
 
-# Self-contained Windows GUI Setup Installer (Larus-v1.2.0-Windows-Setup.exe)
+# Self-contained Windows GUI Setup Installer (Larus-v1.2.1-Windows-Setup.exe)
 set(LARUS_PAYLOAD_ZIP "${CMAKE_BINARY_DIR}/LarusPayload.zip")
 if(WIN32 AND EXISTS "${LARUS_PAYLOAD_ZIP}")
     configure_file("${CMAKE_SOURCE_DIR}/Installer/LarusSetup.rc.in" "${CMAKE_BINARY_DIR}/LarusSetup.rc" @ONLY)
     juce_add_gui_app(LarusSetup
-        PRODUCT_NAME "Larus-v1.2.0-Windows-Setup"
+        PRODUCT_NAME "Larus-v1.2.1-Windows-Setup"
         COMPANY_NAME "Larus Audio"
         BUNDLE_ID "com.larusaudio.setup"
-        VERSION "1.2.0"
+        VERSION "1.2.1"
     )
     target_sources(LarusSetup PRIVATE
         Installer/LarusSetup.cpp
@@ -370,7 +370,7 @@ if(WIN32 AND EXISTS "${LARUS_PAYLOAD_ZIP}")
         COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_SOURCE_DIR}/dist/Release"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:LarusSetup>"
-            "${CMAKE_SOURCE_DIR}/dist/Release/Larus-v1.2.0-Windows-Setup.exe"
-        COMMENT "Copying Larus-v1.2.0-Windows-Setup.exe to dist/Release"
+            "${CMAKE_SOURCE_DIR}/dist/Release/Larus-v1.2.1-Windows-Setup.exe"
+        COMMENT "Copying Larus-v1.2.1-Windows-Setup.exe to dist/Release"
     )
 endif()

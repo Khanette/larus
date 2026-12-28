@@ -79,19 +79,24 @@ public:
     }
 
     void processStereo(float* chL, float* chR, int numSamples,
-                       float size01, float damp01, float width01, float mix01) noexcept
+                       float size01, float damp01, float width01, float mix01,
+                       bool springMode = false) noexcept
     {
         if (preBufSize <= 0 || numSamples <= 0) return;
 
         // Unitary FDN feedback gain (0.42 tight room -> 0.89 huge cathedral hall, always strictly < 1.0!)
         const float sz = juce::jlimit(0.05f, 0.98f, size01);
-        const float fb = 0.40f + 0.49f * std::pow(sz, 0.72f);
+        const float fb = springMode
+            ? (0.46f + 0.36f * std::pow(sz, 0.72f))
+            : (0.40f + 0.49f * std::pow(sz, 0.72f));
 
-        // High-frequency damping inside tank (damp=0 bright airy hall, damp=1 dark warm plate)
-        const float dampHz = 1200.0f + (1.0f - juce::jlimit(0.0f, 1.0f, damp01)) * 10500.0f;
+        // High-frequency damping inside tank (spring mode focuses warm metallic midrange ~4.5 kHz + 240 Hz low-cut!)
+        const float dampHz = springMode
+            ? (1800.0f + (1.0f - juce::jlimit(0.0f, 1.0f, damp01)) * 3400.0f)
+            : (1200.0f + (1.0f - juce::jlimit(0.0f, 1.0f, damp01)) * 10500.0f);
         const float lpAlpha = juce::jlimit(0.08f, 0.92f, 1.0f - std::exp(-6.2831853f * dampHz / sr));
-        // 115 Hz gentle high-pass inside tank keeps low end crystal clear and never muddy!
-        const float hpAlpha = 1.0f - std::exp(-6.2831853f * 115.0f / sr);
+        // 115 Hz gentle high-pass (or 240 Hz authentic dual-spring tank low-cut on ARP 2600!)
+        const float hpAlpha = 1.0f - std::exp(-6.2831853f * (springMode ? 240.0f : 115.0f) / sr);
 
         // Subtle quadrature tank pitch modulation (~0.45..0.75 Hz, +/-10 samples -> Valhalla silk!)
         const float modDepthSamp = (sr / 44100.0f) * (4.0f + 7.0f * sz);
@@ -156,7 +161,7 @@ public:
 
             // 3. Read 8 Modulated FDN Delay Lines + Damping & Mud Cleaner
             float t[8];
-            const float szScale = 0.65f + 0.35f * sz;
+            const float szScale = springMode ? (0.34f + 0.22f * sz) : (0.65f + 0.35f * sz);
             for (int c = 0; c < 8; ++c)
             {
                 float del = fdnBaseDelay[c] * szScale + curMod[c];
@@ -273,6 +278,11 @@ public:
         double bpm = 120.0;
         double ppqPosition = 0.0;
         bool hostPlaying = false;
+
+        // Classic Hardware Analog Character Hooks (bbd-modeling MN3009, ARP 2600 Dual-Spring, Analog Output Air Shelf)
+        bool  junoBbdMode      = false; // Aurelia 106: Authentic MN3009 Triangle-LFO Pre/De-Emphasis Dual-BBD Chorus I/II
+        bool  springReverbMode = false; // Patchwerk 2600: Authentic Dual-Spring Tank Voicing
+        float highShelfAir     = 0.0f;  // Hardware output air/walnut voicing (-0.12..+0.15)
     };
 
     void prepare(double sampleRate, int maxBlockSize)
@@ -285,13 +295,17 @@ public:
         crushHoldL = crushHoldR = 0.0f;
         crushCounter = 0.0f;
 
-        // Dual-BBD Juno Ensemble Chorus
+        // Dual-BBD Juno Ensemble Chorus (incl. MN3009 pre/de-emphasis & 2-pole AA/recon filter states)
         chorusBufSize = 4096;
         chorusBufL.assign(static_cast<size_t>(chorusBufSize), 0.0f);
         chorusBufR.assign(static_cast<size_t>(chorusBufSize), 0.0f);
         chorusWrite = 0;
         chorusPhase = 0.0f;
         chorusHpL = chorusHpR = chorusLpL = chorusLpR = 0.0f;
+        bbdPreL = bbdPreR = bbdDeL = bbdDeR = 0.0f;
+        bbdAa1L = bbdAa2L = bbdAa1R = bbdAa2R = 0.0f;
+        bbdRec1L = bbdRec2L = bbdRec1R = bbdRec2R = 0.0f;
+        airShelfLpL = airShelfLpR = 0.0f;
 
         // 6-Stage Analog Optical Phaser
         for (int i = 0; i < 6; ++i) { apL[i] = apR[i] = 0.0f; }
@@ -370,6 +384,10 @@ public:
         std::fill(chorusBufL.begin(), chorusBufL.end(), 0.0f);
         std::fill(chorusBufR.begin(), chorusBufR.end(), 0.0f);
         chorusHpL = chorusHpR = chorusLpL = chorusLpR = 0.0f;
+        bbdPreL = bbdPreR = bbdDeL = bbdDeR = 0.0f;
+        bbdAa1L = bbdAa2L = bbdAa1R = bbdAa2R = 0.0f;
+        bbdRec1L = bbdRec2L = bbdRec1R = bbdRec2R = 0.0f;
+        airShelfLpL = airShelfLpR = 0.0f;
 
         for (int i = 0; i < 6; ++i) { apL[i] = apR[i] = 0.0f; }
         phaserFbL = phaserFbR = 0.0f;
@@ -530,59 +548,155 @@ public:
             }
         }
 
-        // 3. Authentic Dual-Voice Quadrature Roland Juno-106 / Dimension-D BBD Stereo Ensemble Chorus!
+        // 3. Authentic BBD Stereo Chorus (Aurelia 106 = True bbd-modeling MN3009 Triangle-LFO Pre/De-Emphasis Dual-BBD I/II!)
         if (p.chorusOn && p.chorusMix > 0.001f && chorusBufSize > 0)
         {
-            const float inc = p.chorusRate / sr;
-            const float baseMs1 = 6.2f, baseMs2 = 11.4f;
-            const float depthMs = 4.6f * p.chorusDepth;
             const int mask = chorusBufSize - 1;
             const float dryGain = std::cos(p.chorusMix * 0.785398f);
-            const float wetGain = std::sin(p.chorusMix * 0.785398f) * 0.82f;
+            const float wetGain = std::sin(p.chorusMix * 0.785398f) * 0.84f;
             const float msToSamp = 0.001f * sr;
-            // Keep bass tight & mono (140 Hz wet HPF) + warm 8.5 kHz analog BBD LPF!
-            const float hpAlpha = 1.0f - std::exp(-6.2831853f * 140.0f / sr);
-            const float lpAlpha = 1.0f - std::exp(-6.2831853f * 8500.0f / sr);
 
-            auto readFrac = [&](const std::vector<float>& buf, float d) noexcept -> float
+            if (p.junoBbdMode)
             {
-                int di = static_cast<int>(d);
-                float fr = d - static_cast<float>(di);
-                int r0 = (chorusWrite - di) & mask;
-                int r1 = (r0 - 1) & mask;
-                return buf[static_cast<size_t>(r0)] + fr * (buf[static_cast<size_t>(r1)] - buf[static_cast<size_t>(r0)]);
-            };
+                // === TRUE BBD-MODELING MN3009 DUAL-BBD JUNO-60 / JUNO-106 CHORUS I / II ===
+                // Clock convention: 256-stage MN3009 two-phase BBD -> delay = N / (2 * f_clk) = 128 / f_clk (2.1..6.7 ms)
+                // Triangle-wave anti-phase clock modulation (0 deg L, 180 deg R) -> constant linear pitch-shift ramps!
+                // Signal chain: Pre-emphasis (+5.5dB @ 2.2kHz) -> 2-pole Butterworth AA LPF (9.6kHz, Q=0.707) -> MN3009 headroom
+                // -> Cubic Hermite variable-clock BBD delay -> 2-pole Butterworth Recon LPF (9.6kHz) -> Exact De-emphasis!
+                const float lfoHz   = juce::jlimit(0.18f, 3.8f, p.chorusRate);
+                const float inc     = lfoHz / sr;
+                const float baseMs  = 3.45f; // Center MN3009 delay (~37 kHz clock)
+                const float depthMs = (1.65f + 1.55f * juce::jlimit(0.0f, 1.0f, p.chorusDepth)); // 1.8..6.6 ms authentic Juno sweep!
+                const float emphA   = 1.0f - std::exp(-6.2831853f * 2200.0f / sr);
+                const float hpAlpha = 1.0f - std::exp(-6.2831853f * 120.0f / sr);
 
-            for (int i = 0; i < numSamples; ++i)
+                // Exact 2-Pole TPT Butterworth (Q = 0.7071 -> k = sqrt(2), fc = 9.6 kHz) for flat passband + crisp BBD image rejection!
+                const float bwG  = fastTanPi(std::min(9600.0f / sr, 0.42f));
+                constexpr float bwK = 1.41421356f;
+                const float bwA1 = 1.0f / (1.0f + bwG * (bwG + bwK));
+                const float bwA2 = bwG * bwA1;
+                const float bwA3 = bwG * bwA2;
+
+                auto stepButt2 = [&](float x, float& ic1, float& ic2) noexcept -> float
+                {
+                    const float v3 = x - ic2;
+                    const float v1 = bwA1 * ic1 + bwA2 * v3;
+                    const float v2 = ic2 + bwA2 * ic1 + bwA3 * v3;
+                    ic1 = 2.0f * v1 - ic1;
+                    ic2 = 2.0f * v2 - ic2;
+                    return v2;
+                };
+
+                auto readHermite = [&](const std::vector<float>& buf, float d) noexcept -> float
+                {
+                    const int di = static_cast<int>(d);
+                    const float t = d - static_cast<float>(di);
+                    const int i0 = (chorusWrite - di) & mask;
+                    const float ym1 = buf[static_cast<size_t>((i0 + 1) & mask)];
+                    const float y0  = buf[static_cast<size_t>(i0)];
+                    const float y1  = buf[static_cast<size_t>((i0 - 1) & mask)];
+                    const float y2  = buf[static_cast<size_t>((i0 - 2) & mask)];
+                    const float c0 = y0;
+                    const float c1 = 0.5f * (y1 - ym1);
+                    const float c2 = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2;
+                    const float c3 = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
+                    return ((c3 * t + c2) * t + c1) * t + c0;
+                };
+
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    // 1. Pre-emphasis (+5.48 dB shelf @ 2.2 kHz) -> 2-pole Butterworth AA LPF -> MN3009 soft headroom saturation
+                    const float monoInL = chL[i];
+                    const float monoInR = chR[i];
+                    bbdPreL += emphA * (monoInL - bbdPreL);
+                    bbdPreR += emphA * (monoInR - bbdPreR);
+                    const float preL = monoInL + 0.88f * (monoInL - bbdPreL);
+                    const float preR = monoInR + 0.88f * (monoInR - bbdPreR);
+
+                    const float aaL = stepButt2(preL, bbdAa1L, bbdAa2L);
+                    const float aaR = stepButt2(preR, bbdAa1R, bbdAa2R);
+
+                    chorusBufL[static_cast<size_t>(chorusWrite)] = fastTanh(aaL * 1.12f) * 0.92f;
+                    chorusBufR[static_cast<size_t>(chorusWrite)] = fastTanh(aaR * 1.12f) * 0.92f;
+
+                    // 2. True Triangle-Wave Anti-Phase Clock LFO (-1..+1 linear ramp!)
+                    const float triL = (chorusPhase < 0.5f) ? (4.0f * chorusPhase - 1.0f) : (3.0f - 4.0f * chorusPhase);
+                    const float triR = -triL;
+                    chorusPhase += inc;
+                    if (chorusPhase >= 1.0f) chorusPhase -= 1.0f;
+
+                    const float dL = std::max(2.0f, (baseMs + depthMs * 0.5f * (1.0f + triL)) * msToSamp);
+                    const float dR = std::max(2.0f, (baseMs + depthMs * 0.5f * (1.0f + triR)) * msToSamp);
+
+                    // 3. Cubic Hermite BBD Readout -> 2-Pole Butterworth Recon LPF -> Exact Complementary De-Emphasis (1/1.88 = 0.531915)
+                    const float rawL = readHermite(chorusBufL, dL);
+                    const float rawR = readHermite(chorusBufR, dR);
+
+                    const float recL = stepButt2(rawL, bbdRec1L, bbdRec2L);
+                    const float recR = stepButt2(rawR, bbdRec1R, bbdRec2R);
+
+                    bbdDeL += emphA * (recL - bbdDeL);
+                    bbdDeR += emphA * (recR - bbdDeR);
+                    const float deL = bbdDeL + 0.531915f * (recL - bbdDeL);
+                    const float deR = bbdDeR + 0.531915f * (recR - bbdDeR);
+
+                    // Keep sub-120 Hz bass focused and mono-compatible
+                    chorusHpL += hpAlpha * (deL - chorusHpL);
+                    chorusHpR += hpAlpha * (deR - chorusHpR);
+
+                    chL[i] = monoInL * dryGain + (deL - chorusHpL) * wetGain;
+                    chR[i] = monoInR * dryGain + (deR - chorusHpR) * wetGain;
+                    chorusWrite = (chorusWrite + 1) & mask;
+                }
+            }
+            else
             {
-                chorusBufL[static_cast<size_t>(chorusWrite)] = chL[i];
-                chorusBufR[static_cast<size_t>(chorusWrite)] = chR[i];
+                const float inc = p.chorusRate / sr;
+                const float baseMs1 = 6.2f, baseMs2 = 11.4f;
+                const float depthMs = 4.6f * p.chorusDepth;
+                const float hpAlpha = 1.0f - std::exp(-6.2831853f * 140.0f / sr);
+                const float lpAlpha = 1.0f - std::exp(-6.2831853f * 8500.0f / sr);
 
-                // 4-phase quadrature BBD LFOs (0, 90, 180, 270 deg) eliminate metallic static comb-phasing!
-                float m0 = fastSin01(chorusPhase);
-                float m1 = fastSin01(chorusPhase + 0.25f);
-                float m2 = -m0;
-                float m3 = -m1;
-                chorusPhase += inc;
-                if (chorusPhase >= 1.0f) chorusPhase -= 1.0f;
+                auto readFrac = [&](const std::vector<float>& buf, float d) noexcept -> float
+                {
+                    int di = static_cast<int>(d);
+                    float fr = d - static_cast<float>(di);
+                    int r0 = (chorusWrite - di) & mask;
+                    int r1 = (r0 - 1) & mask;
+                    return buf[static_cast<size_t>(r0)] + fr * (buf[static_cast<size_t>(r1)] - buf[static_cast<size_t>(r0)]);
+                };
 
-                float dL1 = (baseMs1 + depthMs * (0.5f + 0.5f * m0)) * msToSamp;
-                float dL2 = (baseMs2 + depthMs * (0.5f + 0.5f * m1)) * msToSamp;
-                float dR1 = (baseMs1 + depthMs * (0.5f + 0.5f * m2)) * msToSamp;
-                float dR2 = (baseMs2 + depthMs * (0.5f + 0.5f * m3)) * msToSamp;
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    chorusBufL[static_cast<size_t>(chorusWrite)] = chL[i];
+                    chorusBufR[static_cast<size_t>(chorusWrite)] = chR[i];
 
-                // Cross-coupled stereo BBD voices for massive Dimension-D width!
-                float rawWetL = 0.60f * readFrac(chorusBufL, dL1) + 0.40f * readFrac(chorusBufR, dL2);
-                float rawWetR = 0.60f * readFrac(chorusBufR, dR1) + 0.40f * readFrac(chorusBufL, dR2);
+                    // 4-phase quadrature BBD LFOs (0, 90, 180, 270 deg) eliminate metallic static comb-phasing!
+                    float m0 = fastSin01(chorusPhase);
+                    float m1 = fastSin01(chorusPhase + 0.25f);
+                    float m2 = -m0;
+                    float m3 = -m1;
+                    chorusPhase += inc;
+                    if (chorusPhase >= 1.0f) chorusPhase -= 1.0f;
 
-                chorusHpL += hpAlpha * (rawWetL - chorusHpL);
-                chorusHpR += hpAlpha * (rawWetR - chorusHpR);
-                chorusLpL += lpAlpha * ((rawWetL - chorusHpL) - chorusLpL);
-                chorusLpR += lpAlpha * ((rawWetR - chorusHpR) - chorusLpR);
+                    float dL1 = (baseMs1 + depthMs * (0.5f + 0.5f * m0)) * msToSamp;
+                    float dL2 = (baseMs2 + depthMs * (0.5f + 0.5f * m1)) * msToSamp;
+                    float dR1 = (baseMs1 + depthMs * (0.5f + 0.5f * m2)) * msToSamp;
+                    float dR2 = (baseMs2 + depthMs * (0.5f + 0.5f * m3)) * msToSamp;
 
-                chL[i] = chL[i] * dryGain + chorusLpL * wetGain;
-                chR[i] = chR[i] * dryGain + chorusLpR * wetGain;
-                chorusWrite = (chorusWrite + 1) & mask;
+                    // Cross-coupled stereo BBD voices for massive Dimension-D width!
+                    float rawWetL = 0.60f * readFrac(chorusBufL, dL1) + 0.40f * readFrac(chorusBufR, dL2);
+                    float rawWetR = 0.60f * readFrac(chorusBufR, dR1) + 0.40f * readFrac(chorusBufL, dR2);
+
+                    chorusHpL += hpAlpha * (rawWetL - chorusHpL);
+                    chorusHpR += hpAlpha * (rawWetR - chorusHpR);
+                    chorusLpL += lpAlpha * ((rawWetL - chorusHpL) - chorusLpL);
+                    chorusLpR += lpAlpha * ((rawWetR - chorusHpR) - chorusLpR);
+
+                    chL[i] = chL[i] * dryGain + chorusLpL * wetGain;
+                    chR[i] = chR[i] * dryGain + chorusLpR * wetGain;
+                    chorusWrite = (chorusWrite + 1) & mask;
+                }
             }
         }
 
@@ -630,10 +744,11 @@ public:
                 return buf[static_cast<size_t>(r0)] + fr * (buf[static_cast<size_t>(r1)] - buf[static_cast<size_t>(r0)]);
             };
 
+            const float delaySmoothA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.011f * sr)); // SR-invariant 11ms tape-glide!
             for (int i = 0; i < numSamples; ++i)
             {
-                delaySmoothL += 0.002f * (targetDL - delaySmoothL);
-                delaySmoothR += 0.002f * (targetDR - delaySmoothR);
+                delaySmoothL += delaySmoothA * (targetDL - delaySmoothL);
+                delaySmoothR += delaySmoothA * (targetDR - delaySmoothR);
 
                 delayModPh += modInc;
                 if (delayModPh >= 1.0f) delayModPh -= 1.0f;
@@ -659,11 +774,12 @@ public:
             }
         }
 
-        // 6. Valhalla-Style 8-Channel Modulated FDN Concert Hall Reverb!
+        // 6. Valhalla-Style 8-Channel Modulated FDN Concert Hall Reverb (or ARP 2600 Dual-Spring Voicing!)
         if (p.reverbOn && p.reverbMix > 0.001f)
         {
             hallReverb.processStereo(chL, chR, numSamples,
-                                     p.reverbSize, p.reverbDamp, p.reverbWidth, p.reverbMix);
+                                     p.reverbSize, p.reverbDamp, p.reverbWidth, p.reverbMix,
+                                     p.springReverbMode);
         }
 
         // 6b. VHS Tape Machine (80s Wow + Flutter + Warm Head-Bump + Tape Age Saturation!)
@@ -726,6 +842,7 @@ public:
             const float rel = std::exp(-1.0f / ((0.070f + 0.250f * p.ottTime) * sr));
             const float depthExp = 0.50f * p.ottDepth;
 
+            const float ottGainA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.00065f * sr)); // SR-invariant 0.65ms smoothing!
             static constexpr float targetLvl[3] = { 0.22f, 0.20f, 0.16f };
 
             for (int i = 0; i < numSamples; ++i)
@@ -762,7 +879,7 @@ public:
                             ottTargetGain[b] = 1.0f + gate * (rawG - 1.0f);
                         }
                     }
-                    ottGainSmooth[b] += 0.035f * (ottTargetGain[b] - ottGainSmooth[b]);
+                    ottGainSmooth[b] += ottGainA * (ottTargetGain[b] - ottGainSmooth[b]);
                     wetL += bL[b] * ottGainSmooth[b];
                     wetR += bR[b] * ottGainSmooth[b];
                 }
@@ -851,6 +968,7 @@ public:
                 ? std::fmod(std::max(0.0, p.ppqPosition) / cycleBeats, 1.0)
                 : pumpPhase;
 
+            const float pumpSmoothA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.0009f * sr)); // SR-invariant 0.9ms de-click!
             float targetGain = 1.0f;
             for (int i = 0; i < numSamples; ++i)
             {
@@ -860,7 +978,7 @@ public:
                     float env = (t > 0.96f) ? ((1.0f - t) / 0.04f) : (1.0f - std::pow(1.0f - (t / 0.96f), expCurve));
                     targetGain = 1.0f - p.pumpDepth * (1.0f - env);
                 }
-                pumpGainSmooth += 0.025f * (targetGain - pumpGainSmooth);
+                pumpGainSmooth += pumpSmoothA * (targetGain - pumpGainSmooth);
                 chL[i] *= pumpGainSmooth;
                 chR[i] *= pumpGainSmooth;
 
@@ -870,10 +988,13 @@ public:
             pumpPhase = ph;
         }
 
-        // 7. Master Studio Console Stage: 18 Hz DC Blocker + Subtle Analog Bus Glue + Soft-Knee Peak Limiter + Zero-Hard-Clip Ceiling!
+        // 7. Master Studio Console Stage: Analog Air/Walnut Voicing Shelf + 18 Hz DC Blocker + Bus Glue + Soft-Knee Limiter!
         const float dcR      = 1.0f - (6.2831853f * 18.0f / sr);
         const float atkCoeff = std::exp(-1.0f / (0.0005f * sr));
         const float relCoeff = std::exp(-1.0f / (0.120f * sr));
+        const bool  hasAir   = (std::abs(p.highShelfAir) > 0.002f);
+        const float airAlpha = 1.0f - std::exp(-6.2831853f * 3600.0f / sr);
+        const float airGain  = juce::jlimit(-0.28f, 0.35f, p.highShelfAir * 1.65f);
         constexpr float threshold = 0.82f;
 
         for (int i = 0; i < numSamples; ++i)
@@ -886,6 +1007,14 @@ public:
             float xR = chR[i];
             float yR = xR - dcX1R + dcR * dcY1R;
             dcX1R = xR; dcY1R = yR;
+
+            if (hasAir)
+            {
+                airShelfLpL += airAlpha * (yL - airShelfLpL);
+                airShelfLpR += airAlpha * (yR - airShelfLpR);
+                yL += airGain * (yL - airShelfLpL);
+                yR += airGain * (yR - airShelfLpR);
+            }
 
             // Genuine Airwindows PurestDrive dynamic analog console bus glue (silky harmonic sheen, zero harshness!)
             airwindowsPurest.processSample(yL, yR, 0.24f);
@@ -1017,6 +1146,10 @@ private:
     int chorusBufSize = 0, chorusWrite = 0;
     float chorusPhase = 0.0f;
     float chorusHpL = 0.0f, chorusHpR = 0.0f, chorusLpL = 0.0f, chorusLpR = 0.0f;
+    float bbdPreL = 0.0f, bbdPreR = 0.0f, bbdDeL = 0.0f, bbdDeR = 0.0f;
+    float bbdAa1L = 0.0f, bbdAa2L = 0.0f, bbdAa1R = 0.0f, bbdAa2R = 0.0f;
+    float bbdRec1L = 0.0f, bbdRec2L = 0.0f, bbdRec1R = 0.0f, bbdRec2R = 0.0f;
+    float airShelfLpL = 0.0f, airShelfLpR = 0.0f;
 
     // 6-Stage Optical Phaser
     float apL[6] {}, apR[6] {};
