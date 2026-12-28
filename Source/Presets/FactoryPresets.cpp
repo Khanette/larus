@@ -859,6 +859,344 @@ const std::vector<PresetData>& FactoryPresets::getAll()
             list.push_back(p);
         }
 
+        // === NOMAD II (ARP Odyssey Mk3) SIGNATURE PRESETS (56..59) ===
+        // 56. Nomad II: Duophonic Hard-Sync Screamer
+        {
+            PresetData p;
+            p.name = "Nomad II Sync Screamer"; p.category = "Nomad II";
+            p.description = "Iconic 70s ARP Odyssey Mk3 duophonic hard-sync lead tearing through the 4075 24dB filter.";
+            p.macroNames = { "SYNC", "CUTOFF", "RES", "HALL" };
+            p.params = getClassicInitParams(Model_NomadII);
+            p.params["osca_warp_mode"] = 1.0f; p.params["osca_warp_amt"] = 0.62f;
+            p.params["flt_cutoff"] = 2400.0f; p.params["flt_res"] = 0.34f;
+            p.params["mod1_src"] = 2.0f; p.params["mod1_dst"] = 11.0f; p.params["mod1_amt"] = 0.48f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.22f;
+            list.push_back(p);
+        }
+        // 57. Nomad II: Funky Odyssey Bass
+        {
+            PresetData p;
+            p.name = "Nomad II Funk Bass"; p.category = "Nomad II";
+            p.description = "Snappy Herbie-Hancock-inspired ARP Odyssey Mk3 mono funk bass with tight 4075 punch.";
+            p.macroNames = { "BITE", "ENV", "HPF", "DRIVE" };
+            p.params = getClassicInitParams(Model_NomadII);
+            p.params["poly_mode"] = 1.0f; p.params["osca_oct"] = -1.0f; p.params["oscb_semi"] = 0.0f;
+            p.params["oscb_fine"] = 9.0f; p.params["osca_warp_mode"] = 0.0f; p.params["osca_warp_amt"] = 0.0f;
+            p.params["flt_cutoff"] = 420.0f; p.params["flt_res"] = 0.38f; p.params["flt_drive"] = 0.24f;
+            p.params["flt2_cutoff"] = 35.0f;
+            p.params["env1_decay"] = 0.42f; p.params["env1_sustain"] = 0.65f;
+            p.params["env2_decay"] = 0.22f; p.params["env2_sustain"] = 0.08f;
+            p.params["mod1_src"] = 2.0f; p.params["mod1_dst"] = 11.0f; p.params["mod1_amt"] = 0.66f;
+            p.params["fx_reverb_on"] = 0.0f;
+            list.push_back(p);
+        }
+        // 58. Nomad II: Sample & Hold Sci-Fi Bubbler
+        {
+            PresetData p;
+            p.name = "Nomad II S&H Sci-Fi"; p.category = "Nomad II";
+            p.description = "Classic Odyssey Sample & Hold stepped-random VCF modulation with 4023 12dB resonance.";
+            p.macroNames = { "S&H RATE", "S&H DEPTH", "CUTOFF", "ECHO" };
+            p.params = getClassicInitParams(Model_NomadII);
+            p.params["flt_mode"] = 0.0f; p.params["flt_cutoff"] = 1100.0f; p.params["flt_res"] = 0.56f;
+            p.params["lfo1_shape"] = 5.0f; p.params["lfo1_rate"] = 7.5f;
+            p.params["mod2_src"] = 4.0f; p.params["mod2_dst"] = 11.0f; p.params["mod2_amt"] = 0.55f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.32f;
+            p.params["fx_reverb_on"] = 1.0f; p.params["fx_reverb_mix"] = 0.26f;
+            list.push_back(p);
+        }
+        // 59. Nomad II: Ring Mod Space Lead
+        {
+            PresetData p;
+            p.name = "Nomad II Ring Lead"; p.category = "Nomad II";
+            p.description = "Metallic ARP Odyssey Ring-Modulator duophonic lead with stereo echo & lush hall.";
+            p.macroNames = { "RING", "DETUNE", "CUTOFF", "HALL" };
+            p.params = getClassicInitParams(Model_NomadII);
+            p.params["osca_warp_mode"] = 5.0f; p.params["osca_warp_amt"] = 0.45f;
+            p.params["oscb_semi"] = 7.0f; p.params["flt_cutoff"] = 3200.0f; p.params["flt_res"] = 0.28f;
+            p.params["fx_reverb_on"] = 1.0f; p.params["fx_reverb_mix"] = 0.28f;
+            list.push_back(p);
+        }
+
+        // === VEKTOR 7 (Yamaha DX7 6-Op FM) SIGNATURE PRESETS (60..63) ===
+        // 60. Vektor 7: Classic 1983 E.Piano 1
+        {
+            PresetData p;
+            p.name = "Vektor 7 E.Piano 1"; p.category = "Vektor 7";
+            p.description = "Authentic 6-Operator Algorithm 5 DX7 E.Piano 1 with crystalline 14:1 tine & 80s chorus.";
+            p.macroNames = { "TINE", "FM INDEX", "CHORUS", "HALL" };
+            p.params = getClassicInitParams(Model_Vektor7);
+            list.push_back(p);
+        }
+        // 61. Vektor 7: Cathedral Tubular Bells
+        {
+            PresetData p;
+            p.name = "Vektor 7 Tubular Bells"; p.category = "Vektor 7";
+            p.description = "Shimmering 6-Operator Algorithm 7 DX7 metallic tubular bells with inharmonic bell shift.";
+            p.macroNames = { "INDEX", "BELL", "FDBK", "SHIMMER" };
+            p.params = getClassicInitParams(Model_Vektor7);
+            p.params["osca_wt"] = 3.0f;       // ALG 4 (DX7#7 Tubular Bells)
+            p.params["osca_wt_pos"] = 0.62f;  // 4:1 ratio
+            p.params["oscb_wt_pos"] = 0.88f;  // 7:1 shimmer
+            p.params["osca_warp_amt"] = 0.72f;
+            p.params["oscb_warp_amt"] = 0.58f;// Inharmonic bell shift!
+            p.params["osca_blend"] = 0.72f;
+            p.params["flt_drive"] = 0.24f;
+            p.params["env1_decay"] = 3.2f; p.params["env1_sustain"] = 0.10f; p.params["env1_release"] = 2.6f;
+            p.params["env2_decay"] = 1.4f; p.params["env2_sustain"] = 0.14f;
+            p.params["fx_reverb_on"] = 1.0f; p.params["fx_reverb_size"] = 0.86f; p.params["fx_reverb_mix"] = 0.36f;
+            p.params["fx_shimmer_on"] = 1.0f; p.params["fx_shimmer_mix"] = 0.24f;
+            list.push_back(p);
+        }
+        // 62. Vektor 7: Solid Slap FM Bass
+        {
+            PresetData p;
+            p.name = "Vektor 7 Solid Slap Bass"; p.category = "Vektor 7";
+            p.description = "Punchy 1980s/90s DX7 Algorithm 16 Solid/Lately FM bass with snappy slap transient.";
+            p.macroNames = { "SLAP", "FDBK", "DECAY", "TONE" };
+            p.params = getClassicInitParams(Model_Vektor7);
+            p.params["poly_mode"] = 1.0f;
+            p.params["osca_oct"] = -1.0f;
+            p.params["osca_wt"] = 2.0f;       // ALG 3 (DX7#16 Y-Bass)
+            p.params["osca_wt_pos"] = 0.32f;  // 2:1 bass ratio
+            p.params["oscb_wt_pos"] = 0.18f;  // 1:1 woody punch
+            p.params["osca_warp_amt"] = 0.78f;
+            p.params["oscb_warp_amt"] = 0.0f;
+            p.params["osca_blend"] = 0.55f;
+            p.params["flt_drive"] = 0.44f;    // Op6 feedback slap bite!
+            p.params["flt_cutoff"] = 8500.0f;
+            p.params["env1_decay"] = 0.55f; p.params["env1_sustain"] = 0.22f; p.params["env1_release"] = 0.16f;
+            p.params["env2_decay"] = 0.19f; p.params["env2_sustain"] = 0.04f;
+            p.params["fx_chorus_on"] = 0.0f; p.params["fx_reverb_on"] = 0.0f;
+            list.push_back(p);
+        }
+        // 63. Vektor 7: 1984 FM Poly Brass
+        {
+            PresetData p;
+            p.name = "Vektor 7 80s FM Brass"; p.category = "Vektor 7";
+            p.description = "Bright 6-Operator Algorithm 19 DX7 pop brass swell with YM21280 Op6 feedback bloom.";
+            p.macroNames = { "BRASS", "FDBK", "CHORUS", "HALL" };
+            p.params = getClassicInitParams(Model_Vektor7);
+            p.params["osca_wt"] = 4.0f;       // ALG 5 (DX7#19 FM Brass)
+            p.params["osca_wt_pos"] = 0.18f;  // 1:1 warm brass
+            p.params["oscb_wt_pos"] = 0.32f;  // 2:1 harmonic sheen
+            p.params["osca_warp_amt"] = 0.66f;
+            p.params["oscb_warp_amt"] = 0.0f;
+            p.params["osca_blend"] = 0.64f;
+            p.params["osca_detune"] = 0.36f;
+            p.params["flt_drive"] = 0.54f;    // Iconic DX7 saw-brass Op6 feedback!
+            p.params["env1_attack"] = 0.04f; p.params["env1_decay"] = 0.80f; p.params["env1_sustain"] = 0.76f; p.params["env1_release"] = 0.55f;
+            p.params["env2_attack"] = 0.09f; p.params["env2_decay"] = 0.65f; p.params["env2_sustain"] = 0.45f;
+            p.params["fx_chorus_on"] = 1.0f; p.params["fx_chorus_mix"] = 0.36f;
+            p.params["fx_reverb_on"] = 1.0f; p.params["fx_reverb_mix"] = 0.28f;
+            list.push_back(p);
+        }
+
+        // === CLAVIER II (Synclavier II 24-Harmonic Additive + FM) SIGNATURE PRESETS (64..67) ===
+        // 64. Clavier II: Beat It Metallic Gong
+        {
+            PresetData p;
+            p.name = "Clavier II Beat It Gong"; p.category = "Clavier II";
+            p.description = "Clean, dramatic 1982 Synclavier II metallic 24-harmonic + 1.414 FM gong hit.";
+            p.macroNames = { "FM INDEX", "24H MORPH", "AIR", "HALL" };
+            p.params = getClassicInitParams(Model_ClavierII);
+            p.params["osca_wt"] = 0.0f;       // Bank 0: Beat It Gong!
+            p.params["osca_wt_pos"] = 0.80f;
+            p.params["osca_warp_amt"] = 0.68f;
+            p.params["oscb_wt_pos"] = 0.30f;  // 1.414 irrational FM ratio
+            p.params["oscb_warp_amt"] = 0.08f;
+            p.params["osca_blend"] = 0.64f;
+            p.params["oscb_semi"] = 7.0f;
+            p.params["flt_cutoff"] = 9200.0f;
+            p.params["flt_drive"] = 0.25f;
+            p.params["env1_attack"] = 0.004f; p.params["env1_decay"] = 3.60f; p.params["env1_sustain"] = 0.06f; p.params["env1_release"] = 2.40f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 1.15f; p.params["env2_sustain"] = 0.10f;
+            p.params["fx_reverb_on"] = 1.0f; p.params["fx_reverb_size"] = 0.88f; p.params["fx_reverb_mix"] = 0.36f;
+            p.params["fx_shimmer_on"] = 0.0f;
+            list.push_back(p);
+        }
+        // 65. Clavier II: Crystalline Glass Harp
+        {
+            PresetData p;
+            p.name = "Clavier II Glass Harp"; p.category = "Clavier II";
+            p.description = "Silky, crystal-clear 4-partial 24-harmonic additive glass harp with 2.756 FM sparkle.";
+            p.macroNames = { "SPARKLE", "24H MORPH", "PARTIALS", "HALL" };
+            p.params = getClassicInitParams(Model_ClavierII);
+            list.push_back(p);
+        }
+        // 66. Clavier II: 80s Hollywood Poly Brass
+        {
+            PresetData p;
+            p.name = "Clavier II Hollywood Brass"; p.category = "Clavier II";
+            p.description = "Warm, expensive 1980s film-score 24-harmonic additive + 1:1 FM brass with Harmonic Envelope.";
+            p.macroNames = { "BRASS", "HE BLOOM", "STEREO", "HALL" };
+            p.params = getClassicInitParams(Model_ClavierII);
+            p.params["osca_wt"] = 2.0f;       // Bank 2: Synclavier Brass
+            p.params["osca_wt_pos"] = 0.78f;
+            p.params["osca_warp_amt"] = 0.44f;
+            p.params["oscb_wt_pos"] = 0.15f;  // 1.00 harmonic ratio
+            p.params["oscb_warp_amt"] = 0.01f;
+            p.params["osca_blend"] = 0.58f;
+            p.params["oscb_semi"] = 0.0f;
+            p.params["flt_cutoff"] = 7200.0f;
+            p.params["flt_drive"] = 0.24f;
+            p.params["env1_attack"] = 0.045f; p.params["env1_decay"] = 0.85f; p.params["env1_sustain"] = 0.82f; p.params["env1_release"] = 0.52f;
+            p.params["env2_attack"] = 0.080f; p.params["env2_decay"] = 0.65f; p.params["env2_sustain"] = 0.45f;
+            p.params["fx_shimmer_on"] = 0.0f;
+            list.push_back(p);
+        }
+        // 67. Clavier II: Cathedral Digital Choir
+        {
+            PresetData p;
+            p.name = "Clavier II Cathedral Choir"; p.category = "Clavier II";
+            p.description = "Velvety 4-partial formant-weighted 24-harmonic digital choir soaring into celestial shimmer.";
+            p.macroNames = { "AIR", "FORMANT", "CHORUS", "SHIMMER" };
+            p.params = getClassicInitParams(Model_ClavierII);
+            p.params["osca_wt"] = 5.0f;       // Bank 5: Digital Vocal Choir
+            p.params["osca_wt_pos"] = 0.68f;
+            p.params["osca_warp_amt"] = 0.20f;
+            p.params["oscb_wt_pos"] = 0.43f;  // 2.00 harmonic sheen
+            p.params["oscb_warp_amt"] = 0.02f;
+            p.params["osca_detune"] = 0.40f;
+            p.params["osca_blend"] = 0.62f;
+            p.params["oscb_semi"] = 12.0f;
+            p.params["flt_cutoff"] = 6800.0f;
+            p.params["flt_drive"] = 0.16f;
+            p.params["env1_attack"] = 0.35f; p.params["env1_decay"] = 1.40f; p.params["env1_sustain"] = 0.86f; p.params["env1_release"] = 1.65f;
+            p.params["env2_attack"] = 0.45f; p.params["env2_decay"] = 1.20f; p.params["env2_sustain"] = 0.55f;
+            p.params["fx_reverb_size"] = 0.90f; p.params["fx_reverb_mix"] = 0.40f;
+            p.params["fx_shimmer_on"] = 1.0f; p.params["fx_shimmer_mix"] = 0.24f;
+            list.push_back(p);
+        }
+
+        // === HEXA 6 (Korg Polysix 1981 SSM2044 + MN3004 BBD Ensemble) SIGNATURE PRESETS (68..71) ===
+        // 68. Hexa 6: 1981 BBD Ensemble Strings
+        {
+            PresetData p;
+            p.name = "Hexa 6 Ensemble Strings"; p.category = "Hexa 6";
+            p.description = "Iconic 1981 Korg Polysix SSM2044 strings swirling through the 3-phase MN3004 BBD Ensemble.";
+            p.macroNames = { "CUTOFF", "ENSEMBLE", "PWM", "HALL" };
+            p.params = getClassicInitParams(Model_Hexa6);
+            list.push_back(p);
+        }
+        // 69. Hexa 6: Fat Unison Sub Bass
+        {
+            PresetData p;
+            p.name = "Hexa 6 Unison Fat Bass"; p.category = "Hexa 6";
+            p.description = "Thick Polysix Unison mono bass with -1 oct square sub & creamy +/-5V SSM2044 resonance.";
+            p.macroNames = { "CUTOFF", "RESON", "SUB", "OTA DRV" };
+            p.params = getClassicInitParams(Model_Hexa6);
+            p.params["poly_mode"] = 1.0f;     // Unison Fat Mono!
+            p.params["osca_oct"] = -1.0f;
+            p.params["osca_wt_pos"] = 0.18f;  // Rich Sawtooth
+            p.params["sub_on"] = 1.0f; p.params["sub_oct"] = -1.0f; p.params["sub_level"] = 0.48f;
+            p.params["oscb_wt"] = 0.0f;       // Clean mono bass (BBD FX Off!)
+            p.params["flt_cutoff"] = 360.0f; p.params["flt_res"] = 0.44f; p.params["flt_drive"] = 0.36f;
+            p.params["mod1_amt"] = 0.64f;
+            p.params["env1_attack"] = 0.004f; p.params["env1_decay"] = 0.45f; p.params["env1_sustain"] = 0.72f; p.params["env1_release"] = 0.18f;
+            p.params["env2_attack"] = 0.003f; p.params["env2_decay"] = 0.28f; p.params["env2_sustain"] = 0.12f;
+            p.params["fx_reverb_on"] = 0.0f;
+            list.push_back(p);
+        }
+        // 70. Hexa 6: Liquid BBD Phaser Keys
+        {
+            PresetData p;
+            p.name = "Hexa 6 Liquid Phaser Pad"; p.category = "Hexa 6";
+            p.description = "Creamy PWM poly pad drenched in the Polysix 6-stage liquid analog phaser & hall.";
+            p.macroNames = { "CUTOFF", "PHASER", "PWM", "HALL" };
+            p.params = getClassicInitParams(Model_Hexa6);
+            p.params["osca_wt_pos"] = 0.72f;  // Variable Pulse + PWM!
+            p.params["osca_warp_amt"] = 0.62f;
+            p.params["lfo2_rate"] = 0.62f;
+            p.params["oscb_wt"] = 2.0f;       // Liquid 6-Stage Analog Phaser!
+            p.params["oscb_wt_pos"] = 0.38f;
+            p.params["oscb_blend"] = 0.78f;
+            p.params["flt_cutoff"] = 1950.0f; p.params["flt_res"] = 0.36f;
+            p.params["env1_attack"] = 0.06f; p.params["env1_decay"] = 1.40f; p.params["env1_sustain"] = 0.76f; p.params["env1_release"] = 1.10f;
+            list.push_back(p);
+        }
+        // 71. Hexa 6: Midnight Synthwave Brass
+        {
+            PresetData p;
+            p.name = "Hexa 6 Synthwave Brass"; p.category = "Hexa 6";
+            p.description = "Warm 1981 Polysix brass stabs with SSM2044 liquid swell, MN3004 BBD Chorus & space.";
+            p.macroNames = { "BLOOM", "CHORUS", "DRIVE", "HALL" };
+            p.params = getClassicInitParams(Model_Hexa6);
+            p.params["osca_wt_pos"] = 0.22f;
+            p.params["sub_level"] = 0.26f;
+            p.params["oscb_wt"] = 1.0f;       // MN3004 Stereo BBD Chorus!
+            p.params["oscb_wt_pos"] = 0.48f;
+            p.params["oscb_blend"] = 0.68f;
+            p.params["flt_cutoff"] = 880.0f; p.params["flt_res"] = 0.32f; p.params["flt_drive"] = 0.28f;
+            p.params["mod1_amt"] = 0.56f;
+            p.params["env1_attack"] = 0.032f; p.params["env1_decay"] = 0.78f; p.params["env1_sustain"] = 0.80f; p.params["env1_release"] = 0.58f;
+            p.params["env2_attack"] = 0.065f; p.params["env2_decay"] = 0.58f; p.params["env2_sustain"] = 0.35f;
+            list.push_back(p);
+        }
+
+        // === PAGE IIx (Fairlight CMI Series IIx 1983 3D Green-CRT Workstation) SIGNATURE PRESETS (72..75) ===
+        // 72. Page IIx: ARR1 Iconic Breath Choir ("Aah")
+        {
+            PresetData p;
+            p.name = "Page IIx ARR1 Choir"; p.category = "Page IIx";
+            p.description = "Legendary 1983 Fairlight CMI ARR1 breathy vocal choir smoothed by the analog SSM2045 filter.";
+            p.macroNames = { "SSM CUT", "CLK kHz", "8-BIT", "HALL" };
+            p.params = getClassicInitParams(Model_PageIIx);
+            list.push_back(p);
+        }
+        // 73. Page IIx: ORCH5 Orchestra Hit Stab
+        {
+            PresetData p;
+            p.name = "Page IIx ORCH5 Hit"; p.category = "Page IIx";
+            p.description = "Iconic 8-bit Fairlight CMI ORCH5 orchestral chord stab with punchy vintage 16 kHz crunch.";
+            p.macroNames = { "SSM CUT", "CLK kHz", "8-BIT", "HALL" };
+            p.params = getClassicInitParams(Model_PageIIx);
+            p.params["osca_wt"] = 1.0f;       // ORCH5.VC!
+            p.params["osca_wt_pos"] = 0.20f;
+            p.params["osca_warp_amt"] = 0.52f;// ~16.6 kHz classic crunchy ORCH5 sample clock!
+            p.params["flt_drive"] = 0.48f;    // Iconic 8-bit punch!
+            p.params["flt_cutoff"] = 7800.0f;
+            p.params["env1_attack"] = 0.003f; p.params["env1_decay"] = 0.72f; p.params["env1_sustain"] = 0.08f; p.params["env1_release"] = 0.38f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.45f; p.params["env2_sustain"] = 0.05f;
+            p.params["fx_reverb_size"] = 0.78f; p.params["fx_reverb_mix"] = 0.32f;
+            list.push_back(p);
+        }
+        // 74. Page IIx: SARARR Haunting Loop Strings
+        {
+            PresetData p;
+            p.name = "Page IIx SARARR Strings"; p.category = "Page IIx";
+            p.description = "Eerie, glassy 1983 Fairlight CMI SARARR string ensemble with lush 3D CRT spectral drift.";
+            p.macroNames = { "SSM CUT", "LOOP", "AIR", "HALL" };
+            p.params = getClassicInitParams(Model_PageIIx);
+            p.params["osca_wt"] = 2.0f;       // SARARR.VC!
+            p.params["osca_wt_pos"] = 0.55f;
+            p.params["osca_warp_amt"] = 0.70f;
+            p.params["oscb_wt_pos"] = 0.35f;
+            p.params["flt_drive"] = 0.28f;
+            p.params["flt_cutoff"] = 5800.0f;
+            p.params["env1_attack"] = 0.24f; p.params["env1_decay"] = 1.60f; p.params["env1_sustain"] = 0.86f; p.params["env1_release"] = 1.45f;
+            p.params["fx_chorus_on"] = 1.0f; p.params["fx_chorus_mix"] = 0.32f;
+            p.params["fx_reverb_size"] = 0.88f; p.params["fx_reverb_mix"] = 0.38f;
+            list.push_back(p);
+        }
+        // 75. Page IIx: Shakuhachi Breath Flute
+        {
+            PresetData p;
+            p.name = "Page IIx Breath Flute"; p.category = "Page IIx";
+            p.description = "Expressive 80s Fairlight CMI shakuhachi breath flute with airy chiff onset & warm hall.";
+            p.macroNames = { "AIR", "SSM CUT", "CLK kHz", "HALL" };
+            p.params = getClassicInitParams(Model_PageIIx);
+            p.params["osca_wt"] = 3.0f;       // FLUTE.VC!
+            p.params["osca_wt_pos"] = 0.38f;
+            p.params["osca_warp_amt"] = 0.78f;
+            p.params["oscb_wt_pos"] = 0.76f;  // Expressive breathy chiff attack!
+            p.params["flt_drive"] = 0.24f;
+            p.params["flt_cutoff"] = 6800.0f;
+            p.params["env1_attack"] = 0.028f; p.params["env1_decay"] = 1.10f; p.params["env1_sustain"] = 0.80f; p.params["env1_release"] = 0.65f;
+            p.params["env2_attack"] = 0.010f; p.params["env2_decay"] = 0.28f; p.params["env2_sustain"] = 0.20f;
+            p.params["fx_reverb_size"] = 0.82f; p.params["fx_reverb_mix"] = 0.34f;
+            list.push_back(p);
+        }
+
         return list;
     }();
     return presets;
@@ -1092,10 +1430,15 @@ static int parseSynthModelFuzzy(const juce::String& s)
     if (low.contains("titan") || low.contains("obxa") || low.contains("oberheim")) return Model_TitanXa;
     if (low.contains("monolith") || low.contains("minimoog") || low.contains("moog") || low.contains("modeld")) return Model_MonolithD;
     if (low.contains("patchwerk") || low.contains("2600") || low.contains("arp2600")) return Model_Patchwerk2600;
+    if (low.contains("hexa") || low.contains("polysix") || low.contains("poly6") || low.contains("ps6")) return Model_Hexa6;
     if (low.contains("viper") || low.contains("ms20") || low.contains("korg")) return Model_Viper20;
     if (low.contains("acidline") || low.contains("303") || low.contains("tb303")) return Model_Acidline303;
     if (low.contains("pulse101") || low.contains("sh101") || low.contains("101")) return Model_Pulse101;
     if (low.contains("modelv") || low.contains("chimera") || low.contains("vocal")) return Model_ModelV;
+    if (low.contains("nomad") || low.contains("odyssey")) return Model_NomadII;
+    if (low.contains("vektor") || low.contains("dx7") || low.contains("yamahadx")) return Model_Vektor7;
+    if (low.contains("clavier") || low.contains("synclavier") || low.contains("ned")) return Model_ClavierII;
+    if (low.contains("pageiix") || low.contains("fairlight") || low.contains("cmi")) return Model_PageIIx;
     if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
     return -1;
 }
@@ -1384,8 +1727,12 @@ bool FactoryPresets::applyFromJson(const juce::var& json,
     if (!hA0.empty())
     {
         bank.setCustomHarmonics(0, hA0, hA1.empty() ? hA0 : hA1, outPresetName + " A");
-        // If AI supplied custom harmonics for Osc A and didn't explicitly pick a non-wavetable engine, wire it to AI Custom A!
-        if (!hasAnyKey(ParamID::oscAEngine) || static_cast<int>(std::round(provided[ParamID::oscAEngine])) == Engine_Wavetable)
+        const int curSm = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::synthModel)->load()));
+        if (curSm == Model_ClavierII || curSm == Model_PageIIx)
+        {
+            setParamDirect(ParamID::oscAWt, 7.0f); // Bank 7 = AI Custom 24H/32H!
+        }
+        else if (!hasAnyKey(ParamID::oscAEngine) || static_cast<int>(std::round(provided[ParamID::oscAEngine])) == Engine_Wavetable)
         {
             setParamDirect(ParamID::oscAEngine, static_cast<float>(Engine_Wavetable));
             setParamDirect(ParamID::oscAWt, 8.0f);

@@ -50,6 +50,9 @@ void LarusSynthEngine::reset()
         v.mpeSlide = v.mpeSlideSmooth = 0.0f;
         v.lastOutL = 0.0f;
         v.lastOutR = 0.0f;
+        v.dx7Phase.fill(0.0f);
+        v.dx7Fb1 = v.dx7Fb2 = 0.0f;
+        v.ssm2044.fill(0.0f);
         v.filter.reset();
         v.filter2.reset();
         v.subNoise.reset();
@@ -67,6 +70,7 @@ void LarusSynthEngine::reset()
     modVibPhase = 0.0f;
     arpEngine.reset();
     fxRack.reset();
+    polysixBbd.reset();
     chimeraVocal.reset();
     scopeBufferL.fill(0.0f);
     scopeBufferR.fill(0.0f);
@@ -335,6 +339,15 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
 
         v.oscA.reset(s.oscAEngine, s.oscARandPhase, v.rngState, freqA, static_cast<float>(sampleRate), vel);
         v.oscB.reset(s.oscBEngine, s.oscBRandPhase, v.rngState, freqB, static_cast<float>(sampleRate), vel);
+        v.dx7Phase.fill(0.0f);
+        v.dx7Fb1 = v.dx7Fb2 = 0.0f;
+        v.ssm2044.fill(0.0f);
+        if (s.synthModel == Model_Hexa6)
+        {
+            // Organic independent voice-card PWM & VCO phase per Polysix voice!
+            v.rngState = v.rngState * 1664525u + 1013904223u;
+            v.dx7Phase[2] = static_cast<float>(v.rngState & 0xFFFFu) / 65536.0f;
+        }
         v.subNoise.reset();
         v.filter.reset();
         if (s.flt2On) v.filter2.reset();
@@ -659,7 +672,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     ActiveModSlot activeMods[8];
     int numActiveMods = 0;
     bool needLfo[3] = { false, false, false };
-    bool needEnv[3] = { true, false, false };
+    bool needEnv[3] = { true, (s.synthModel == Model_Vektor7 || s.synthModel == Model_ClavierII || s.synthModel == Model_PageIIx), false };
     bool modWheelRoutedInMatrix = false;
     for (int m = 0; m < 8; ++m)
     {
@@ -936,6 +949,723 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
 
             const float baseFreq = v.currentFreq * bendRatio;
 
+            // === DEDICATED 6-OPERATOR YAMAHA DX7 FM ENGINE (Model_Vektor7!) ===
+            if (s.synthModel == Model_Vektor7)
+            {
+                // Authentic 8 DX7 Algorithms with 2-sample YM21280 averaged Op6 feedback,
+                // harmonic + inharmonic bell ratios, Env2 modulator envelope & velocity-to-FM index!
+                static constexpr float kDx7Ratios[8] = { 0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 7.0f, 14.0f };
+                const int alg = juce::jlimit(0, 7, s.oscAWt);
+                const int rModIdx  = juce::jlimit(0, 7, static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, s.oscAWtPos + mod[ModDst_OscAWtPos]) * 7.0f)));
+                const int rTineIdx = juce::jlimit(0, 7, static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, s.oscBWtPos + mod[ModDst_OscBWtPos]) * 7.0f)));
+                const float inharm = juce::jlimit(0.0f, 1.0f, s.oscBWarpAmt + mod[ModDst_OscBWarp]);
+                const float modRatio  = kDx7Ratios[rModIdx]  + inharm * 0.4142135f;
+                const float tineRatio = kDx7Ratios[rTineIdx] + inharm * 0.756f;
+                const float detCents  = juce::jlimit(0.0f, 1.0f, s.oscADetune + mod[ModDst_OscADetune]) * 0.0085f;
+                const float tineMix   = juce::jlimit(0.0f, 1.0f, s.oscABlend);
+                const float velSens   = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[1]));
+                const float velScale  = (1.0f - velSens) + velSens * (0.28f + 0.92f * v.velocity);
+                const float fmBase    = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp] + effModWheel * 0.25f) * velScale;
+                const float fbAmt     = juce::jlimit(0.0f, 1.0f, s.fltDrive) * 0.42f;
+                const float invSr     = 1.0f / sr;
+                const float f0        = baseFreq * v.cachedPitchModA;
+
+                // 6 Operator phase increments (Op1/Op3/Op5 = carriers/warm layers, Op2/Op4/Op6 = modulators/tines)
+                const float dP[6] = {
+                    f0 * invSr,
+                    f0 * modRatio * invSr,
+                    f0 * (1.0f + detCents) * invSr,
+                    f0 * (modRatio * (1.0f - detCents * 0.6f)) * invSr,
+                    f0 * (1.0f - detCents * 0.8f) * invSr,
+                    f0 * tineRatio * invSr
+                };
+
+                const auto& trig = FastTrigLUT::get();
+                auto wrap01 = [](float x) noexcept -> float {
+                    x -= std::floor(x);
+                    return x;
+                };
+
+                const float eMod = envVal[1];
+                const float idx1 = fmBase * (0.18f + 1.05f * eMod);
+                const float idx2 = fmBase * (0.12f + 1.35f * eMod * eMod) * (0.35f + 0.95f * tineMix);
+
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    // Op 6 with authentic 2-sample averaged YM21280 self-feedback (prevents FM hunting!)
+                    const float fbSig = 0.5f * (v.dx7Fb1 + v.dx7Fb2) * fbAmt;
+                    const float op6 = trig.sin01(wrap01(v.dx7Phase[5] + fbSig));
+                    v.dx7Fb2 = v.dx7Fb1;
+                    v.dx7Fb1 = op6;
+
+                    float dxL = 0.0f, dxR = 0.0f;
+                    switch (alg)
+                    {
+                        case 0: // DX7 #1: 4-Op Stack (Op6->5->4->3) + 2-Op Stack (Op2->1) — Brass / Clav / Lead
+                        {
+                            const float op5 = trig.sin01(wrap01(v.dx7Phase[4] + op6 * idx2 * 0.70f));
+                            const float op4 = trig.sin01(wrap01(v.dx7Phase[3] + op5 * idx1 * 0.65f));
+                            const float op3 = trig.sin01(wrap01(v.dx7Phase[2] + op4 * idx1 * 0.58f));
+                            const float op2 = trig.sin01(wrap01(v.dx7Phase[1]));
+                            const float op1 = trig.sin01(wrap01(v.dx7Phase[0] + op2 * idx1 * 0.75f));
+                            dxL = op1 * 0.62f + op3 * (0.48f * (0.4f + 0.6f * tineMix));
+                            dxR = op1 * 0.54f + op3 * (0.56f * (0.4f + 0.6f * tineMix));
+                            break;
+                        }
+                        case 1: // DX7 #5: 3x2 Parallel Stacks (Op6->5 + Op4->3 + Op2->1) — Iconic E.Piano 1!
+                        {
+                            const float op5 = trig.sin01(wrap01(v.dx7Phase[4] + op6 * idx2 * 0.95f)); // Crystalline 14:1 Tine!
+                            const float op4 = trig.sin01(wrap01(v.dx7Phase[3]));
+                            const float op3 = trig.sin01(wrap01(v.dx7Phase[2] + op4 * idx1 * 0.55f)); // Detuned Rhodes body R
+                            const float op2 = trig.sin01(wrap01(v.dx7Phase[1]));
+                            const float op1 = trig.sin01(wrap01(v.dx7Phase[0] + op2 * idx1 * 0.62f)); // Warm Rhodes body L
+                            const float tine = op5 * (0.35f + 0.65f * tineMix) * (0.20f + 0.80f * eMod);
+                            dxL = op1 * 0.50f + op3 * 0.36f + tine * 0.42f;
+                            dxR = op1 * 0.36f + op3 * 0.50f + tine * 0.42f;
+                            break;
+                        }
+                        case 2: // DX7 #16: Y-Branch (Op6->5 + Op4->3 + Op2) -> Op1 — Slap / Lately Bass & Marimba!
+                        {
+                            const float op5 = trig.sin01(wrap01(v.dx7Phase[4] + op6 * idx2 * 0.80f));
+                            const float op4 = trig.sin01(wrap01(v.dx7Phase[3]));
+                            const float op3 = trig.sin01(wrap01(v.dx7Phase[2] + op4 * idx1 * 0.60f));
+                            const float op2 = trig.sin01(wrap01(v.dx7Phase[1]));
+                            const float modSum = op2 * idx1 * 0.72f + op3 * idx1 * 0.45f + op5 * idx2 * 0.55f;
+                            const float op1 = trig.sin01(wrap01(v.dx7Phase[0] + modSum));
+                            dxL = op1 * 0.92f;
+                            dxR = op1 * 0.92f;
+                            break;
+                        }
+                        case 3: // DX7 #7: (Op6->5 + Op4)->3 + Op2->1 — Tubular Bells & Metallic Chimes!
+                        {
+                            const float op5 = trig.sin01(wrap01(v.dx7Phase[4] + op6 * idx2 * 1.15f));
+                            const float op4 = trig.sin01(wrap01(v.dx7Phase[3]));
+                            const float op3 = trig.sin01(wrap01(v.dx7Phase[2] + (op5 * 0.75f + op4 * 0.55f) * idx2));
+                            const float op2 = trig.sin01(wrap01(v.dx7Phase[1]));
+                            const float op1 = trig.sin01(wrap01(v.dx7Phase[0] + op2 * idx1 * 0.85f));
+                            dxL = op1 * 0.52f + op3 * (0.58f * (0.35f + 0.65f * tineMix));
+                            dxR = op1 * 0.44f + op3 * (0.64f * (0.35f + 0.65f * tineMix));
+                            break;
+                        }
+                        case 4: // DX7 #19: Op6 -> (Op5 + Op4) + Op3->2->1 — 80s FM Synth Brass & Strings!
+                        {
+                            const float op5 = trig.sin01(wrap01(v.dx7Phase[4] + op6 * idx1 * 0.75f));
+                            const float op4 = trig.sin01(wrap01(v.dx7Phase[3] + op6 * idx1 * 0.68f));
+                            const float op3 = trig.sin01(wrap01(v.dx7Phase[2]));
+                            const float op2 = trig.sin01(wrap01(v.dx7Phase[1] + op3 * idx1 * 0.55f));
+                            const float op1 = trig.sin01(wrap01(v.dx7Phase[0] + op2 * idx1 * 0.78f));
+                            dxL = op1 * 0.48f + op4 * 0.42f + op5 * 0.28f;
+                            dxR = op1 * 0.48f + op4 * 0.28f + op5 * 0.42f;
+                            break;
+                        }
+                        case 5: // DX7 #22: 1-to-3 Fan Op6 -> (Op5 + Op4 + Op3) + Op2->1 — Shimmering Digital Pad!
+                        {
+                            const float op5 = trig.sin01(wrap01(v.dx7Phase[4] + op6 * idx2 * 0.85f));
+                            const float op4 = trig.sin01(wrap01(v.dx7Phase[3] + op6 * idx1 * 0.60f));
+                            const float op3 = trig.sin01(wrap01(v.dx7Phase[2] + op6 * idx1 * 0.45f));
+                            const float op2 = trig.sin01(wrap01(v.dx7Phase[1]));
+                            const float op1 = trig.sin01(wrap01(v.dx7Phase[0] + op2 * idx1 * 0.55f));
+                            dxL = (op1 + op3 + op5 * tineMix) * 0.42f;
+                            dxR = (op1 + op4 + op5 * tineMix) * 0.42f;
+                            break;
+                        }
+                        case 6: // DX7 #3: Dual 3-Op Stacks (Op6->5->4 + Op3->2->1) — Deep FM Organ & Acoustic Pluck!
+                        {
+                            const float op5 = trig.sin01(wrap01(v.dx7Phase[4] + op6 * idx2 * 0.85f));
+                            const float op4 = trig.sin01(wrap01(v.dx7Phase[3] + op5 * idx1 * 0.65f));
+                            const float op3 = trig.sin01(wrap01(v.dx7Phase[2]));
+                            const float op2 = trig.sin01(wrap01(v.dx7Phase[1] + op3 * idx1 * 0.58f));
+                            const float op1 = trig.sin01(wrap01(v.dx7Phase[0] + op2 * idx1 * 0.62f));
+                            dxL = op1 * 0.56f + op4 * 0.46f;
+                            dxR = op1 * 0.46f + op4 * 0.56f;
+                            break;
+                        }
+                        case 7: // DX7 #32: 6-Op Pure Additive Organ / Crystalline Choir Pad!
+                        default:
+                        {
+                            const float op1 = trig.sin01(v.dx7Phase[0]);
+                            const float op2 = trig.sin01(v.dx7Phase[1]);
+                            const float op3 = trig.sin01(v.dx7Phase[2]);
+                            const float op4 = trig.sin01(v.dx7Phase[3]);
+                            const float op5 = trig.sin01(v.dx7Phase[4]);
+                            dxL = (op1 * 0.34f + op2 * 0.24f * fmBase + op3 * 0.26f + op4 * 0.20f * tineMix + op6 * 0.16f * tineMix);
+                            dxR = (op1 * 0.34f + op2 * 0.24f * fmBase + op5 * 0.26f + op4 * 0.20f * tineMix + op6 * 0.16f * tineMix);
+                            break;
+                        }
+                    }
+
+                    toFltL[i] = dxL * s.oscALevel;
+                    toFltR[i] = dxR * s.oscALevel;
+                    for (int op = 0; op < 6; ++op)
+                    {
+                        v.dx7Phase[static_cast<size_t>(op)] += dP[op];
+                        if (v.dx7Phase[static_cast<size_t>(op)] >= 1.0f)
+                            v.dx7Phase[static_cast<size_t>(op)] -= std::floor(v.dx7Phase[static_cast<size_t>(op)]);
+                    }
+                }
+                if (anyBypass)
+                {
+                    std::fill(bypassL, bypassL + activeLen, 0.0f);
+                    std::fill(bypassR, bypassR + activeLen, 0.0f);
+                }
+            }
+            // === DEDICATED ULTRA-CLEAN BAND-LIMITED 24-HARMONIC ADDITIVE + KEY-SCALED FM 4-PARTIAL ENGINE (Model_ClavierII / Synclavier II!) ===
+            else if (s.synthModel == Model_ClavierII)
+            {
+                // 6-Octave Band-Limited Mipmapped 512-Sample Additive ROM (24 KB per bank -> 100% L1 cache resident, 21x oversampled @ H24!)
+                struct ClavierRom
+                {
+                    enum { kTbl = 512, kMips = 6 };
+                    float warm[7][kMips][kTbl];
+                    float full[7][kMips][kTbl];
+                    ClavierRom()
+                    {
+                        constexpr float kTwoPi = 6.28318530718f;
+                        constexpr int kMipMaxH[kMips] = { 24, 16, 12, 8, 5, 2 };
+                        for (int b = 0; b < 7; ++b)
+                        {
+                            std::array<float, 24> hWarm {}, hFull {};
+                            getClavier24Harmonics(b, 0.08f, hWarm);
+                            getClavier24Harmonics(b, 1.00f, hFull);
+                            for (int mip = 0; mip < kMips; ++mip)
+                            {
+                                const int maxH = kMipMaxH[mip];
+                                float pkW = 0.001f, pkF = 0.001f;
+                                for (int i = 0; i < kTbl; ++i)
+                                {
+                                    const float ph = static_cast<float>(i) / static_cast<float>(kTbl);
+                                    float sw = 0.0f, sf = 0.0f;
+                                    for (int h = 0; h < maxH; ++h)
+                                    {
+                                        // Smooth Lanczos/raised-cosine rolloff near mip cutoff prevents Gibbs ringing!
+                                        const float fracH = static_cast<float>(h) / static_cast<float>(maxH);
+                                        const float win = (fracH > 0.72f)
+                                            ? 0.5f * (1.0f + std::cos(3.14159265f * (fracH - 0.72f) / 0.28f))
+                                            : 1.0f;
+                                        const float sVal = std::sin(kTwoPi * static_cast<float>(h + 1) * ph) * win;
+                                        sw += hWarm[static_cast<size_t>(h)] * sVal;
+                                        sf += hFull[static_cast<size_t>(h)] * sVal;
+                                    }
+                                    warm[b][mip][i] = sw; full[b][mip][i] = sf;
+                                    pkW = std::max(pkW, std::abs(sw));
+                                    pkF = std::max(pkF, std::abs(sf));
+                                }
+                                const float invW = 0.88f / pkW, invF = 0.88f / pkF;
+                                for (int i = 0; i < kTbl; ++i) { warm[b][mip][i] *= invW; full[b][mip][i] *= invF; }
+                            }
+                        }
+                    }
+                    static const ClavierRom& get() { static const ClavierRom rom; return rom; }
+                    static inline int pickMip(float freqHz, float sampleRate) noexcept
+                    {
+                        // Leave generous headroom below Nyquist (0.36*sr) so even gentle FM sidebands NEVER fold back!
+                        const float maxSafeH = (0.36f * sampleRate) / std::max(25.0f, freqHz);
+                        if (maxSafeH >= 24.0f) return 0;
+                        if (maxSafeH >= 16.0f) return 1;
+                        if (maxSafeH >= 12.0f) return 2;
+                        if (maxSafeH >=  8.0f) return 3;
+                        if (maxSafeH >=  5.0f) return 4;
+                        return 5;
+                    }
+                    static inline float sampleMip(const float* wt, const float* ft, float phPlus4, float morph) noexcept
+                    {
+                        const float fi = phPlus4 * static_cast<float>(kTbl);
+                        const int i0 = static_cast<int>(fi);
+                        const float frac = fi - static_cast<float>(i0);
+                        const int m0 = i0 & (kTbl - 1);
+                        const int m1 = (m0 + 1) & (kTbl - 1);
+                        const float w = wt[m0] + frac * (wt[m1] - wt[m0]);
+                        const float f = ft[m0] + frac * (ft[m1] - ft[m0]);
+                        return w + morph * (f - w);
+                    }
+                };
+
+                static constexpr float kNedFmRatios[8] = { 0.50f, 1.00f, 1.4142f, 2.00f, 2.756f, 3.1416f, 5.00f, 7.00f };
+                const int bank = juce::jlimit(0, 7, s.oscAWt);
+                const float morphBase = juce::jlimit(0.0f, 1.0f, s.oscAWtPos + mod[ModDst_OscAWtPos]);
+                const float eHarm = envVal[1]; // Synclavier II Harmonic Envelope (HE)!
+                const float velSens = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[1]));
+                const float velScale = (1.0f - velSens) + velSens * (0.32f + 0.88f * v.velocity);
+                const float effMorph   = juce::jlimit(0.0f, 1.0f, morphBase * (0.25f + 0.75f * eHarm) * velScale);
+                const float effMorphHi = juce::jlimit(0.0f, 1.0f, effMorph + 0.14f);
+
+                const int fmIdxSlot = juce::jlimit(0, 7, static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, s.oscBWtPos + mod[ModDst_OscBWtPos]) * 7.0f)));
+                const float fmFine = juce::jlimit(0.0f, 1.0f, s.oscBWarpAmt + mod[ModDst_OscBWarp]) * 0.12f;
+                const float fmRatio = kNedFmRatios[fmIdxSlot] + fmFine;
+                const float rawFm   = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp] + effModWheel * 0.18f)
+                                    * (0.12f + 0.92f * eHarm) * velScale;
+
+                const float det = juce::jlimit(0.0f, 1.0f, s.oscADetune + mod[ModDst_OscADetune]) * 0.0055f;
+                const float p34Mix = juce::jlimit(0.0f, 1.0f, s.oscABlend);
+                const bool useP34 = (p34Mix > 0.005f);
+                const float p34Ratio = (s.oscBSemi == 0) ? 1.0f : std::pow(2.0f, static_cast<float>(s.oscBSemi) / 12.0f);
+                const float airSheen = juce::jlimit(0.0f, 1.0f, s.fltDrive);
+                const float invSr = 1.0f / sr;
+                const float f0 = baseFreq * v.cachedPitchModA;
+                const float fHi = f0 * p34Ratio;
+
+                // Carson-rule key-scaled anti-aliasing FM limits:
+                // 1) Pure-sine FM bell/brass core gets full lush musical FM index (strictly bounded below Nyquist!)
+                // 2) 24-harmonic additive carrier gets delicate crystal micro-FM so upper partials NEVER alias!
+                const float modHzLo   = f0 * fmRatio;
+                const float keySafeLo = 1.0f / (1.0f + (f0 + modHzLo) / (0.19f * sr));
+                const float sineFmLo  = rawFm * keySafeLo * 0.52f;
+                const float addFmLo   = rawFm * keySafeLo * (0.055f / (1.0f + f0 / 320.0f));
+
+                const float modHzHi   = fHi * fmRatio;
+                const float keySafeHi = 1.0f / (1.0f + (fHi + modHzHi) / (0.19f * sr));
+                const float sineFmHi  = rawFm * keySafeHi * 0.44f;
+                const float addFmHi   = rawFm * keySafeHi * (0.042f / (1.0f + fHi / 320.0f));
+
+                // Smooth harmonic-blend balance between the band-limited 24-harmonic additive body & the pure-sine FM bell/brass core
+                const float fmCoreBlend = juce::jlimit(0.0f, 0.58f, rawFm * 0.52f + airSheen * 0.16f);
+                const float addBodyGain = 1.0f - 0.38f * fmCoreBlend;
+
+                // 4 Partial Timbre carrier increments + 2 FM modulator increments (zero extra memory — reuses dx7Phase[6]!)
+                const float dP0 = f0 * (1.0f - det * 0.55f) * invSr;
+                const float dP1 = f0 * (1.0f + det * 0.55f) * invSr;
+                const float dP2 = fHi * (1.0f + det * 0.85f) * invSr;
+                const float dP3 = fHi * (1.0f - det * 0.85f) * invSr;
+                const float dP4 = modHzLo * invSr;
+                const float dP5 = modHzHi * 1.0025f * invSr;
+
+                const auto& rom = ClavierRom::get();
+                const auto& trig = FastTrigLUT::get();
+                const bool isCustom = (bank == 7);
+                const int mipLo = isCustom ? 0 : ClavierRom::pickMip(f0, sr);
+                const int mipHi = isCustom ? 0 : ClavierRom::pickMip(fHi, sr);
+                const float* wLo = isCustom ? nullptr : rom.warm[bank][mipLo];
+                const float* fLo = isCustom ? nullptr : rom.full[bank][mipLo];
+                const float* wHi = isCustom ? nullptr : rom.warm[bank][mipHi];
+                const float* fHiT= isCustom ? nullptr : rom.full[bank][mipHi];
+
+                const auto& customWt = wavetableBank.getTable(8);
+                const auto customPfLo = isCustom ? customWt.prepareFrame(effMorph, f0, sr) : Wavetable::PreparedFrame {};
+                const auto customPfHi = (isCustom && useP34) ? customWt.prepareFrame(effMorphHi, fHi, sr) : Wavetable::PreparedFrame {};
+
+                const float lvl = s.oscALevel * 0.92f;
+                float ph0 = v.dx7Phase[0], ph1 = v.dx7Phase[1], ph2 = v.dx7Phase[2];
+                float ph3 = v.dx7Phase[3], ph4 = v.dx7Phase[4], ph5 = v.dx7Phase[5];
+
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    const float mSinLo = trig.sin01(ph4);
+                    const float aModLo = mSinLo * addFmLo;
+                    const float sModLo = mSinLo * sineFmLo;
+
+                    float p1, p2;
+                    if (isCustom)
+                    {
+                        const float pa = ph0 + aModLo + 4.0f; p1 = Wavetable::samplePreparedLinear(customPfLo, pa - static_cast<float>(static_cast<int>(pa)));
+                        const float pb = ph1 + aModLo + 4.0f; p2 = Wavetable::samplePreparedLinear(customPfLo, pb - static_cast<float>(static_cast<int>(pb)));
+                    }
+                    else
+                    {
+                        p1 = ClavierRom::sampleMip(wLo, fLo, ph0 + aModLo + 4.0f, effMorph);
+                        p2 = ClavierRom::sampleMip(wLo, fLo, ph1 + aModLo + 4.0f, effMorph);
+                    }
+
+                    // Pure-sine stereo FM bell/brass core (k=1 -> zero aliasing, glassy crystalline Synclavier II sparkle!)
+                    const float fmPa = ph0 + sModLo + 4.0f;
+                    const float fmPb = ph1 + sModLo + 4.0f;
+                    const float fmL  = trig.sin01(fmPa - static_cast<float>(static_cast<int>(fmPa)));
+                    const float fmR  = trig.sin01(fmPb - static_cast<float>(static_cast<int>(fmPb)));
+
+                    float clL = (p1 * 0.56f + p2 * 0.24f) * addBodyGain + (fmL * 0.56f + fmR * 0.24f) * fmCoreBlend;
+                    float clR = (p2 * 0.56f + p1 * 0.24f) * addBodyGain + (fmR * 0.56f + fmL * 0.24f) * fmCoreBlend;
+
+                    if (useP34)
+                    {
+                        const float mSinHi = trig.sin01(ph5);
+                        const float aModHi = mSinHi * addFmHi;
+                        float p3, p4;
+                        if (isCustom)
+                        {
+                            const float pc = ph2 + aModHi + 4.0f; p3 = Wavetable::samplePreparedLinear(customPfHi, pc - static_cast<float>(static_cast<int>(pc)));
+                            const float pd = ph3 + aModHi + 4.0f; p4 = Wavetable::samplePreparedLinear(customPfHi, pd - static_cast<float>(static_cast<int>(pd)));
+                        }
+                        else
+                        {
+                            p3 = ClavierRom::sampleMip(wHi, fHiT, ph2 + aModHi + 4.0f, effMorphHi);
+                            p4 = ClavierRom::sampleMip(wHi, fHiT, ph3 + aModHi + 4.0f, effMorphHi);
+                        }
+                        const float fmPc = ph2 + mSinHi * sineFmHi + 4.0f;
+                        const float fmHi = trig.sin01(fmPc - static_cast<float>(static_cast<int>(fmPc))) * fmCoreBlend;
+                        clL += ((p3 * 0.38f + p4 * 0.16f) * addBodyGain + fmHi * 0.52f) * p34Mix;
+                        clR += ((p4 * 0.38f + p3 * 0.16f) * addBodyGain + fmHi * 0.52f) * p34Mix;
+                    }
+
+                    // Silky zero-noise console air sheen (smooth Padé soft saturation, NEVER bitcrushed!)
+                    if (airSheen > 0.02f)
+                    {
+                        const float g = 1.0f + airSheen * 0.42f;
+                        const float invG = 1.0f / (1.0f + airSheen * 0.24f);
+                        const float xl = juce::jlimit(-2.8f, 2.8f, clL * g);
+                        const float xr = juce::jlimit(-2.8f, 2.8f, clR * g);
+                        clL = (xl * (27.0f + xl * xl) / (27.0f + 9.0f * xl * xl)) * invG;
+                        clR = (xr * (27.0f + xr * xr) / (27.0f + 9.0f * xr * xr)) * invG;
+                    }
+
+                    toFltL[i] = clL * lvl;
+                    toFltR[i] = clR * lvl;
+
+                    ph0 += dP0; if (ph0 >= 1.0f) ph0 -= static_cast<float>(static_cast<int>(ph0));
+                    ph1 += dP1; if (ph1 >= 1.0f) ph1 -= static_cast<float>(static_cast<int>(ph1));
+                    ph2 += dP2; if (ph2 >= 1.0f) ph2 -= static_cast<float>(static_cast<int>(ph2));
+                    ph3 += dP3; if (ph3 >= 1.0f) ph3 -= static_cast<float>(static_cast<int>(ph3));
+                    ph4 += dP4; if (ph4 >= 1.0f) ph4 -= static_cast<float>(static_cast<int>(ph4));
+                    ph5 += dP5; if (ph5 >= 1.0f) ph5 -= static_cast<float>(static_cast<int>(ph5));
+                }
+                v.dx7Phase[0] = ph0; v.dx7Phase[1] = ph1; v.dx7Phase[2] = ph2;
+                v.dx7Phase[3] = ph3; v.dx7Phase[4] = ph4; v.dx7Phase[5] = ph5;
+                if (anyBypass)
+                {
+                    std::fill(bypassL, bypassL + activeLen, 0.0f);
+                    std::fill(bypassR, bypassR + activeLen, 0.0f);
+                }
+            }
+            // === DEDICATED KORG POLYSIX ENGINE (Model_Hexa6: PolyBLEP VCO+PWM+Sub + 2x OS +/-5V SSM2044 4-Pole Filter!) ===
+            else if (s.synthModel == Model_Hexa6)
+            {
+                auto polyBlep = [](float t, float dt) noexcept -> float
+                {
+                    if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
+                    if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
+                    return 0.0f;
+                };
+                auto padeTanh = [](float x) noexcept -> float
+                {
+                    x = juce::jlimit(-2.85f, 2.85f, x);
+                    const float x2 = x * x;
+                    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+                };
+
+                const float invSr = 1.0f / sr;
+                const float f0 = baseFreq * v.cachedPitchModA;
+                const float dVco = juce::jlimit(1e-5f, 0.45f, f0 * invSr);
+                const float subDiv = (s.subOct <= -2) ? 0.25f : 0.5f; // Authentic Polysix -1 Oct or -2 Oct Square Sub!
+                const float dSub = dVco * subDiv;
+                const float pwmRateHz = juce::jlimit(0.05f, 12.0f, s.lfoRate[1]);
+                const float dPwm = pwmRateHz * invSr;
+                const float wavePos = juce::jlimit(0.0f, 1.0f, s.oscAWtPos + mod[ModDst_OscAWtPos]);
+                const float pwmDepth = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp]) * 0.38f;
+                const float subGain = s.subOn ? (juce::jlimit(0.0f, 1.0f, s.subLevel + mod[ModDst_SubLevel]) * 0.62f) : 0.0f;
+                const float vcoGain = juce::jlimit(0.0f, 1.2f, s.oscALevel + mod[ModDst_OscALevel]);
+                const bool isUnisonMono = (s.polyMode == 1);
+
+                // Dedicated 2x-Oversampled +/-5V SSM2044 4-Pole Creamy Liquid Lowpass Filter!
+                const float rawCut = juce::jlimit(28.0f, 18500.0f, s.fltCutoff * v.keytrackRatio * v.cachedCutoffModRatio);
+                const float res = juce::jlimit(0.0f, 0.92f, s.fltRes + mod[ModDst_FltRes] * 0.45f);
+                const float otaDrive = 1.05f + juce::jlimit(0.0f, 1.0f, s.fltDrive + mod[ModDst_FltDrive] * 0.35f) * 1.65f;
+                const float gHalf = std::tan(3.14159265f * std::min(rawCut, 0.42f * sr) / (2.0f * sr));
+                const float g = gHalf / (1.0f + gHalf);
+                const float kRes = res * 3.88f; // Pure singing sine self-oscillation at high resonance!
+                const float bassComp = 1.0f + kRes * 0.26f; // Iconic Polysix SSM2044 fat low-end retention!
+
+                const auto& trig = FastTrigLUT::get();
+                float phVco = v.dx7Phase[0];
+                float phSub = v.dx7Phase[1];
+                float phPwm = v.dx7Phase[2];
+                float phUni1 = v.dx7Phase[3];
+                float phUni2 = v.dx7Phase[4];
+                const float dUni1 = dVco * 1.0068f;
+                const float dUni2 = dVco * 0.9934f;
+                float s0 = v.ssm2044[0], s1 = v.ssm2044[1], s2 = v.ssm2044[2], s3 = v.ssm2044[3];
+
+                // Wave crossfade: 0.0..0.45 = Rich Saw -> Saw+Pulse -> 0.55..1.0 = Variable Pulse/PWM!
+                const float pulseMix = juce::jlimit(0.0f, 1.0f, (wavePos - 0.25f) * 2.2f);
+                const float sawMix   = 1.0f - pulseMix;
+                const float basePw   = juce::jlimit(0.10f, 0.90f, 0.50f - (wavePos - 0.5f) * 0.42f);
+
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    const float pw = juce::jlimit(0.08f, 0.92f, basePw + trig.sin01(phPwm) * pwmDepth);
+
+                    // Main VCO (PolyBLEP Saw + Variable PWM Pulse)
+                    float saw = (2.0f * phVco - 1.0f) - polyBlep(phVco, dVco);
+                    float pls = (phVco < pw ? 1.0f : -1.0f) + polyBlep(phVco, dVco)
+                              - polyBlep(phVco - pw + (phVco < pw ? 1.0f : 0.0f), dVco);
+                    float sig = (saw * sawMix + pls * pulseMix) * vcoGain;
+
+                    // Authentic Polysix UNISON mode (thick fat detuned analog stack when UNISON is engaged!)
+                    if (isUnisonMono)
+                    {
+                        float u1 = (2.0f * phUni1 - 1.0f) - polyBlep(phUni1, dUni1);
+                        float u2 = (2.0f * phUni2 - 1.0f) - polyBlep(phUni2, dUni2);
+                        sig = sig * 0.62f + (u1 + u2) * (0.34f * vcoGain);
+                        phUni1 += dUni1; if (phUni1 >= 1.0f) phUni1 -= 1.0f;
+                        phUni2 += dUni2; if (phUni2 >= 1.0f) phUni2 -= 1.0f;
+                    }
+
+                    // Phase-locked Square Sub-Oscillator (-1 or -2 Oct)
+                    if (subGain > 0.001f)
+                    {
+                        float subSq = (phSub < 0.5f ? 1.0f : -1.0f) + polyBlep(phSub, dSub)
+                                    - polyBlep(phSub - 0.5f + (phSub < 0.5f ? 1.0f : 0.0f), dSub);
+                        sig += subSq * subGain;
+                    }
+
+                    // 2x-Oversampled +/-5V SSM2044 4-Pole OTA Lowpass Filter!
+                    const float xIn = sig * (0.72f * otaDrive);
+                    float yOut = 0.0f;
+                    for (int os = 0; os < 2; ++os)
+                    {
+                        const float fb = padeTanh(s3 * 1.05f);
+                        const float u = padeTanh(xIn * bassComp - kRes * fb);
+                        const float v0 = (u - s0) * g;  const float y0 = v0 + s0; s0 = y0 + v0;
+                        const float v1 = (y0 - s1) * g; const float y1 = v1 + s1; s1 = y1 + v1;
+                        const float v2 = (y1 - s2) * g; const float y2 = v2 + s2; s2 = y2 + v2;
+                        const float v3 = (y2 - s3) * g; const float y3 = v3 + s3; s3 = y3 + v3;
+                        yOut = y3;
+                    }
+                    const float outSample = yOut * (1.18f / (1.0f + 0.35f * (otaDrive - 1.0f)));
+
+                    toFltL[i] = outSample;
+                    toFltR[i] = outSample;
+
+                    phVco += dVco; if (phVco >= 1.0f) phVco -= 1.0f;
+                    phSub += dSub; if (phSub >= 1.0f) phSub -= 1.0f;
+                    phPwm += dPwm; if (phPwm >= 1.0f) phPwm -= 1.0f;
+                }
+
+                v.dx7Phase[0] = phVco; v.dx7Phase[1] = phSub; v.dx7Phase[2] = phPwm;
+                v.dx7Phase[3] = phUni1; v.dx7Phase[4] = phUni2;
+                v.ssm2044[0] = s0; v.ssm2044[1] = s1; v.ssm2044[2] = s2; v.ssm2044[3] = s3;
+                if (anyBypass)
+                {
+                    std::fill(bypassL, bypassL + activeLen, 0.0f);
+                    std::fill(bypassR, bypassR + activeLen, 0.0f);
+                }
+            }
+            // === DEDICATED FAIRLIGHT CMI SERIES IIx ENGINE (Model_PageIIx: 32H Time-Spectral + Breath/Chiff + Var-Rate 8-Bit + SSM2045!) ===
+            else if (s.synthModel == Model_PageIIx)
+            {
+                // 7 Voices x 8 Time Frames x 6 Mipmaps x 256 Samples = band-limited 32-harmonic Fairlight CMI ROM!
+                // Zero aliasing at any pitch + authentic time-spectral evolution matching the 3D Green CRT Page D waterfall!
+                struct FairlightRom
+                {
+                    enum { kVoices = 7, kFrames = 8, kMips = 6, kTbl = 256 };
+                    std::vector<float> data; // 7*8*6*256 = 86016 floats (~336 KB, allocated once lazily on first Page IIx note!)
+                    FairlightRom() : data(static_cast<size_t>(kVoices * kFrames * kMips * kTbl), 0.0f)
+                    {
+                        constexpr float kTwoPi = 6.28318530718f;
+                        constexpr int kMipMaxH[kMips] = { 32, 22, 14, 9, 5, 2 };
+                        for (int vc = 0; vc < kVoices; ++vc)
+                        {
+                            for (int fr = 0; fr < kFrames; ++fr)
+                            {
+                                const float t01 = static_cast<float>(fr) / static_cast<float>(kFrames - 1);
+                                std::array<float, 32> h32 {};
+                                getFairlight32Harmonics(vc, t01, h32);
+                                for (int mip = 0; mip < kMips; ++mip)
+                                {
+                                    const int maxH = kMipMaxH[mip];
+                                    float* dst = framePtr(vc, fr, mip);
+                                    float pk = 0.001f;
+                                    for (int i = 0; i < kTbl; ++i)
+                                    {
+                                        const float ph = static_cast<float>(i) / static_cast<float>(kTbl);
+                                        float acc = 0.0f;
+                                        for (int h = 0; h < maxH; ++h)
+                                        {
+                                            const float fracH = static_cast<float>(h) / static_cast<float>(maxH);
+                                            const float win = (fracH > 0.72f)
+                                                ? 0.5f * (1.0f + std::cos(3.14159265f * (fracH - 0.72f) / 0.28f))
+                                                : 1.0f;
+                                            acc += h32[static_cast<size_t>(h)] * win * std::sin(kTwoPi * static_cast<float>(h + 1) * ph);
+                                        }
+                                        dst[i] = acc;
+                                        pk = std::max(pk, std::abs(acc));
+                                    }
+                                    const float invPk = 0.88f / pk;
+                                    for (int i = 0; i < kTbl; ++i) dst[i] *= invPk;
+                                }
+                            }
+                        }
+                    }
+                    inline float* framePtr(int vc, int fr, int mip) noexcept
+                    {
+                        return data.data() + (static_cast<size_t>((vc * kFrames + fr) * kMips + mip) * kTbl);
+                    }
+                    inline const float* framePtr(int vc, int fr, int mip) const noexcept
+                    {
+                        return data.data() + (static_cast<size_t>((vc * kFrames + fr) * kMips + mip) * kTbl);
+                    }
+                    static const FairlightRom& get() { static const FairlightRom rom; return rom; }
+                    static inline int pickMip(float freqHz, float sampleRate) noexcept
+                    {
+                        const float maxSafeH = (0.40f * sampleRate) / std::max(25.0f, freqHz);
+                        if (maxSafeH >= 32.0f) return 0;
+                        if (maxSafeH >= 22.0f) return 1;
+                        if (maxSafeH >= 14.0f) return 2;
+                        if (maxSafeH >=  9.0f) return 3;
+                        if (maxSafeH >=  5.0f) return 4;
+                        return 5;
+                    }
+                    static inline float sampleTwoFrames(const float* f0, const float* f1, float fFrac, float ph01) noexcept
+                    {
+                        const float fi = ph01 * static_cast<float>(kTbl);
+                        const int i0 = static_cast<int>(fi) & (kTbl - 1);
+                        const int i1 = (i0 + 1) & (kTbl - 1);
+                        const float t = fi - std::floor(fi);
+                        const float v0 = f0[i0] + t * (f0[i1] - f0[i0]);
+                        const float v1 = f1[i0] + t * (f1[i1] - f1[i0]);
+                        return v0 + fFrac * (v1 - v0);
+                    }
+                };
+
+                auto padeTanh = [](float x) noexcept -> float
+                {
+                    x = juce::jlimit(-2.85f, 2.85f, x);
+                    const float x2 = x * x;
+                    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+                };
+
+                const int voiceIdx = juce::jlimit(0, 7, s.oscAWt);
+                const bool isCustom = (voiceIdx == 7);
+                const float eTime = envVal[1]; // Time-Spectral Envelope sweeps across Page D waterfall frames!
+                const float baseMorph = juce::jlimit(0.0f, 1.0f, s.oscAWtPos + mod[ModDst_OscAWtPos]);
+                // High ENV2 at attack starts at frame 0 (bright/breathy onset) and glides smoothly toward baseMorph sustain!
+                const float timePos = juce::jlimit(0.0f, 1.0f, baseMorph * (1.0f - 0.65f * eTime) + (1.0f - eTime) * 0.28f);
+                const float f0 = baseFreq * v.cachedPitchModA;
+                const float invSr = 1.0f / sr;
+                const float det = juce::jlimit(0.0f, 1.0f, s.oscADetune + mod[ModDst_OscADetune]) * 0.0052f;
+                const float dP0 = juce::jlimit(1e-5f, 0.45f, f0 * (1.0f - det * 0.5f) * invSr);
+                const float dP1 = juce::jlimit(1e-5f, 0.45f, f0 * (1.0f + det * 0.5f) * invSr);
+
+                // Authentic Fairlight CMI IIx Variable Sample Clock (10 kHz .. 32 kHz -> osca_warp_amt) + Companded 8-Bit DAC (flt_drive)!
+                const float clkNorm = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mod[ModDst_OscAWarp]);
+                const float targetClkHz = 9500.0f + clkNorm * clkNorm * 26500.0f; // 9.5 kHz vintage crunch -> 36 kHz clean hi-fi!
+                const float clkStep = std::min(1.0f, targetClkHz * invSr);
+                const float dacGrit = juce::jlimit(0.0f, 1.0f, s.fltDrive + mod[ModDst_FltDrive] * 0.35f);
+                const float breathAmt = juce::jlimit(0.0f, 1.0f, s.oscBWtPos);
+
+                // Authentic SSM2045 4-Pole Tracking Analog Anti-Alias Filter (always smooths 8-bit / variable clock into warm glassy silk!)
+                const float nyqTrack = std::min(17500.0f, targetClkHz * 0.44f);
+                const float userCut = juce::jlimit(80.0f, 18500.0f, s.fltCutoff * v.keytrackRatio * v.cachedCutoffModRatio);
+                const float effCut = std::min(userCut, nyqTrack + (1.0f - dacGrit * 0.5f) * 3500.0f);
+                const float ssmRes = juce::jlimit(0.0f, 0.86f, s.fltRes + mod[ModDst_FltRes] * 0.4f);
+                const float gHalf = std::tan(3.14159265f * std::min(effCut, 0.42f * sr) / (2.0f * sr));
+                const float g = gHalf / (1.0f + gHalf);
+                const float kRes = ssmRes * 3.45f;
+
+                const auto& rom = FairlightRom::get();
+                const int mip = isCustom ? 0 : FairlightRom::pickMip(f0, sr);
+                const float fScaled = timePos * static_cast<float>(FairlightRom::kFrames - 1);
+                const int fr0 = std::min(FairlightRom::kFrames - 1, static_cast<int>(fScaled));
+                const int fr1 = std::min(FairlightRom::kFrames - 1, fr0 + 1);
+                const float fFrac = fScaled - static_cast<float>(fr0);
+                const float* pFr0 = isCustom ? nullptr : rom.framePtr(voiceIdx, fr0, mip);
+                const float* pFr1 = isCustom ? nullptr : rom.framePtr(voiceIdx, fr1, mip);
+
+                const auto& customWt = wavetableBank.getTable(8);
+                const auto customPf = isCustom ? customWt.prepareFrame(timePos, f0, sr) : Wavetable::PreparedFrame {};
+
+                // Breath / Chiff / Bow transient generator (key to iconic Fairlight ARR1 Choir, Flute & Strings!)
+                const bool hasAirVoice = (voiceIdx == 0 || voiceIdx == 2 || voiceIdx == 3 || voiceIdx == 4);
+                const float airEnv = hasAirVoice ? (breathAmt * (0.045f + 0.16f * eTime * eTime) * (voiceIdx == 3 ? 1.5f : 1.0f)) : 0.0f;
+                const float airLpAlpha = (voiceIdx == 3) ? 0.34f : 0.24f; // Silky airy breath band (~2.2 kHz flute / ~1.6 kHz choir)
+
+                float ph0 = v.dx7Phase[0];
+                float ph1 = v.dx7Phase[1];
+                float clkAccum = v.dx7Phase[2];
+                float heldL = v.dx7Phase[3];
+                float heldR = v.dx7Phase[4];
+                float breathLp = v.dx7Phase[5];
+                float s0 = v.ssm2044[0], s1 = v.ssm2044[1], s2 = v.ssm2044[2], s3 = v.ssm2044[3];
+                const float lvl = s.oscALevel * 0.96f;
+
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    float rawL, rawR;
+                    if (isCustom)
+                    {
+                        rawL = Wavetable::samplePreparedLinear(customPf, ph0);
+                        rawR = Wavetable::samplePreparedLinear(customPf, ph1);
+                    }
+                    else
+                    {
+                        rawL = FairlightRom::sampleTwoFrames(pFr0, pFr1, fFrac, ph0);
+                        rawR = FairlightRom::sampleTwoFrames(pFr0, pFr1, fFrac, ph1);
+                    }
+
+                    // Mix stereo subtle spread
+                    float sL = rawL * 0.72f + rawR * 0.28f;
+                    float sR = rawR * 0.72f + rawL * 0.28f;
+
+                    // Expressive Fairlight breath / flute chiff / bow onset (filtered pink-like silk, zero harsh static!)
+                    if (airEnv > 0.002f)
+                    {
+                        v.rngState = v.rngState * 1664525u + 1013904223u;
+                        const float wn = (static_cast<float>(v.rngState >> 9) * (1.0f / 4194304.0f) - 1.0f);
+                        breathLp += airLpAlpha * (wn - breathLp);
+                        const float bpAir = (wn - breathLp) * 0.35f + breathLp * 0.65f;
+                        sL += bpAir * airEnv;
+                        sR += bpAir * airEnv;
+                    }
+
+                    // Variable Sample-Rate Hold (CMI IIx clock) with smooth zero-crackle update
+                    clkAccum += clkStep;
+                    if (clkAccum >= 1.0f)
+                    {
+                        clkAccum -= 1.0f;
+                        // Musical companded 8-bit Fairlight DAC (μ-law style soft curve -> quiet tails stay velvety!)
+                        if (dacGrit > 0.04f)
+                        {
+                            const float levels = 256.0f - dacGrit * 168.0f; // 256 -> 88 companded steps (classic 8-bit Fairlight character!)
+                            const float invLvl = 1.0f / levels;
+                            auto compandQuant = [&](float x) noexcept -> float
+                            {
+                                const float sgn = (x < 0.0f) ? -1.0f : 1.0f;
+                                const float ax = std::min(1.0f, std::abs(x));
+                                // Mild square-root companding preserves fine quiet detail while adding authentic 8-bit punch on transients!
+                                const float c = std::sqrt(ax);
+                                const float q = std::floor(c * levels + 0.5f) * invLvl;
+                                return sgn * (q * q);
+                            };
+                            heldL = compandQuant(sL);
+                            heldR = compandQuant(sR);
+                        }
+                        else
+                        {
+                            heldL = sL;
+                            heldR = sR;
+                        }
+                    }
+
+                    // Dedicated 2x-Oversampled SSM2045 4-Pole Analog Tracking Low-Pass Filter (melts digital steps into warm Fairlight silk!)
+                    const float monoF = 0.5f * (heldL + heldR);
+                    const float sideF = 0.5f * (heldL - heldR);
+                    float yOut = 0.0f;
+                    for (int os = 0; os < 2; ++os)
+                    {
+                        const float fb = padeTanh(s3);
+                        const float u = padeTanh(monoF * (1.0f + kRes * 0.22f) - kRes * fb);
+                        const float v0 = (u - s0) * g;  const float y0 = v0 + s0; s0 = y0 + v0;
+                        const float v1 = (y0 - s1) * g; const float y1 = v1 + s1; s1 = y1 + v1;
+                        const float v2 = (y1 - s2) * g; const float y2 = v2 + s2; s2 = y2 + v2;
+                        const float v3 = (y2 - s3) * g; const float y3 = v3 + s3; s3 = y3 + v3;
+                        yOut = y3;
+                    }
+
+                    toFltL[i] = (yOut + sideF * 0.65f) * lvl;
+                    toFltR[i] = (yOut - sideF * 0.65f) * lvl;
+
+                    ph0 += dP0; if (ph0 >= 1.0f) ph0 -= 1.0f;
+                    ph1 += dP1; if (ph1 >= 1.0f) ph1 -= 1.0f;
+                }
+
+                v.dx7Phase[0] = ph0; v.dx7Phase[1] = ph1; v.dx7Phase[2] = clkAccum;
+                v.dx7Phase[3] = heldL; v.dx7Phase[4] = heldR; v.dx7Phase[5] = breathLp;
+                v.ssm2044[0] = s0; v.ssm2044[1] = s1; v.ssm2044[2] = s2; v.ssm2044[3] = s3;
+                if (anyBypass)
+                {
+                    std::fill(bypassL, bypassL + activeLen, 0.0f);
+                    std::fill(bypassR, bypassR + activeLen, 0.0f);
+                }
+            }
+            else
+            {
             // 3. Render Oscillators B & A over the contiguous activeLen sub-block!
             if (s.oscBOn)
             {
@@ -1028,11 +1758,12 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 if (anyBypass)
                     for (int i = 0; i < activeLen; ++i) { bypassL[i] *= srcHeadroom; bypassR[i] *= srcHeadroom; }
             }
+            } // end else (!Model_Vektor7)
 
-            // 5. Filter 1 & Optional Dual Filter 2 (Contiguous Register-Resident Block Processing!)
+            // 5. Filter 1 & Optional Dual Filter 2 (Model_Hexa6 & Model_PageIIx run their own dedicated SSM2044/SSM2045 analog filters!)
             float* voiceSigL = toFltL;
             float* voiceSigR = toFltR;
-            if (s.fltOn)
+            if (s.fltOn && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx)
             {
                 float cutoff = juce::jlimit(24.0f, 20000.0f, s.fltCutoff * v.keytrackRatio * v.cachedCutoffModRatio);
                 float res = juce::jlimit(0.0f, 0.90f, s.fltRes + mod[ModDst_FltRes] * 0.5f + modelProf.acidDiodeSquelch * 0.14f * s.fltRes);
@@ -1145,6 +1876,10 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
 
     if (fxAwake)
     {
+        // Authentic Korg Polysix MN3004 3-Phase BBD Ensemble / Chorus / 6-Stage Analog Phaser (master post-voice stage!)
+        if (s.synthModel == Model_Hexa6)
+            polysixBbd.process(outL, outR, numSamples, sr, s.oscBWt, s.oscBWtPos, s.oscBBlend);
+
         fxRack.process(buffer, s.fx);
 
         int wp = scopeWritePos.load(std::memory_order_relaxed);

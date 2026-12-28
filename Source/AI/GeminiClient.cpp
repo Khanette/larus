@@ -420,7 +420,10 @@ Return ONLY valid JSON following this EXACT key order (ALWAYS architect the soun
   "synth_model": 0,
   "name": "Evocative boutique preset name (2-4 words)",
   "description": "Short user-facing sound note in the SAME language as the user's prompt",
-  "lyrics": "optional lyrics string when synth_model=11 (Model V Sing mode, supports Turkish & English!)",
+  "lyrics": "optional lyrics string when synth_model=11 (Model V Sing/Speak mode, supports TR/EN/ES/FI!)",
+  "lang": 0,
+  "creature_idx": 0,
+  "beat_preset": 0,
   "macroNames": ["TONE", "BITE", "MOTION", "SPACE"],
   "params": { "synth_model": 0, ...parameter_id: numeric_value... },
   "customHarmonicsAStart": [optional 8-32 floats in -1..1 -> sets osca_engine=1 & osca_wt=8 (AI Custom A)],
@@ -432,9 +435,9 @@ Return ONLY valid JSON following this EXACT key order (ALWAYS architect the soun
   "customLfo3": [optional 4-32 floats in 0..1 -> draws bespoke MSEG shape & sets lfo3_shape=8]
 }
 
-=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..11) — LIKE ARTURIA ANALOG LAB! ===
-Larus houses 12 distinct studio instruments! IGNORE whichever synth the user currently has open — ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
-- 0 = Larus Default (Flagship 6-Engine Hybrid: BEST FOR modern Serum EDM, Dubstep, Future Bass, DX7 FM Pianos/Bells, Physical Acoustic Guitar/Harp/Baglama/Kalimba, Additive Organ/Flute, Granular Ambient, Hyperpop, Neuro Cross-FM!)
+=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..16) — LIKE ARTURIA ANALOG LAB! ===
+Larus houses 17 distinct studio instruments! IGNORE whichever synth the user currently has open — ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
+- 0 = Larus Default (Flagship 6-Engine Hybrid: BEST FOR modern Serum EDM, Dubstep, Future Bass, Physical Acoustic Guitar/Harp/Baglama/Kalimba, Additive Organ/Flute, Granular Ambient, Hyperpop, Neuro Cross-FM!)
 - 1 = Oracle V (5-Voice Warm Analog Poly: BEST FOR Prophet-5 warm brass, vintage poly keys, sync leads, dreamy 70s/80s analog pads!)
 - 2 = Helios 8 (8-Voice Japanese Dual-VCO Poly: BEST FOR Jupiter-8 lush stereo synthwave strings, glossy 80s pop leads, cross-mod poly stabs!)
 - 3 = Solstice 80 (Expressive Ribbon Poly Console: BEST FOR Yamaha CS-80 Blade Runner Vangelis cinematic brass swells, emotional poly-aftertouch film pads!)
@@ -445,9 +448,53 @@ Larus houses 12 distinct studio instruments! IGNORE whichever synth the user cur
 - 8 = Viper 20 (Dual-Peak Screaming Semi-Modular: BEST FOR Korg MS-20 aggressive gritty techno/industrial bass, screaming HPF+LPF resonant leads!)
 - 9 = Acidline 303 (18dB Diode-Ladder Acid Machine: BEST FOR Roland TB-303 squelchy acid house/techno basslines & 16-step acid sequences!)
 - 10 = Pulse 101 (Snappy Sub-Divider Monosynth: BEST FOR Roland SH-101 electro/rave mono bass, tight sub-octave plucks, classic acid/techno leads!)
-- 11 = Model V (CHIMERA Physical-Modeling Airway Vocal, Singing, Speaking, Beatbox & Creature Synth! BEST FOR human singing voice, choir, vocal pad, speaking/TTS, beatbox, whisper, opera, throat/formant voice, lyrics singing [Turkish/English], songbird/whale/animal vocalizations! Params: osca_wt=0..4 [0=Play Anatomy, 1=Sing Lyrics, 2=Speak TTS, 3=Beatbox, 4=Creatures], oscb_wt=0..2 [0=Male, 1=Female, 2=Child], osca_wt_pos=TongueX 0..1, osca_warp_amt=TongueY 0..1, osca_detune=JawOpen 0..1, osca_blend=LipRound 0..1, oscb_wt_pos=Tension 0..1, oscb_warp_amt=Breath 0..1, oscb_detune=Ring/Bright 0..1, oscb_blend=Nasality 0..1, flt_res=LarynxHeight 0..1, flt_drive=Rough/Fry 0..1, lfo1_rate=VibratoHz, mod1_amt=VibratoDepth 0..1, oscb_on=1 Voiced / 0 Whisper; pair with Chorus + FDN Hall + Signalsmith Shimmer!)
-DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, classic techno/electro, OR human vocal/choir/singing/whisper/creature voice — pick the exact matching synth (1..11)!
+- 11 = Model V (CHIMERA Physical-Modeling Airway Vocal, Singing, Speaking, Beatbox & Creature Synth! BEST FOR human singing voice, choir, vocal pad, speaking/TTS, beatbox, whisper, opera, throat/formant voice, lyrics singing [Turkish/English/Spanish/Finnish], songbird/seal/alligator/elephant/cat/whale vocalizations!
+   * Root JSON fields for Model V: "lyrics" (custom phrase to sing/speak in user's language!), "lang" (0=Turkish, 1=English, 2=Spanish, 3=Finnish), "creature_idx" (0=Songbird, 1=Seal, 2=Alligator, 3=Elephant, 4=Cat, 5=SpermWhale), "beat_preset" (0..6 beatbox groove).
+   * Exact APVTS params for Model V: osca_wt (0=Play Anatomy, 1=Sing Lyrics, 2=Speak TTS, 3=Beatbox, 4=Creatures), oscb_wt (0=Male, 1=Female, 2=Child), oscb_on (1=Voiced, 0=Whisper), osca_wt_pos (TongueX 0..1: 0.15=OO/UH back, 0.50=AH mid, 0.85=EE front), osca_warp_amt (TongueY 0..1: high=EE/OO, low=AH), osca_detune (JawOpen 0..1: 0.2=closed, 0.8=wide open AH), osca_blend (LipRound 0..1: 0.1=spread EE, 0.85=rounded OO), oscb_wt_pos (Vocal Fold Tension 0..1), oscb_warp_amt (Breathiness 0..1), oscb_detune (Singer's Formant Ring/Brightness 0..1), oscb_blend (Nasality/Velum 0..1), flt_res (Larynx Height 0..1), flt_drive (Roughness/Vocal Fry 0..1), lfo1_rate (Vibrato Hz 3..8), mod1_amt (Vibrato Depth 0..1), glide_time (Portamento 0..0.4); pair with fx_chorus_on, fx_reverb_on, fx_shimmer_on!)
+- 12 = Nomad II (ARP Odyssey Mk3 Duophonic Analog Lead & S&H Synth! BEST FOR 70s/80s funk/prog duophonic leads, aggressive hard-sync screaming leads, ring-mod sci-fi leads, Sample & Hold bubbling modular FX, punchy dual-VCO analog bass with HPF + 4075/4023 LPF!
+   * Exact APVTS params for Nomad II: poly_mode (0=Duophonic 2-voice, 1=Mono, 2=Legato), osca_oct (-2..2), osca_wt_pos (VCO1 Wave: 0.66=Saw, 0.96=Pulse), oscb_semi (-12..12), oscb_fine (-100..100), oscb_wt_pos (VCO2 Wave), osca_warp_mode (1=VCO2 Hard Sync, 5=Ring Mod/Cross-FM), osca_warp_amt (Sync/Ring Mod depth 0..1), lfo1_shape=5 (S&H), lfo1_rate (S&H Clock 0.5..18 Hz), mod2_src=4 & mod2_dst=11 & mod2_amt (S&H -> VCF sweep!), osca_level, oscb_level, noise_on/noise_level, flt2_on=1 & flt2_mode=2 & flt2_cutoff (Odyssey HPF 20..2000 Hz), flt_mode (1=4075 24dB Ladder, 0=4023 12dB), flt_cutoff, flt_res, flt_drive, mod1_src=2 & mod1_dst=11 & mod1_amt (ENV2 -> VCF), env1_* (ADSR), env2_* (AR/Filter EG), vintage_drift (0.20..0.38)!)
+- 13 = Vektor 7 (Yamaha DX7 6-Operator Phase-Modulation FM Synthesizer! BEST FOR iconic 1980s DX7 E.Piano 1 / Rhodes tines, FM Tubular Bells, Crystal Chimes, Solid/Lately FM Slap Bass, 80s FM Brass, Marimba/Vibraphone, Glassy FM Pads, Hammond-style 6-Op Organs, metallic percussion!
+   * Exact APVTS params for Vektor 7 (DEDICATED 6-OPERATOR FM DSP ENGINE!):
+     - osca_wt (0..7 = 8 Classic DX7 Algorithms): 0=DX7#1 (Brass/Lead 2-stack), 1=DX7#5 (3x2 E.Piano 1 Classic Tine!), 2=DX7#16 (Y-Branch Solid/Lately Slap Bass & Marimba), 3=DX7#7 (Tubular Bells & Metallic Chimes), 4=DX7#19 (1->2 FM Brass/Strings), 5=DX7#22 (1->3 Lush FM Pad/Strings), 6=DX7#3 (Dual 3-Op Hammond/Reed Organ), 7=DX7#32 (6-Op Additive Sine/Organ)
+     - osca_wt_pos (0..1 = Modulator Ratio Coarse mapped to {0.5, 1, 2, 3, 4, 5, 7, 14}: 0.05=0.5x sub, 0.18=1x warm, 0.32=2x bass/brass, 0.46=3x clarinet/wood, 0.60=4x bright, 0.74=5x chime, 0.88=7x glassy, 0.96=14x bell!)
+     - oscb_wt_pos (0..1 = Tine / Carrier 2 Ratio mapped to {0.5, 1, 2, 3, 4, 5, 7, 14}: 0.96=14:1 iconic DX7 E.Piano 1 crystal tine!, 0.74=5:1 bell, 0.18=1:1 thick!)
+     - osca_warp_amt (0..1 = FM Index / Brilliance: 0.25=soft warm, 0.55=classic EP1/brass, 0.85=bright slap bass/tubular bell!)
+     - flt_drive (0..1 = Op 6 YM21280 2-Sample Averaged Self-Feedback: 0.15=subtle warmth, 0.42=brass/slap bite, 0.70=gritty metallic!)
+     - osca_blend (0..1 = Tine / Bell Harmonic Balance vs warm body carrier)
+     - oscb_warp_amt (0..1 = Inharmonic Bell Shift: 0.0=pure harmonic EP/bass/brass, 0.45..0.95=inharmonic tubular bell/gong!)
+     - osca_detune (0..1 = Stereo Operator Detune width)
+     - mod2_amt (0..1 = Velocity -> FM Index expression: 0.55..0.85 for expressive EP1!)
+     - env2_attack/decay/sustain/release (Modulator & Tine EG: fast 0.002s attack + 0.35..0.9s decay for EP1/Slap Bass/Bells; slower 0.12s attack for FM Brass!)
+     - env1_attack/decay/sustain/release (Carrier Amp ADSR), flt_cutoff (DAC Output Tone 2000..18000 Hz), fx_chorus_on (80s DX7 Chorus!), fx_reverb_on, fx_shimmer_on!)
+- 14 = Clavier II (Synclavier II 24-Harmonic Additive + FM 4-Partial Timbre Workstation! BEST FOR iconic 1980s Hollywood digital synthesis: Beat It metallic gong, shimmering crystalline glass harp, 24-harmonic additive+FM brass, hollow digital flute, cathedral additive pipe organ, ghostly digital choir, glossy 80s cinema strings & custom 24-harmonic timbres!
+   * Exact APVTS params for Clavier II (DEDICATED 24-HARMONIC ADDITIVE + FM 4-PARTIAL ENGINE!):
+     - osca_wt (0..7 = 8 24-Harmonic Additive Timbre Banks): 0=BeatIt Metallic Gong, 1=Glass Harp, 2=Synclavier 80s Poly Brass, 3=Hollow Digital Flute, 4=Cathedral Pipe Organ, 5=Digital Vocal Choir, 6=Silk Hollywood Strings, 7=AI Custom 24-Harmonics (directly uses customHarmonicsAStart[24] -> customHarmonicsAEnd[24]!)
+     - osca_wt_pos (0..1 = 24-Harmonic Brightness / Timbre Frame Morph)
+     - osca_warp_amt (0..1 = FM Index modulating the 24-harmonic additive carrier!)
+     - oscb_wt_pos (0..1 = NED FM Ratio across {0.50, 1.00, 1.414, 2.00, 2.756, 3.142, 5.00, 7.00}: 0.15=1.00 harmonic brass/organ, 0.30=1.414 Beat It gong, 0.58=2.756 glassy bell/harp, 0.72=3.142 cinematic metallic!)
+     - oscb_warp_amt (0..1 = FM Fine / Inharmonic Shimmer Shift)
+     - osca_detune (0..1 = 4-Partial Stereo Detune Spread)
+     - osca_blend (0..1 = Partial 3-4 Upper Layer Mix)
+     - oscb_semi (-12..12 = Partial 3-4 Pitch Offset: 0 thick, +7 fifth, +12 octave shimmer!)
+     - flt_drive (0..1 = Silky Synclavier Console Air Sheen & Warmth — zero bitcrush noise!)
+     - env2_attack/decay/sustain/release (Harmonic Envelope HE: dynamically sweeps BOTH FM Index AND 24-harmonic brightness!)
+     - env1_attack/decay/sustain/release (Volume Envelope VE), flt_cutoff (Output DAC Tone), mod2_amt (Velocity -> Harmonic/FM Expression), fx_chorus_on, fx_reverb_on, fx_shimmer_on!)
+- 15 = Hexa 6 (Korg Polysix 1981 6-Voice SSM2044 Analog Poly + MN3004 3-Phase BBD Ensemble Synth! BEST FOR lush 1980s swirling BBD ensemble strings, creamy watery SSM2044 analog pads, thick unison fat bass with -1/-2 octave square sub, chord-memory house/italo/synthwave stabs, liquid 6-stage analog phaser keys & dreamy analog arpeggios!
+   * Exact APVTS params for Hexa 6 (DEDICATED SSM2044 4-POLE OTA FILTER + MN3004 3-PHASE BBD ENSEMBLE ENGINE!):
+     - osca_oct (-2..2: 16'/8'/4'), osca_wt_pos (0.0..0.45=Rich Sawtooth, 0.45..0.80=Variable Pulse, 0.80..1.0=PWM), osca_warp_amt (0..1=Dedicated PWM Depth), lfo2_rate (0.05..10 Hz=Dedicated PWM Speed), sub_on (0/1), sub_oct (-1 or -2 octave Square Sub!), sub_level (0..0.60)
+     - flt_cutoff (28..18500 Hz SSM2044), flt_res (0..0.90 creamy watery bass-preserving SSM2044 resonance!), flt_drive (0..0.65 +/-5V OTA warmth), flt_keytrack (0..1), mod1_src=2 & mod1_dst=11 & mod1_amt (-1..+1 bipolar EG -> VCF)
+     - env1_attack/decay/sustain/release (SSM2056 Amp ADSR), env2_* (SSM2056 Filter EG), lfo1_rate (MG Freq), mod2_src=4 & mod2_dst=3 or 11 & mod2_amt (MG Depth)
+     - oscb_wt (0=BBD FX OFF, 1=MN3004 BBD CHORUS, 2=6-STAGE LIQUID PHASER, 3=3-PHASE 0/120/240 BBD ENSEMBLE!), oscb_wt_pos (0..1=BBD FX Speed/Intensity), oscb_blend (0..1=BBD FX Depth/Mix)
+     - poly_mode (0=6-Voice Poly, 1=Fat Analog Unison Mono!), chord_mode (0=Off, 2..6=Polysix Chord Memory!), arp_on (0/1=Built-in Polysix Arpeggiator!), vintage_drift (0.18..0.40), fx_reverb_on/mix!)
+- 16 = Page IIx (Fairlight CMI Series IIx 1983 8-Voice 3D Green-CRT Digital Sampling & 32-Harmonic Time-Spectral Workstation! BEST FOR iconic 1980s Fairlight ARR1 breath-choir "aah" (Kate Bush / Tears for Fears), ORCH5 Stravinsky orchestra hit (Art of Noise / Michael Jackson), SARARR haunting lo-fi loop strings, Peter Gabriel shakuhachi/breath flute, bowed cello, glassy 8-bit CRT chimes, retro 8-bit/24kHz digital samples smoothed by the analog SSM2045 filter!
+   * Exact APVTS params for Page IIx (DEDICATED 32-HARMONIC TIME-SPECTRAL + VARIABLE-RATE 8-BIT + SSM2045 ENGINE!):
+     - osca_wt (0..7 = 8 Fairlight 8" Floppy Disk Voices): 0=ARR1.VC (Iconic Breath-Choir), 1=ORCH5.VC (Orchestra Hit), 2=SARARR.VC (Haunting Loop Strings), 3=FLUTE.VC (Breath/Shakuhachi Flute), 4=CELLO.VC (Bowed Cello), 5=GLASS.VC (Crystal Bell), 6=BRASS.VC (80s Pop Brass), 7=AI32H.VC (Custom 32-Harmonic Light-Pen/AI Timbre via customHarmonicsAStart[32] -> customHarmonicsAEnd[32]!)
+     - osca_wt_pos (0..1 = Page D Time-Spectral Morph / Loop Position), osca_warp_amt (0..1 = Variable Sample Clock: 0.35=14kHz vintage crunch, 0.74=24.5kHz classic CMI IIx, 1.0=36kHz clean!), flt_drive (0..1 = Musical Companded 8-Bit DAC Grit: 0.25..0.55), oscb_wt_pos (0..1 = Expressive Breath / Flute Chiff / Bow Attack!), osca_detune (0..1 = 8-Voice Stereo Spread)
+     - flt_cutoff (180..18000 Hz = Analog SSM2045 4-Pole Tracking Filter), flt_res (0..0.85), flt_keytrack (0..1), env1_* (Amp ADSR), env2_* (Time-Spectral Waterfall Sweep Envelope!), fx_chorus_on, fx_reverb_on!)
+DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, DX7/FM piano/bell/slap bass, Synclavier II gong/glass harp, Fairlight CMI breath choir/orchestra hit/ARR1/ORCH5/shakuhachi flute, Korg Polysix ensemble strings/pad, ARP Odyssey duophonic/sync/S&H lead, OR human vocal/choir/singing/speaking/beatbox/creature voice — pick the exact matching synth (1..16)!
+)LARUS_P1";
 
+    p += R"LARUS_P1B(
 === 2. PRO COMMERCIAL SOUND DESIGN CRAFT (WHAT SEPARATES PRO PRESETS FROM AMATEUR ONES) ===
 1. CONTRASTING DUAL-OSCILLATOR LAYERING: Unless the user explicitly asks for a minimalist single-osc pure sine/sub, ALWAYS combine Osc A (core body) + Osc B (harmonic contrast, octave/5th/7th interval, transient FM attack, acoustic wood pluck, granular air, or Cross-FM modulator)! Mix engines boldly (e.g. Analog + FM tine, Wavetable + Physical transient, Additive Choir + Granular Cloud, Analog + Custom Harmonics)!
 2. LIVING DYNAMIC MOVEMENT: Static patches sound dead! Always program 3-4 expressive modulations in mod1..mod4:
@@ -466,12 +513,12 @@ DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, s
 3 = Physical Pluck (Karplus-Strong Waveguide + 2-Band Acoustic Wooden Soundboard Body; wt_pos=brightness 0.25..0.90, warp_amt=pick position/body 0.1..0.6; wt 0=Harp/Guitar, 3=Kalimba/Marimba; best for acoustic guitar, harp, baglama, kalimba, pluck)
 4 = Additive / Organ (16-harmonic spectral engine; wt: 0=Hammond Organ, 1=Warm Choir, 2=Glass Bell, 3=Symphonic Brass, 4=Pure Flute, 5=Lush Strings, 6=Clarinet, 7=Octave Shimmer; wt_pos=brightness 0.1..1.0, warp_amt=odd-harmonic emphasis)
 5 = Granular Cloud (6-grain velvety Hann-windowed stereo texture engine; wt_pos=scan 0..1, warp_amt=density 0..1, detune=pitch shimmer, width=stereo cloud)
-)LARUS_P1";
+)LARUS_P1B";
 
     p += R"LARUS_P2(
 === 3. COMPLETE PARAMETER ENCYCLOPEDIA (EXACT IDs, RANGES & DSP MATH) ===
 [VOICING & GLOBAL]
-- master_gain (0..1, ~0.75) | synth_model (0..11, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
+- master_gain (0..1, ~0.75) | synth_model (0..16, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
 - vintage_drift (0..1: per-voice Prophet/Diva organic pitch +/-10ct & filter tolerance — 0.18..0.55 adds instant analog realism!)
 - pb_range (0=+/-2st, 1=+/-7st, 2=+/-12st, 3=+/-24st, 4=+/-48st) | mpe_enabled (0/1)
 
@@ -787,10 +834,15 @@ static int parseAiSynthModelValue(const juce::var& v)
         if (low.contains("titan") || low.contains("obxa") || low.contains("oberheim")) return Model_TitanXa;
         if (low.contains("monolith") || low.contains("minimoog") || low.contains("moog") || low.contains("modeld")) return Model_MonolithD;
         if (low.contains("patchwerk") || low.contains("2600")) return Model_Patchwerk2600;
+        if (low.contains("hexa") || low.contains("polysix") || low.contains("poly6") || low.contains("ps6")) return Model_Hexa6;
         if (low.contains("viper") || low.contains("ms20") || low.contains("korg")) return Model_Viper20;
         if (low.contains("acidline") || low.contains("303")) return Model_Acidline303;
         if (low.contains("pulse101") || low.contains("sh101") || low.contains("101")) return Model_Pulse101;
         if (low.contains("modelv") || low.contains("chimera") || low.contains("vocal")) return Model_ModelV;
+        if (low.contains("nomad") || low.contains("odyssey")) return Model_NomadII;
+        if (low.contains("vektor") || low.contains("dx7") || low.contains("yamahadx")) return Model_Vektor7;
+        if (low.contains("clavier") || low.contains("synclavier") || low.contains("ned")) return Model_ClavierII;
+        if (low.contains("pageiix") || low.contains("fairlight") || low.contains("cmi")) return Model_PageIIx;
         if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
     }
     return -1;
@@ -816,16 +868,42 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
         return Model_OracleV;
     if (low.contains("oberheim") || compact.contains("obxa") || low.contains("titan") || low.contains("van halen"))
         return Model_TitanXa;
+    if (compact.contains("polysix") || low.contains("poly six") || low.contains("poly 6")
+        || low.contains("hexa 6") || compact.contains("hexa6") || low.contains("ssm2044")
+        || low.contains("bbd ensemble") || low.contains("ensemble string") || low.contains("solina"))
+        return Model_Hexa6;
     if (compact.contains("ms20") || low.contains("korg") || low.contains("viper"))
         return Model_Viper20;
     if (low.contains("2600") || low.contains("patchwerk"))
         return Model_Patchwerk2600;
     if (compact.contains("sh101") || low.contains("101") || low.contains("pulse 101"))
         return Model_Pulse101;
+    if (low.contains("odyssey") || low.contains("nomad") || low.contains("duophonic") || low.contains("duofonik"))
+        return Model_NomadII;
+    if (low.contains("synclavier") || low.contains("clavier") || low.contains("beat it")
+        || low.contains("gong") || low.contains("glass harp") || low.contains("cam arp")
+        || low.contains("24-harmonic") || low.contains("24 harmonic") || low.contains("partial timbre")
+        || low.contains("additive fm"))
+        return Model_ClavierII;
+    if (low.contains("fairlight") || compact.contains("pageiix") || low.contains("page iix")
+        || low.contains("cmi") || low.contains("orch5") || low.contains("orchestra hit")
+        || low.contains("orkestra hit") || low.contains("arr1") || low.contains("sararr")
+        || low.contains("shakuhachi") || low.contains("kate bush") || low.contains("art of noise"))
+        return Model_PageIIx;
+    if (compact.contains("dx7") || low.contains("vektor") || low.contains("yamaha dx")
+        || low.contains("tubular bell") || low.contains("lately bass") || low.contains("solid bass")
+        || low.contains("fm piano") || low.contains("fm piyano") || low.contains("fm brass")
+        || low.contains("fm bass") || low.contains("fm bas") || low.contains("fm bell")
+        || low.contains("epiano") || low.contains("e-piano") || low.contains("electric piano")
+        || low.contains("elektrik piyano") || low.contains("rhodes"))
+        return Model_Vektor7;
     if (compact.contains("modelv") || low.contains("model v") || low.contains("chimera")
         || low.contains("singing") || low.contains("sarki") || low.contains("insan sesi")
-        || low.contains("whisper") || low.contains("fisilti") || low.contains("opera")
-        || low.contains("songbird") || low.contains("whale") || low.contains("vocal synth"))
+        || low.contains("konusan") || low.contains("speak") || low.contains("tts")
+        || low.contains("beatbox") || low.contains("whisper") || low.contains("fisilti") || low.contains("opera")
+        || low.contains("songbird") || low.contains("whale") || low.contains("balina")
+        || low.contains("alligator") || low.contains("elephant") || low.contains("seal ")
+        || low.contains("vocal synth") || low.contains("vokal synth"))
         return Model_ModelV;
     if (low.contains("larus default") || low.contains("serum"))
         return Model_LarusDefault;
@@ -872,17 +950,25 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
         && !low.contains("granular") && !low.contains("additive"))
         return Model_ModelV;
 
+    // Classic FM Bell / Chime / Marimba / Slap Bass / Tine Keys -> Vektor 7 (6-Op DX7)!
+    if (low.contains("bell") || low.contains("can ") || low.endsWith(" can") || low.contains("chime")
+        || low.contains("marimba") || low.contains("vibraphone") || low.contains("slap bass")
+        || low.contains("slap bas") || low.contains("tine"))
+        return Model_Vektor7;
+
+    // Sample & Hold / Hard Sync Lead -> Nomad II (ARP Odyssey Mk3)!
+    if (low.contains("sample and hold") || low.contains("sample & hold") || low.contains("s&h")
+        || low.contains("hard sync") || low.contains("sync lead"))
+        return Model_NomadII;
+
     // 3. Strong modern/multi-engine prompts belong on Larus Default (6-Engine Flagship)!
     const bool wantsModernMultiEngine =
            low.contains("dubstep") || low.contains("riddim") || low.contains("wobble") || low.contains("growl")
         || low.contains("neuro") || low.contains("future bass") || low.contains("hyperpop") || low.contains("edm")
-        || low.contains("wavetable") || low.contains("dx7") || low.contains("rhodes") || low.contains("epiano")
-        || low.contains("e-piano") || low.contains("electric piano") || low.contains("piyano") || low.contains("piano")
-        || low.contains("bell") || low.contains("can ") || low.endsWith(" can") || low.contains("chime") || low.contains("marimba")
+        || low.contains("wavetable") || low.contains("piyano") || low.contains("piano")
         || low.contains("kalimba") || low.contains("gitar") || low.contains("guitar") || low.contains("harp")
         || low.contains("baglama") || low.contains("kanun") || low.contains("ud ") || low.contains("sitar")
         || low.contains("organ") || low.contains("org ") || low.contains("flute") || low.contains("flut") || low.contains("ney")
-        || low.contains("choir") || low.contains("koro") || low.contains("vocal") || low.contains("vokal")
         || low.contains("granular") || low.contains("chiptune") || low.contains("8-bit") || low.contains("atari")
         || low.contains("donk") || low.contains("reese") || low.contains("808") || low.contains("trap")
         || low.contains("supersaw") || low.contains("trance");
@@ -964,8 +1050,10 @@ int GeminiClient::selectBestSynthModelForAudio(const AudioAnalysisReport& rep, c
     }
 
     if (!rep.valid) return Model_LarusDefault;
-    // Metallic / Inharmonic / Bell / Plucked Acoustic -> Larus Default (FM / Physical / Additive)
-    if (rep.inharmonicity > 0.25f || rep.soundFamily.containsIgnoreCase("Bell") || rep.soundFamily.containsIgnoreCase("Pluck"))
+    // Metallic / Inharmonic / Bell -> Vektor 7 (6-Op DX7 FM Engine)! Plucked Acoustic -> Larus Default (Physical)
+    if (rep.inharmonicity > 0.25f || rep.soundFamily.containsIgnoreCase("Bell"))
+        return Model_Vektor7;
+    if (rep.soundFamily.containsIgnoreCase("Pluck"))
         return Model_LarusDefault;
     // Warm/Dark harmonic mono bass -> Minimoog Monolith D (or Acidline 303 if bright/percussive squelch)
     if (rep.isBass())
@@ -987,7 +1075,7 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
     auto* params = rootObj->getProperty("params").getDynamicObject();
     if (!params) return;
 
-    // Auto-route to the SINGLE BEST synthesizer in the 11-synth Larus Lab library for this prompt!
+    // Auto-route to the SINGLE BEST synthesizer in the 14-synth Larus Lab library for this prompt!
     const int bestModel = selectBestSynthModelForPrompt(userPrompt, patchJson);
     rootObj->setProperty("synth_model", bestModel);
     params->setProperty("synth_model", bestModel);
@@ -1017,7 +1105,8 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
     if (!wantsDist)
     {
         params->setProperty("fx_dist_on", 0);
-        if (getNum("flt_drive", 0.0) > 0.25)
+        // Preserve flt_drive on Vektor 7 (Op6 FM Feedback), Clavier II (Air Sheen), Hexa 6 (SSM2044 OTA), Page IIx (8-Bit DAC), and Model V (Vocal Fry)!
+        if (bestModel != Model_Vektor7 && bestModel != Model_ClavierII && bestModel != Model_Hexa6 && bestModel != Model_PageIIx && bestModel != Model_ModelV && getNum("flt_drive", 0.0) > 0.25)
             params->setProperty("flt_drive", 0.12);
     }
 
@@ -1279,6 +1368,17 @@ AuditionCritique GeminiClient::auditionAndCritiquePatch(const juce::var& patchJs
         return c;
     }
 
+    const int auditionModel = static_cast<int>(std::round(apvts->getRawParameterValue(ParamID::synthModel)->load()));
+    if (auditionModel == Model_ModelV)
+    {
+        engine->getChimeraVocal().ensureInitialized();
+        juce::String lyr = patchJson.getProperty("lyrics", "").toString().trim();
+        int lg = static_cast<int>(std::round(static_cast<double>(patchJson.getProperty("lang", 0))));
+        if (lyr.isNotEmpty()) engine->getChimeraVocal().setLyrics(lyr, juce::jlimit(0, 3, lg));
+        if (patchJson.hasProperty("creature_idx"))
+            engine->getChimeraVocal().setCreatureIndex(static_cast<int>(std::round(static_cast<double>(patchJson.getProperty("creature_idx", 0)))));
+    }
+
     // Also load any customLfo1..3 MSEG curves into the audition engine
     for (int l = 0; l < 3; ++l)
     {
@@ -1487,7 +1587,7 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
                          + antiRep
                          + "DESIGN DIRECTION #" + juce::String(creativeTicket) + ": " + angle + "\n"
                          "INSTRUCTIONS:\n"
-                         "1. FIRST choose the SINGLE BEST synthesizer from the 11 Larus Lab instruments (synth_model: 0..10) that authentically fits this sound — IGNORE whichever synth is currently open! Output 'synth_model' in BOTH root JSON and inside 'params'.\n"
+                         "1. FIRST choose the SINGLE BEST synthesizer from the 17 Larus Lab instruments (synth_model: 0..16) that authentically fits this sound — IGNORE whichever synth is currently open! Output 'synth_model' in BOTH root JSON and inside 'params'.\n"
                          "2. Design a genuinely ORIGINAL, COMMERCIAL-GRADE, multi-layered Larus patch from a clean neutral slate (never settle for a generic 1-oscillator saw + reverb!).\n"
                          "3. Write a sharp 'soundDesignPlan' FIRST, then output EVERY active oscillator, filter, envelope, LFO, modulation slot, customHarmonics/customLfo (when helpful), macroNames, and FX pedal.\n"
                          "4. Return ONLY valid Larus JSON.";
@@ -2114,11 +2214,11 @@ void GeminiClient::generateVariationsAsync(const juce::String& userPrompt,
 {
     juce::String prompt =
         "Generate 4 DRAMATICALLY DIFFERENT, boutique commercial-grade Larus synth variations for this concept: \"" + userPrompt + "\".\n"
-        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..10) AND contrasting synthesis architecture:\n"
-        "- Variation 1: Classic Vintage Hardware (choose best classic synth 1..10: e.g. Monolith D, Oracle V, Aurelia 106, Helios 8, Solstice 80, Acidline 303, Viper 20)\n"
-        "- Variation 2: Modern Hybrid Digital (synth_model=0 Larus Default: Wavetable with customHarmonicsAStart/End OR FM Synth + Dual Filter + OTT / Space-Echo)\n"
-        "- Variation 3: Deep Cinematic Atmospheric (Solstice 80 / Helios 8 / Titan Xa / Larus Default Granular + Modulated FDN Hall Reverb + Diffused Shimmer)\n"
-        "- Variation 4: Boutique Experimental / Expressive (Patchwerk 2600 / Viper 20 / Larus Default Cross-FM or Physical Pluck + Formant/Comb filter or customLfo1 MSEG)\n"
+        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..16) AND contrasting synthesis architecture:\n"
+        "- Variation 1: Classic Vintage Analog Hardware (choose best classic synth: e.g. Monolith D, Oracle V, Aurelia 106, Hexa 6 Polysix [synth_model=15], Helios 8, Solstice 80, Nomad II, Acidline 303, Viper 20)\n"
+        "- Variation 2: Digital FM / Sampling Hybrid (choose Vektor 7 DX7 [13], Clavier II Synclavier [14], Page IIx Fairlight CMI [16], OR Larus Default [0])\n"
+        "- Variation 3: Deep Cinematic Atmospheric (Clavier II / Solstice 80 / Helios 8 / Titan Xa / Model V Vocal [synth_model=11] / Larus Default Granular + FDN Hall + Shimmer)\n"
+        "- Variation 4: Boutique Experimental / Expressive (Nomad II S&H/Sync [synth_model=12] / Patchwerk 2600 / Viper 20 / Model V / Larus Default Physical Pluck + Formant/Comb or customLfo1)\n"
         "Return ONLY valid JSON with exact root key \"variations\": [ patchObj1, patchObj2, patchObj3, patchObj4 ], "
         "where each patchObj has {\"soundDesignPlan\", \"synth_model\", \"name\", \"description\", \"macroNames\", \"params\": {\"synth_model\": ..., ...}}!";
     generateSynthPatchAsync(prompt, {}, std::move(onStatusUpdate), std::move(onComplete));

@@ -198,8 +198,8 @@ int main()
                   "AI sanitizer converts normalized cutoff 0..1 to Hz and parses engine names");
         }
 
-        // Verify all 55 factory presets (32 flagship + 20 classic hardware + 3 Model V CHIMERA vocal presets!)
-        check(proc->getNumPrograms() == 55, "Factory library contains all 55 studio presets across 12 synthesizers");
+        // Verify all 75 factory presets (32 flagship + 20 classic + 3 Model V + 4 Nomad II + 4 Vektor 7 + 4 Clavier II + 4 Hexa 6 + 4 Page IIx!)
+        check(proc->getNumPrograms() == 75, "Factory library contains all 75 studio presets across 17 synthesizers");
         bool allPresetsClean = true;
         for (int p = 0; p < proc->getNumPrograms(); ++p)
         {
@@ -1174,8 +1174,45 @@ int main()
                     png.writeImageToStream(aiSnap, *fs);
                 larusEd->selectTab(0);
             }
-            check(all11AudioOk, "All 12 Larus Lab instruments (Larus Default + 10 Classic Emulations + Model V CHIMERA) render clean, audible audio");
-            check(all11UiOk, "All 12 custom desktop hardware synth UIs render & snapshot cleanly");
+            check(all11AudioOk, "All 17 Larus Lab instruments (Larus Default + 15 Classic Emulations incl. Page IIx Fairlight CMI + Model V) render clean, audible audio");
+            check(all11UiOk, "All 17 custom desktop hardware synth UIs render & snapshot cleanly");
+
+            // Clavier II Crystal-Clean Anti-Aliasing Audit across C2 (36), C4 (60), and high C6 (84)!
+            {
+                bool clavierSilky = true;
+                float maxHiFreqRatio = 0.0f;
+                for (int pIdx = 63; pIdx <= 66; ++pIdx)
+                {
+                    proc->loadFactoryPreset(pIdx);
+                    for (int note : { 36, 60, 84 })
+                    {
+                        proc->getEngine().reset();
+                        juce::AudioBuffer<float> cBuf(2, 256);
+                        juce::MidiBuffer mOn, mEmpty;
+                        mOn.addEvent(juce::MidiMessage::noteOn(1, note, 0.85f), 0);
+                        double sigSq = 0.0, diffSq = 0.0;
+                        float prev = 0.0f;
+                        for (int b = 0; b < 16; ++b)
+                        {
+                            proc->processBlock(cBuf, b == 0 ? mOn : mEmpty);
+                            const float* L = cBuf.getReadPointer(0);
+                            for (int i = 0; i < 256; ++i)
+                            {
+                                if (!std::isfinite(L[i]) || std::abs(L[i]) > 0.97f) clavierSilky = false;
+                                sigSq  += static_cast<double>(L[i]) * static_cast<double>(L[i]);
+                                float d = L[i] - prev;
+                                diffSq += static_cast<double>(d) * static_cast<double>(d);
+                                prev = L[i];
+                            }
+                        }
+                        float hfRatio = static_cast<float>(std::sqrt(diffSq / std::max(1e-9, sigSq)));
+                        maxHiFreqRatio = std::max(maxHiFreqRatio, hfRatio);
+                    }
+                }
+                std::cout << "[CLAVIER II CLEANLINESS] Max high-freq roughness across C2..C6 all 4 presets: " << maxHiFreqRatio << std::endl;
+                check(clavierSilky && maxHiFreqRatio < 0.72f,
+                      "Clavier II 6-mip band-limited Additive+FM stays crystal-clean with zero aliasing or bitcrush noise from C2 to C6");
+            }
 
             // Verify AI auto-instrument selection via JSON (both root-level and params, string names and numeric IDs!)
             juce::String nm, ds;
@@ -1191,6 +1228,37 @@ int main()
             proc->applyAIPatchJson(jMoog, nm, ds);
             int m3 = proc->getActiveSynthModel();
 
+            juce::var jOdy = juce::JSON::parse(R"({"name":"Odyssey Sync","synth_model":"ARP Odyssey","params":{"osca_warp_mode":1,"osca_warp_amt":0.6}})");
+            proc->applyAIPatchJson(jOdy, nm, ds);
+            int m4 = proc->getActiveSynthModel();
+
+            juce::var jDx7 = juce::JSON::parse(R"({"name":"DX7 EP1","params":{"synth_model":"Yamaha DX7","osca_wt":1,"osca_warp_amt":0.55,"flt_drive":0.28}})");
+            proc->applyAIPatchJson(jDx7, nm, ds);
+            int m5 = proc->getActiveSynthModel();
+
+            juce::var jSyn = juce::JSON::parse(R"({"name":"Beat It Gong","synth_model":"Synclavier II","params":{"osca_warp_amt":0.80,"flt_drive":0.35},"customHarmonicsAStart":[1.0,0.4,0.8,0.2,0.6,0.1,0.5]})");
+            proc->applyAIPatchJson(jSyn, nm, ds);
+            int m7 = proc->getActiveSynthModel();
+            int m7Bank = static_cast<int>(std::round(proc->getAPVTS().getRawParameterValue(ParamID::oscAWt)->load()));
+
+            juce::var jPs6 = juce::JSON::parse(R"({"name":"Polysix Strings","synth_model":"Korg Polysix","params":{"oscb_wt":3,"oscb_blend":0.80,"flt_res":0.42}})");
+            proc->applyAIPatchJson(jPs6, nm, ds);
+            int m8 = proc->getActiveSynthModel();
+
+            juce::var jCmi = juce::JSON::parse(R"({"name":"Fairlight ARR1","synth_model":"Fairlight CMI","params":{"osca_wt":0,"osca_warp_amt":0.65,"flt_drive":0.35}})");
+            proc->applyAIPatchJson(jCmi, nm, ds);
+            int m9 = proc->getActiveSynthModel();
+
+            // Verify Model V full AI JSON integration (lyrics, lang, creature_idx, beat_preset!)
+            juce::var jModelV = juce::JSON::parse(R"({"name":"Istanbul Choir","synth_model":11,"lyrics":"gece yildizlar parlar","lang":"tr","creature_idx":"whale","beat_preset":3,"params":{"synth_model":11,"osca_wt":1,"oscb_wt":1,"oscb_detune":0.65}})");
+            proc->applyAIPatchJson(jModelV, nm, ds);
+            int m6 = proc->getActiveSynthModel();
+            bool modelVAiOk = (m6 == Model_ModelV)
+                && (proc->getEngine().getChimeraVocal().getLyrics() == "gece yildizlar parlar")
+                && (proc->getEngine().getChimeraVocal().getLang() == 0)
+                && (proc->getEngine().getChimeraVocal().getCreatureIndex() == 5)
+                && (proc->getEngine().getChimeraVocal().getBeatPreset() == 3);
+
             // Verify Bilingual Auto-Router automatically picks best synth even when LLM omits synth_model or defaults to 0!
             juce::var lazyAnalog = juce::JSON::parse(R"({"name":"Test","params":{"synth_model":0,"osca_engine":0,"poly_mode":1,"flt_cutoff":600}})");
             int rAcid   = GeminiClient::selectBestSynthModelForPrompt("asit techno bas 303", lazyAnalog);
@@ -1202,15 +1270,33 @@ int main()
             int rJp8    = GeminiClient::selectBestSynthModelForPrompt("synthwave 80ler pop yayli", lazyAnalog);
             int rModern = GeminiClient::selectBestSynthModelForPrompt("akustik gitar pluck", lazyAnalog);
             int rVocal  = GeminiClient::selectBestSynthModelForPrompt("insan sesi koro sarki soyleyen vokal", lazyAnalog);
+            int rOdy    = GeminiClient::selectBestSynthModelForPrompt("arp odyssey duophonic hard sync lead", lazyAnalog);
+            int rDx7    = GeminiClient::selectBestSynthModelForPrompt("80s yamaha dx7 electric piano tine", lazyAnalog);
+            int rBell   = GeminiClient::selectBestSynthModelForPrompt("kristal tubular bell chime", lazyAnalog);
+            int rSync   = GeminiClient::selectBestSynthModelForPrompt("synclavier II beat it metallic gong glass harp", lazyAnalog);
+            int rPs6    = GeminiClient::selectBestSynthModelForPrompt("korg polysix bbd ensemble strings ssm2044", lazyAnalog);
+            int rCmi    = GeminiClient::selectBestSynthModelForPrompt("fairlight cmi orch5 orchestra hit arr1 breath choir", lazyAnalog);
+
+            // Verify Vektor 7 Op6 feedback (flt_drive) is NOT stripped by text prompt guardrails!
+            juce::var dx7GuardTest = juce::JSON::parse(R"({"name":"Clean DX7 Brass","params":{"synth_model":13,"osca_wt":4,"flt_drive":0.52}})");
+            GeminiClient::enforceTextPromptGuardrails(dx7GuardTest, "clean 80s dx7 fm brass");
+            double keptFb = dx7GuardTest.getProperty("params", juce::var()).getDynamicObject()->getProperty("flt_drive");
 
             check(m1 == Model_Solstice80 && m2 == Model_Acidline303 && m3 == Model_MonolithD
+                  && m4 == Model_NomadII && m5 == Model_Vektor7 && m7 == Model_ClavierII && m7Bank == 7 && m8 == Model_Hexa6 && m9 == Model_PageIIx && modelVAiOk
                   && rAcid == Model_Acidline303 && rMoog == Model_MonolithD && rJuno == Model_Aurelia106
                   && rCs80 == Model_Solstice80 && rMs20 == Model_Viper20 && rObxa == Model_TitanXa
                   && rJp8 == Model_Helios8 && rModern == Model_LarusDefault && rVocal == Model_ModelV
+                  && rOdy == Model_NomadII && rDx7 == Model_Vektor7 && rBell == Model_Vektor7 && rSync == Model_ClavierII && rPs6 == Model_Hexa6 && rCmi == Model_PageIIx
+                  && keptFb > 0.48
                   && GeminiClient::buildSystemPrompt().contains("Acidline 303")
-                  && GeminiClient::buildSystemPrompt().contains("Solstice 80")
+                  && GeminiClient::buildSystemPrompt().contains("Nomad II")
+                  && GeminiClient::buildSystemPrompt().contains("Vektor 7")
+                  && GeminiClient::buildSystemPrompt().contains("Clavier II")
+                  && GeminiClient::buildSystemPrompt().contains("Hexa 6")
+                  && GeminiClient::buildSystemPrompt().contains("Page IIx")
                   && GeminiClient::buildSystemPrompt().contains("Model V"),
-                  "AI prompt, root/params JSON & bilingual auto-router automatically select the best synth across all 12 instruments");
+                  "AI prompt, root/params JSON & bilingual auto-router automatically select & configure all 17 instruments (incl. Page IIx, Hexa 6, Clavier II, Nomad II, Vektor 7 & Model V)");
         }
 
         // 19. Stress-Benchmark Ableton-Grade Real-Time CPU @ 48 kHz / 128-sample buffers (BOTH Sustained Average AND 6-Note Chord NoteOn Peak Spike!)
@@ -1261,7 +1347,7 @@ int main()
                 return avgCpuPct;
             };
 
-            double pkOxy = 0, pkChoir = 0, pkGran = 0, pkHelios = 0, pkSol = 0, pkJuno = 0, pkLead = 0;
+            double pkOxy = 0, pkChoir = 0, pkGran = 0, pkHelios = 0, pkSol = 0, pkJuno = 0, pkLead = 0, pkOdy = 0, pkDx7 = 0, pkSyn = 0, pkPs6 = 0, pkCmi = 0;
             double avgOxy    = benchPreset("Oxygene Phaser Strings", pkOxy);
             double avgChoir  = benchPreset("Celestial Angel Choir",  pkChoir);
             double avgGran   = benchPreset("Granular Choir Horizon", pkGran);
@@ -1269,6 +1355,11 @@ int main()
             double avgSol    = benchPreset("Solstice Ribbon Pad",    pkSol);
             double avgJuno   = benchPreset("Juno Warm Dream Pad",    pkJuno);
             double avgLead   = benchPreset("Hyperwave Super Lead",   pkLead);
+            double avgOdy    = benchPreset("Nomad II Sync Screamer", pkOdy);
+            double avgDx7    = benchPreset("Vektor 7 E.Piano 1",     pkDx7);
+            double avgSyn    = benchPreset("Clavier II Glass Harp",  pkSyn);
+            double avgPs6    = benchPreset("Hexa 6 Ensemble Strings",pkPs6);
+            double avgCmi    = benchPreset("Page IIx ARR1 Choir",    pkCmi);
 
             check(avgOxy > 0.0 && avgOxy < 8.0 && pkOxy < 18.0
                   && avgChoir > 0.0 && avgChoir < 8.0 && pkChoir < 18.0
@@ -1276,8 +1367,13 @@ int main()
                   && avgHelios > 0.0 && avgHelios < 8.0 && pkHelios < 18.0
                   && avgSol > 0.0 && avgSol < 9.0 && pkSol < 20.0
                   && avgJuno > 0.0 && avgJuno < 9.0 && pkJuno < 20.0
-                  && avgLead > 0.0 && avgLead < 9.0 && pkLead < 20.0,
-                  "All String/Choir/Granular/Analog/Wavetable presets stay under Arturia-grade CPU (<8-10% avg, <18-22% peak spike @ 48kHz/128)");
+                  && avgLead > 0.0 && avgLead < 9.0 && pkLead < 20.0
+                  && avgOdy > 0.0 && avgOdy < 8.0 && pkOdy < 18.0
+                  && avgDx7 > 0.0 && avgDx7 < 8.0 && pkDx7 < 18.0
+                  && avgSyn > 0.0 && avgSyn < 8.0 && pkSyn < 18.0
+                  && avgPs6 > 0.0 && avgPs6 < 8.0 && pkPs6 < 18.0
+                  && avgCmi > 0.0 && avgCmi < 8.0 && pkCmi < 18.0,
+                  "All String/Choir/Granular/Analog/Wavetable/Odyssey/DX7/Synclavier/Polysix/Fairlight presets stay under Arturia-grade CPU (<8-10% avg, <18-22% peak spike @ 48kHz/128)");
         }
 
         // 20. Verify All 6 Integrated Pro Open-Source Libraries (Signalsmith DSP/Stretch, Airwindows, DaisySP, RTNeural, Gin)

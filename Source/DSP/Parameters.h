@@ -197,6 +197,11 @@ enum SynthModelId
     Model_Acidline303,      // Silver Acid Bassline Machine (TB-303 inspired)
     Model_Pulse101,         // Snappy Sub-Osc Mono Synth (SH-101 inspired)
     Model_ModelV,           // CHIMERA Physical Airway Vocal & Singing Synth (MIT Rust Core)
+    Model_NomadII,          // Duophonic Analog Lead & S&H Synth (ARP Odyssey Mk3 inspired)
+    Model_Vektor7,          // 6-Operator Digital FM Synthesizer (Yamaha DX7 inspired)
+    Model_ClavierII,        // 24-Harmonic Additive + FM Partial Timbre Synth (Synclavier II inspired)
+    Model_Hexa6,            // 6-Voice SSM2044 Analog Poly + MN3004 BBD Ensemble (Korg Polysix inspired)
+    Model_PageIIx,          // 8-Voice 8-Bit Variable-Rate Sampler + 32H Time-Spectral CRT Synth (Fairlight CMI IIx inspired)
     Model_Count
 };
 
@@ -214,7 +219,12 @@ inline juce::StringArray getSynthModelNames()
         "Viper 20",
         "Acidline 303",
         "Pulse 101",
-        "Model V"
+        "Model V",
+        "Nomad II",
+        "Vektor 7",
+        "Clavier II",
+        "Hexa 6",
+        "Page IIx"
     };
 }
 

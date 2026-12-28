@@ -17,9 +17,9 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
     setOpaque(true);
     setLookAndFeel(&lookAndFeel);
 
-    // --- Header Controls: Analog Lab 12-Synth Instrument Switcher ---
+    // --- Header Controls: Analog Lab 17-Synth Instrument Switcher ---
     synthModelBox.addItemList(getSynthModelNames(), 1);
-    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 12 Studio Synthesizers (or let Gemini AI auto-pick!)");
+    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 17 Studio Synthesizers (or let Gemini AI auto-pick!)");
     synthModelBox.onChange = [this]()
     {
         if (updatingSynthModelBox) return;
@@ -1051,7 +1051,7 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
 
     g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
     g.setColour(LarusColors::cyan);
-    g.drawText(curModel == 0 ? "STUDIO LAB  12-SYNTH" : getSynthModelProfile(curModel).badgeCode,
+    g.drawText(curModel == 0 ? "STUDIO LAB  17-SYNTH" : getSynthModelProfile(curModel).badgeCode,
                titleX + 1, titleY + 25, 114, 13, juce::Justification::centredLeft);
 
     // 4. Flush Recessed Smoked-Glass AI Command Console (melatonin_blur SIMD InnerShadow -> true recessed glass depth!)

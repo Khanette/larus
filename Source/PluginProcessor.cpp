@@ -300,10 +300,53 @@ bool LarusAudioProcessor::applyAIPatchJson(const juce::var& json, juce::String& 
     {
         if (getActiveSynthModel() == Model_ModelV)
         {
-            engine.getChimeraVocal().ensureInitialized();
+            auto& chimera = engine.getChimeraVocal();
+            chimera.ensureInitialized();
+
+            // 1. Optional language ("lang": 0=TR, 1=EN, 2=ES, 3=FI or "tr"/"en"/"es"/"fi")
+            int targetLang = chimera.getLang();
+            auto langVar = json.getProperty("lang", juce::var());
+            if (langVar.isInt() || langVar.isInt64() || langVar.isDouble())
+                targetLang = juce::jlimit(0, 3, static_cast<int>(std::round(static_cast<double>(langVar))));
+            else if (langVar.isString())
+            {
+                auto ls = langVar.toString().trim().toLowerCase();
+                if (ls.startsWith("tr") || ls.contains("turk")) targetLang = 0;
+                else if (ls.startsWith("en") || ls.contains("eng")) targetLang = 1;
+                else if (ls.startsWith("es") || ls.contains("span")) targetLang = 2;
+                else if (ls.startsWith("fi") || ls.contains("finn")) targetLang = 3;
+            }
+
+            // 2. Optional lyrics (Sing / Speak TTS modes)
             juce::String aiLyrics = json.getProperty("lyrics", "").toString().trim();
             if (aiLyrics.isNotEmpty())
-                engine.getChimeraVocal().setLyrics(aiLyrics, engine.getChimeraVocal().getLang());
+                chimera.setLyrics(aiLyrics, targetLang);
+            else if (langVar.isInt() || langVar.isInt64() || langVar.isDouble() || langVar.isString())
+                chimera.setLyrics(chimera.getLyrics(), targetLang);
+
+            // 3. Optional creature species (0=Songbird, 1=Seal, 2=Alligator, 3=Elephant, 4=Cat, 5=Whale)
+            auto crVar = json.getProperty("creature_idx", juce::var());
+            if (crVar.isVoid()) crVar = json.getProperty("creature", juce::var());
+            if (crVar.isInt() || crVar.isInt64() || crVar.isDouble())
+                chimera.setCreatureIndex(juce::jlimit(0, 5, static_cast<int>(std::round(static_cast<double>(crVar)))));
+            else if (crVar.isString())
+            {
+                auto cs = crVar.toString().trim().toLowerCase();
+                if (cs.contains("bird") || cs.contains("kus")) chimera.setCreatureIndex(0);
+                else if (cs.contains("seal") || cs.contains("fok")) chimera.setCreatureIndex(1);
+                else if (cs.contains("gator") || cs.contains("alli") || cs.contains("timsah")) chimera.setCreatureIndex(2);
+                else if (cs.contains("eleph") || cs.contains("fil")) chimera.setCreatureIndex(3);
+                else if (cs.contains("cat") || cs.contains("kedi") || cs.contains("meow")) chimera.setCreatureIndex(4);
+                else if (cs.contains("whale") || cs.contains("balina")) chimera.setCreatureIndex(5);
+            }
+
+            // 4. Optional beatbox pattern (0..6) & auto-stop beatbox if mode != 3
+            auto bpVar = json.getProperty("beat_preset", juce::var());
+            if (bpVar.isInt() || bpVar.isInt64() || bpVar.isDouble())
+                chimera.setBeatPreset(juce::jlimit(0, 6, static_cast<int>(std::round(static_cast<double>(bpVar)))));
+            int mvMode = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::oscAWt)->load(std::memory_order_relaxed)));
+            if (mvMode != 3 && chimera.isBeatPlaying())
+                chimera.setBeatPlaying(false);
         }
         // Apply AI-drawn Custom MSEG LFO curves (customLfo1 / customLfo2 / customLfo3) -> sets LFO shape to 8 (Custom Draw)!
         for (int l = 0; l < 3; ++l)

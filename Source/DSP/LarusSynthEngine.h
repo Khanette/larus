@@ -60,6 +60,12 @@ struct SynthVoice
     // Anti-click micro-crossfade state (eliminates pops on mono retrigger / voice steal!)
     float lastOutL = 0.0f;
     float lastOutR = 0.0f;
+    // Dedicated 6-Operator Yamaha DX7 / Synclavier / Polysix Voice State (zero alloc!)
+    std::array<float, 6> dx7Phase {};
+    float dx7Fb1 = 0.0f;
+    float dx7Fb2 = 0.0f;
+    // Dedicated Korg Polysix SSM2044 4-Pole +/-5V Nonlinear OTA Filter State (16 bytes!)
+    std::array<float, 4> ssm2044 {};
 };
 
 class LarusSynthEngine
@@ -278,6 +284,145 @@ private:
     mutable juce::SpinLock recFileLock;
     juce::File lastRecordedWav;
     ChimeraVocalBridge chimeraVocal;
+
+    // Dedicated Korg Polysix MN3004 3-Phase BBD Ensemble / Chorus / 6-Stage Analog Phaser (lazy-allocated: 0 bytes until Hexa 6 is used!)
+    struct PolysixBbdUnit
+    {
+        static constexpr int kBufSize = 2048;
+        std::vector<float> delayLine;
+        int writeIdx = 0;
+        float phSlow = 0.0f;
+        float phFast = 0.0f;
+        float bbdLpL = 0.0f;
+        float bbdLpR = 0.0f;
+        float apL[6] {};
+        float apR[6] {};
+        float phFbL = 0.0f;
+        float phFbR = 0.0f;
+
+        void reset()
+        {
+            std::fill(delayLine.begin(), delayLine.end(), 0.0f);
+            writeIdx = 0;
+            bbdLpL = bbdLpR = phFbL = phFbR = 0.0f;
+            for (int i = 0; i < 6; ++i) apL[i] = apR[i] = 0.0f;
+        }
+
+        void process(float* outL, float* outR, int numSamples, float sr, int mode, float speed01, float mix01)
+        {
+            if (mode <= 0 || mix01 <= 0.002f) return;
+            if (delayLine.empty())
+                delayLine.assign(static_cast<size_t>(kBufSize), 0.0f);
+
+            const float invSr = 1.0f / std::max(8000.0f, sr);
+            const auto& trig = FastTrigLUT::get();
+            const float wet = juce::jlimit(0.0f, 1.0f, mix01);
+            const float spd = juce::jlimit(0.0f, 1.0f, speed01);
+
+            if (mode == 2) // Authentic Polysix Liquid 6-Stage Analog Phaser!
+            {
+                const float rateHz = 0.12f + spd * spd * 3.8f;
+                const float dPh = rateHz * invSr;
+                const float fb = 0.42f + spd * 0.22f;
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float lfoL = 0.5f + 0.5f * trig.sin01(phSlow);
+                    const float lfoR = 0.5f + 0.5f * trig.sin01(phSlow + 0.25f - (phSlow >= 0.75f ? 1.0f : 0.0f));
+                    const float fL = 220.0f * std::pow(14.0f, lfoL);
+                    const float fR = 220.0f * std::pow(14.0f, lfoR);
+                    const float gL = std::min(0.88f, 3.14159265f * fL * invSr);
+                    const float gR = std::min(0.88f, 3.14159265f * fR * invSr);
+                    const float aL = (1.0f - gL) / (1.0f + gL);
+                    const float aR = (1.0f - gR) / (1.0f + gR);
+
+                    float xL = outL[i] + phFbL * fb;
+                    float xR = outR[i] + phFbR * fb;
+                    for (int s = 0; s < 6; ++s)
+                    {
+                        float yL = -aL * xL + apL[s]; apL[s] = xL + aL * yL; xL = yL;
+                        float yR = -aR * xR + apR[s]; apR[s] = xR + aR * yR; xR = yR;
+                    }
+                    phFbL = juce::jlimit(-1.2f, 1.2f, xL);
+                    phFbR = juce::jlimit(-1.2f, 1.2f, xR);
+                    outL[i] = outL[i] * (1.0f - 0.35f * wet) + xL * (0.55f * wet);
+                    outR[i] = outR[i] * (1.0f - 0.35f * wet) + xR * (0.55f * wet);
+
+                    phSlow += dPh;
+                    if (phSlow >= 1.0f) phSlow -= 1.0f;
+                }
+                return;
+            }
+
+            // MN3004 BBD Delay Engine (Mode 1 = Warm BBD Chorus | Mode 3 = Iconic 3-Phase 0/120/240 Dual-LFO BBD Ensemble!)
+            const bool isEnsemble = (mode >= 3);
+            const float slowHz = isEnsemble ? (0.42f + spd * 0.72f) : (0.20f + spd * 2.4f);
+            const float fastHz = 5.45f + spd * 1.15f;
+            const float dSlow = slowHz * invSr;
+            const float dFast = fastHz * invSr;
+            const float bbdAlpha = std::min(0.95f, 6.2831853f * 8400.0f * invSr); // Authentic MN3004 warm reconstruction LPF!
+            const float msToSamp = sr * 0.001f;
+            const float baseMs = isEnsemble ? 7.2f : 8.5f;
+            const float slowDepthMs = isEnsemble ? (2.6f + spd * 1.4f) : (1.8f + spd * 2.6f);
+            const float fastDepthMs = isEnsemble ? (0.42f + spd * 0.32f) : 0.0f;
+
+            auto readTap = [&](float delaySamp) noexcept -> float
+            {
+                float rPos = static_cast<float>(writeIdx) - delaySamp;
+                while (rPos < 0.0f) rPos += static_cast<float>(kBufSize);
+                int i0 = static_cast<int>(rPos) & (kBufSize - 1);
+                int i1 = (i0 + 1) & (kBufSize - 1);
+                float frac = rPos - std::floor(rPos);
+                return delayLine[static_cast<size_t>(i0)] + frac * (delayLine[static_cast<size_t>(i1)] - delayLine[static_cast<size_t>(i0)]);
+            };
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float dryL = outL[i];
+                const float dryR = outR[i];
+                delayLine[static_cast<size_t>(writeIdx)] = 0.5f * (dryL + dryR);
+
+                float wetL = 0.0f, wetR = 0.0f;
+                if (isEnsemble)
+                {
+                    // 3-Phase 0° / 120° / 240° Dual-LFO MN3004 BBD Taps (Korg Polysix / Solina Lush String Swirl!)
+                    const float p1 = phSlow + 0.3333333f; const float s1 = (p1 >= 1.0f) ? (p1 - 1.0f) : p1;
+                    const float p2 = phSlow + 0.6666667f; const float s2 = (p2 >= 1.0f) ? (p2 - 1.0f) : p2;
+                    const float f1 = phFast + 0.3333333f; const float q1 = (f1 >= 1.0f) ? (f1 - 1.0f) : f1;
+                    const float f2 = phFast + 0.6666667f; const float q2 = (f2 >= 1.0f) ? (f2 - 1.0f) : f2;
+
+                    const float d0 = (baseMs + trig.sin01(phSlow) * slowDepthMs + trig.sin01(phFast) * fastDepthMs) * msToSamp;
+                    const float d1 = (baseMs + trig.sin01(s1)     * slowDepthMs + trig.sin01(q1)     * fastDepthMs) * msToSamp;
+                    const float d2 = (baseMs + trig.sin01(s2)     * slowDepthMs + trig.sin01(q2)     * fastDepthMs) * msToSamp;
+
+                    const float t0 = readTap(d0);
+                    const float t1 = readTap(d1);
+                    const float t2 = readTap(d2);
+
+                    wetL = t0 * 0.62f + t1 * 0.42f + t2 * 0.14f;
+                    wetR = t2 * 0.62f + t1 * 0.42f + t0 * 0.14f;
+                }
+                else
+                {
+                    // Classic MN3004 Stereo BBD Chorus (quadrature 0° / 90° L/R taps!)
+                    const float pR = phSlow + 0.25f; const float sR = (pR >= 1.0f) ? (pR - 1.0f) : pR;
+                    wetL = readTap((baseMs + trig.sin01(phSlow) * slowDepthMs) * msToSamp);
+                    wetR = readTap((baseMs + trig.sin01(sR)     * slowDepthMs) * msToSamp);
+                }
+
+                // Authentic BBD warm anti-alias / reconstruction lowpass
+                bbdLpL += bbdAlpha * (wetL - bbdLpL);
+                bbdLpR += bbdAlpha * (wetR - bbdLpR);
+
+                outL[i] = dryL * (1.0f - 0.35f * wet) + bbdLpL * (0.68f * wet);
+                outR[i] = dryR * (1.0f - 0.35f * wet) + bbdLpR * (0.68f * wet);
+
+                writeIdx = (writeIdx + 1) & (kBufSize - 1);
+                phSlow += dSlow; if (phSlow >= 1.0f) phSlow -= 1.0f;
+                phFast += dFast; if (phFast >= 1.0f) phFast -= 1.0f;
+            }
+        }
+    };
+    PolysixBbdUnit polysixBbd;
 };
 
 } // namespace larus
