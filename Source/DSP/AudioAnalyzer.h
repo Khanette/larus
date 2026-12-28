@@ -1,5 +1,6 @@
 #pragma once
 #include "Parameters.h"
+#include "ProDSPModules.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_dsp/juce_dsp.h>
 #include <vector>
@@ -175,6 +176,25 @@ public:
 
         juce::AudioBuffer<float> buf(numCh, maxSamples);
         reader->read(&buf, 0, maxSamples, 0, true, true);
+
+        // Normalize sample rate via Voxengo r8brain 24-bit SRC to 44.1 kHz for consistent FFT/BACF precision!
+        constexpr double kAnalysisSr = 44100.0;
+        if (std::abs(sr - kAnalysisSr) > 1.0)
+        {
+            std::vector<float> resL, resR;
+            R8BrainResamplerHelper::resampleChannel(buf.getReadPointer(0), maxSamples, sr, kAnalysisSr, resL);
+            if (numCh > 1)
+                R8BrainResamplerHelper::resampleChannel(buf.getReadPointer(1), maxSamples, sr, kAnalysisSr, resR);
+            const int outLen = static_cast<int>(numCh > 1 ? std::min(resL.size(), resR.size()) : resL.size());
+            if (outLen >= 256)
+            {
+                juce::AudioBuffer<float> resBuf(numCh, outLen);
+                std::copy(resL.begin(), resL.begin() + outLen, resBuf.getWritePointer(0));
+                if (numCh > 1)
+                    std::copy(resR.begin(), resR.begin() + outLen, resBuf.getWritePointer(1));
+                return analyzeBuffer(resBuf, kAnalysisSr);
+            }
+        }
         return analyzeBuffer(buf, sr);
     }
 
@@ -289,9 +309,31 @@ public:
         // Tail reverb check (check if tail has noticeable stereo width & long fade)
         rep.hasReverbTail = (rep.releaseSec > 0.35f && rep.stereoWidth > 0.20f);
 
-        // 2. YIN Fundamental Pitch Detection (30 Hz .. 1800 Hz)
+        // 2. Hybrid Pitch Detection: Cycfi Q BACF (Bitstream Autocorrelation) + YIN Cross-Check (28..1800 Hz)!
         const int analysisCenter = juce::jlimit(0, n - 1, (peakFrame + std::min(6, activeFrames / 6)) * hop);
-        detectPitchYIN(mono, sampleRate, analysisCenter, rep.fundamentalHz, rep.pitchConfidence);
+        float yinHz = 0.0f, yinConf = 0.0f;
+        detectPitchYIN(mono, sampleRate, analysisCenter, yinHz, yinConf);
+
+        float bacfHz = 0.0f, bacfConf = 0.0f;
+        const int bacfStart = juce::jlimit(0, std::max(0, n - 512), onsetFrame * hop);
+        const int bacfLen   = std::min(n - bacfStart, static_cast<int>(sampleRate * 1.2));
+        bool hasBacf = CycfiPitchHelper::detectFundamentalBACF(mono.data() + bacfStart, bacfLen, sampleRate, bacfHz, bacfConf);
+
+        if (hasBacf && bacfConf >= 0.78f && (yinConf < 0.72f || std::abs(bacfHz - yinHz) / std::max(1.0f, bacfHz) < 0.08f))
+        {
+            rep.fundamentalHz   = bacfHz;
+            rep.pitchConfidence = std::max(bacfConf, yinConf);
+        }
+        else if (yinHz > 24.0f)
+        {
+            rep.fundamentalHz   = yinHz;
+            rep.pitchConfidence = yinConf;
+        }
+        else if (hasBacf)
+        {
+            rep.fundamentalHz   = bacfHz;
+            rep.pitchConfidence = bacfConf;
+        }
         if (rep.fundamentalHz > 24.0f)
         {
             float midiF = 69.0f + 12.0f * std::log2(rep.fundamentalHz / 440.0f);
@@ -631,20 +673,19 @@ private:
                                               int centerSample, float fundamentalHz)
     {
         SpectralStats st;
-        constexpr int fftOrder = 11; // 2048 samples (~21.5 Hz bin resolution @ 44.1kHz)
-        constexpr int fftSize  = 1 << fftOrder;
-        juce::dsp::FFT fft(fftOrder);
+        constexpr int fftSize  = 2048; // ~21.5 Hz bin resolution @ 44.1kHz via Signalsmith RealFFT!
 
-        std::vector<float> fftBuf(static_cast<size_t>(fftSize * 2), 0.0f);
+        std::vector<float> windowed(static_cast<size_t>(fftSize), 0.0f);
         int start = juce::jlimit(0, std::max(0, static_cast<int>(mono.size()) - fftSize), centerSample - fftSize / 2);
         int copyLen = std::min(fftSize, static_cast<int>(mono.size()) - start);
 
         for (int i = 0; i < copyLen; ++i)
         {
             float win = 0.5f * (1.0f - std::cos(6.2831853f * static_cast<float>(i) / static_cast<float>(fftSize - 1)));
-            fftBuf[static_cast<size_t>(i)] = mono[static_cast<size_t>(start + i)] * win;
+            windowed[static_cast<size_t>(i)] = mono[static_cast<size_t>(start + i)] * win;
         }
-        fft.performFrequencyOnlyForwardTransform(fftBuf.data());
+        std::vector<float> fftBuf;
+        SignalsmithSpectrumHelper::computeMagnitudeSpectrum(windowed.data(), fftSize, fftBuf);
 
         const int numBins = fftSize / 2;
         const float binHz = static_cast<float>(sr) / static_cast<float>(fftSize);

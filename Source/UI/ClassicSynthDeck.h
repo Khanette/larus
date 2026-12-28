@@ -57,6 +57,7 @@ public:
             slider.setDoubleClickReturnValue(true, p->convertFrom0to1(p->getDefaultValue()));
     }
 
+    void setLabelText(const juce::String& t) { labelText = t; repaint(); }
     void paint(juce::Graphics& g) override;
     void resized() override { slider.setBounds(getLocalBounds()); }
     void mouseDown(const juce::MouseEvent& e) override
@@ -100,6 +101,7 @@ public:
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
     }
 
+    void setLabelText(const juce::String& t) { labelText = t; repaint(); }
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent&) override
     {
@@ -150,6 +152,52 @@ private:
     float touchNorm = 0.5f;
 };
 
+// Larus Signature Photorealistic Interactive Sculpted Studio Lips Display for Model V (CHIMERA)!
+// Zero-lock, zero-idle-repaint (<0.15ms/frame active, 0% CPU at rest) living lip-sync to CHIMERA physics!
+class ChimeraAnatomyCRT : public juce::Component
+{
+public:
+    ChimeraAnatomyCRT(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef)
+        : apvts(apvtsRef), engine(engineRef)
+    {
+        setOpaque(true);
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        refreshFrame(true);
+    }
+
+    void refreshFrame(bool forceRepaint = false);
+
+    void paint(juce::Graphics& g) override;
+    void resized() override { bgCache = {}; }
+    void mouseDown(const juce::MouseEvent& e) override { dragging = true; applyDrag(e.position); }
+    void mouseDrag(const juce::MouseEvent& e) override { applyDrag(e.position); }
+    void mouseUp(const juce::MouseEvent&) override { dragging = false; repaint(); }
+
+private:
+    void rebuildBgCache();
+    void applyDrag(juce::Point<float> pt);
+
+    juce::AudioProcessorValueTreeState& apvts;
+    LarusSynthEngine& engine;
+    ChimeraLipStateC lipState {};
+    juce::Image bgCache;
+    bool dragging = false;
+
+    // Smoothly interpolated visual state (dirty-checked so idle repaint = 0% CPU!)
+    float smOpen    = 0.32f; // 0 = pressed shut, 1 = wide open AH
+    float smSpread  = 0.55f; // 0 = pursed OO kiss, 1 = wide smile EE
+    float smProt    = 0.25f; // lip cushion protrusion
+    float smTongueX = 0.45f;
+    float smTongueY = 0.38f;
+    float smEnergy  = 0.0f;
+    float smVoicing = 0.0f;
+    float wavePhase = 0.0f;
+    int   lastMode  = -1;
+    int   lastVoices = -1;
+    int   lastF0Bucket = -1;
+    juce::String lastLabel;
+};
+
 // Museum-Grade Photorealistic Desktop Hardware Deck for all 10 Legendary Classic Synth Emulations!
 class ClassicSynthDeck : public juce::Component
 {
@@ -158,6 +206,7 @@ public:
 
     void setSynthModel(int modelIdx);
     int getSynthModel() const noexcept { return currentModel; }
+    void refreshLiveTelemetry();
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -173,6 +222,13 @@ private:
     struct SwitchSlot
     {
         std::unique_ptr<VintageHardwareSwitch> sw;
+        juce::Rectangle<float> relBounds;
+    };
+
+    struct ComboSlot
+    {
+        std::unique_ptr<juce::ComboBox> box;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> att;
         juce::Rectangle<float> relBounds;
     };
 
@@ -196,16 +252,33 @@ private:
                    juce::Colour bodyCol, juce::Colour ledCol,
                    float rx, float ry, float rw, float rh,
                    std::function<bool()> stateGetter, std::function<void()> onClick);
+    void addCombo(const juce::String& paramId, const juce::StringArray& items,
+                  float rx, float ry, float rw, float rh);
     void setParamRaw(const juce::String& paramId, float rawVal);
     float getParamRaw(const juce::String& paramId) const;
+
+    struct ActionSlot
+    {
+        std::unique_ptr<VintageHardwareSwitch> btn;
+        juce::Rectangle<float> relBounds;
+        int modeGroup = -1; // -1=always visible, 0=Play/Sing/Speak, 3=Beatbox, 4=Creatures
+    };
+
+    void updateModelVContextualVisibility();
 
     juce::AudioProcessorValueTreeState& apvts;
     LarusSynthEngine& engine;
     int currentModel = Model_OracleV;
+    int lastModelVMode = -1;
 
     std::vector<ControlSlot> controls;
     std::vector<SwitchSlot> switches;
+    std::vector<ComboSlot> combos;
+    std::vector<ActionSlot> modelVActions;
     std::unique_ptr<ExpressiveRibbonStrip> ribbonStrip;
+    std::unique_ptr<ChimeraAnatomyCRT> anatomyCrt;
+    std::unique_ptr<juce::TextEditor> lyricsEdit;
+    std::unique_ptr<juce::ComboBox> beatPresetBox;
     juce::Rectangle<float> acidStripBounds;
     juce::Image faceCache;
 };

@@ -1,0 +1,20 @@
+[package]
+name = "chimera_ffi"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "C-ABI staticlib bridge for integrating CHIMERA physical-modeling vocal synth into Larus"
+
+[lib]
+name = "chimera_ffi"
+crate-type = ["staticlib"]
+
+[dependencies]
+chimera = { path = "../chimera-vocal-synth/crates/chimera" }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+panic = "unwind"
+debug = false

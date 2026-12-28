@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_audio_formats/juce_audio_formats.h>
+#include "ProDSPModules.h"
 #include <vector>
 #include <array>
 #include <memory>
@@ -70,25 +71,43 @@ public:
         auto& slotPtr = userSlots[static_cast<size_t>(s)][static_cast<size_t>(nextBuf)];
         if (!slotPtr) slotPtr = std::make_unique<GranularSampleBuffer>();
         auto& dst = *slotPtr;
-        dst.sampleRate = reader->sampleRate;
         dst.name = file.getFileNameWithoutExtension();
-        dst.left.resize(static_cast<size_t>(maxSamples));
-        dst.right.resize(static_cast<size_t>(maxSamples));
 
-        float peak = 0.001f;
         const float* srcL = tmp.getReadPointer(0);
         const float* srcR = (tmp.getNumChannels() > 1) ? tmp.getReadPointer(1) : srcL;
-        for (int i = 0; i < maxSamples; ++i)
+
+        // Zero-aliasing Voxengo r8brain 24-bit resample to canonical 44.1 kHz if sample rate differs!
+        constexpr double kCanonicalSr = 44100.0;
+        if (std::abs(reader->sampleRate - kCanonicalSr) > 1.0)
         {
-            dst.left[static_cast<size_t>(i)]  = srcL[i];
-            dst.right[static_cast<size_t>(i)] = srcR[i];
-            peak = std::max(peak, std::max(std::abs(srcL[i]), std::abs(srcR[i])));
+            R8BrainResamplerHelper::resampleChannel(srcL, maxSamples, reader->sampleRate, kCanonicalSr, dst.left);
+            if (tmp.getNumChannels() > 1)
+                R8BrainResamplerHelper::resampleChannel(srcR, maxSamples, reader->sampleRate, kCanonicalSr, dst.right);
+            else
+                dst.right = dst.left;
+            dst.sampleRate = kCanonicalSr;
         }
-        float norm = 0.90f / peak;
-        for (int i = 0; i < maxSamples; ++i)
+        else
         {
-            dst.left[static_cast<size_t>(i)]  *= norm;
-            dst.right[static_cast<size_t>(i)] *= norm;
+            dst.sampleRate = reader->sampleRate;
+            dst.left.assign(srcL, srcL + maxSamples);
+            dst.right.assign(srcR, srcR + maxSamples);
+        }
+
+        const size_t outLen = std::min(dst.left.size(), dst.right.size());
+        if (outLen < 64)
+            return false;
+        dst.left.resize(outLen);
+        dst.right.resize(outLen);
+
+        float peak = 0.001f;
+        for (size_t i = 0; i < outLen; ++i)
+            peak = std::max(peak, std::max(std::abs(dst.left[i]), std::abs(dst.right[i])));
+        float norm = 0.90f / peak;
+        for (size_t i = 0; i < outLen; ++i)
+        {
+            dst.left[i]  *= norm;
+            dst.right[i] *= norm;
         }
 
         activePtr[static_cast<size_t>(s)].store(slotPtr.get(), std::memory_order_release);

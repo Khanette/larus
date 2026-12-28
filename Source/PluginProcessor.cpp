@@ -255,6 +255,9 @@ void LarusAudioProcessor::selectSynthModel(int modelIndex, bool loadClassicInit)
     int clamped = juce::jlimit(0, static_cast<int>(Model_Count) - 1, modelIndex);
     pushUndoSnapshot();
 
+    if (clamped == Model_ModelV)
+        engine.getChimeraVocal().ensureInitialized();
+
     if (loadClassicInit)
     {
         // Reset cleanly & apply the authentic hardware init patch for this legendary synth!
@@ -295,6 +298,13 @@ bool LarusAudioProcessor::applyAIPatchJson(const juce::var& json, juce::String& 
     bool ok = FactoryPresets::applyFromJson(json, apvts, engine.getWavetableBank(), outName, outDesc, preserveExistingState);
     if (ok)
     {
+        if (getActiveSynthModel() == Model_ModelV)
+        {
+            engine.getChimeraVocal().ensureInitialized();
+            juce::String aiLyrics = json.getProperty("lyrics", "").toString().trim();
+            if (aiLyrics.isNotEmpty())
+                engine.getChimeraVocal().setLyrics(aiLyrics, engine.getChimeraVocal().getLang());
+        }
         // Apply AI-drawn Custom MSEG LFO curves (customLfo1 / customLfo2 / customLfo3) -> sets LFO shape to 8 (Custom Draw)!
         for (int l = 0; l < 3; ++l)
         {

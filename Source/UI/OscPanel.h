@@ -121,14 +121,54 @@ public:
             loadWavBtn.setVisible(isGran);
             wtBox.setVisible(!isGran);
 
+            auto setWtLabels = [&](const std::array<const char*, 10>& labels)
+            {
+                for (int i = 0; i < 10; ++i)
+                    wtBox.changeItemText(i + 1, labels[static_cast<size_t>(i)]);
+                wtBox.repaint();
+            };
+
             switch (eng)
             {
-                case Engine_Analog:    kWtPos->label.setText("WAVE", juce::dontSendNotification);   kWarpAmt->label.setText("WARP", juce::dontSendNotification); break;
-                case Engine_Wavetable: kWtPos->label.setText("WT POS", juce::dontSendNotification); kWarpAmt->label.setText("WARP", juce::dontSendNotification); break;
-                case Engine_FM:        kWtPos->label.setText("FM IDX", juce::dontSendNotification); kWarpAmt->label.setText("FM FB", juce::dontSendNotification); break;
-                case Engine_Physical:  kWtPos->label.setText("BRIGHT", juce::dontSendNotification); kWarpAmt->label.setText("PICK", juce::dontSendNotification); break;
-                case Engine_Additive:  kWtPos->label.setText("TILT", juce::dontSendNotification);   kWarpAmt->label.setText("ODD/EV", juce::dontSendNotification); break;
-                case Engine_Granular:  kWtPos->label.setText("SCAN", juce::dontSendNotification);   kWarpAmt->label.setText("GRAIN", juce::dontSendNotification); break;
+                case Engine_Analog:
+                    kWtPos->label.setText("WAVE", juce::dontSendNotification);
+                    kWarpAmt->label.setText("WARP", juce::dontSendNotification);
+                    setWtLabels({ "Basic / Ratio 1:1", "Analog / Ratio 2:1", "SuperSaw / Ratio 3:1", "FM Bell / Ratio 3.5:1",
+                                  "Formant / Ratio 1.41", "Reese / Ratio 0.5:1", "Chiptune / Ratio 4:1", "Glass / Ratio 7:1",
+                                  "AI Custom A", "AI Custom B" });
+                    break;
+                case Engine_Wavetable:
+                    kWtPos->label.setText("WT POS", juce::dontSendNotification);
+                    kWarpAmt->label.setText("WARP", juce::dontSendNotification);
+                    setWtLabels({ "Basic Shapes", "Analog Synthwave", "Hyper SuperSaw", "FM Metallic",
+                                  "Vocal Formant", "Reese Neuro", "Retro Chiptune", "Glass Pluck",
+                                  "AI Custom A", "AI Custom B" });
+                    break;
+                case Engine_FM:
+                    kWtPos->label.setText("FM IDX", juce::dontSendNotification);
+                    kWarpAmt->label.setText("FM FB", juce::dontSendNotification);
+                    setWtLabels({ "Ratio 1:1", "Ratio 2:1", "Ratio 3:1", "Ratio 3.5:1 Bell",
+                                  "Ratio 1.41 Metal", "Ratio 0.5:1 Sub", "Ratio 4:1", "Ratio 7:1 Tine",
+                                  "Ratio 1.5:1", "Ratio 2.5:1" });
+                    break;
+                case Engine_Physical:
+                    kWtPos->label.setText("BRIGHT", juce::dontSendNotification);
+                    kWarpAmt->label.setText("BODY", juce::dontSendNotification);
+                    setWtLabels({ "Acoustic Harp", "Nylon Guitar", "Steel String", "Kalimba Mallet",
+                                  "Warm Pluck", "Cello Pluck", "Sitar String", "Wood Marimba",
+                                  "Acoustic Harp", "Nylon Guitar" });
+                    break;
+                case Engine_Additive:
+                    kWtPos->label.setText("TILT", juce::dontSendNotification);
+                    kWarpAmt->label.setText("ODD/EV", juce::dontSendNotification);
+                    setWtLabels({ "Hammond Organ", "Warm Choir", "Glass Bell", "Symphonic Brass",
+                                  "Pure Flute", "Lush Strings", "Clarinet (Odd)", "Octave Shimmer",
+                                  "Hammond Organ", "Warm Choir" });
+                    break;
+                case Engine_Granular:
+                    kWtPos->label.setText("SCAN", juce::dontSendNotification);
+                    kWarpAmt->label.setText("GRAIN", juce::dontSendNotification);
+                    break;
             }
         }
     }

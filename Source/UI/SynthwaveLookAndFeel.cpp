@@ -1,5 +1,6 @@
 #include "SynthwaveLookAndFeel.h"
 #include "../DSP/SynthModelProfiles.h"
+#include <melatonin_blur/melatonin_blur.h>
 #include <cmath>
 
 namespace larus
@@ -280,7 +281,8 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
                     || activeSynthModel == Model_Solstice80
                     || activeSynthModel == Model_Aurelia106
                     || activeSynthModel == Model_TitanXa
-                    || activeSynthModel == Model_MonolithD);
+                    || activeSynthModel == Model_MonolithD
+                    || activeSynthModel == Model_ModelV);
     woodCheekTop = juce::Colour(prof.sideCheekHi);
     woodCheekBot = juce::Colour(prof.sideCheekLo);
 
@@ -306,9 +308,10 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
         screwMetal = juce::Colour(0xFFC2CAD6);
         keybedFelt = juce::Colour(0xFF2B3038);
     }
-    else if (activeSynthModel == Model_OracleV || activeSynthModel == Model_Solstice80 || activeSynthModel == Model_MonolithD)
+    else if (activeSynthModel == Model_OracleV || activeSynthModel == Model_Solstice80
+          || activeSynthModel == Model_MonolithD || activeSynthModel == Model_ModelV)
     {
-        // Walnut-cabinet classics (Prophet-5, CS-80, Minimoog): Warm satin anodized bronze-charcoal hardware bridge
+        // Walnut/rosewood-cabinet synths (Prophet-5, CS-80, Minimoog, Model V): Warm satin anodized bronze-charcoal bridge
         headerTop  = juce::Colour(0xFF24211E);
         headerBot  = juce::Colour(0xFF141210);
         deckTop    = juce::Colour(0xFF211E1B);
@@ -513,18 +516,16 @@ void SynthwaveLookAndFeel::drawThemeBackground(juce::Graphics& g, juce::Rectangl
 
     auto synthOuter = juce::Rectangle<float>(padX, padTop, w - padX * 2.0f, h - padTop - padBot);
 
-    // 2. DEEP 8-PASS GROUNDED PERSPECTIVE CAST SHADOW ON THE STUDIO DESK!
-    for (int s = 8; s >= 1; --s)
+    // 2. DEEP SIMD-ACCELERATED GROUNDED PERSPECTIVE CAST SHADOW ON THE STUDIO DESK (Sudara melatonin_blur)!
     {
-        float expandX = static_cast<float>(s) * 1.35f;
-        float dropY   = static_cast<float>(s) * 1.85f;
-        float alpha   = 0.10f + (9.0f - static_cast<float>(s)) * 0.065f;
-        g.setColour(juce::Colours::black.withAlpha(std::min(0.75f, alpha)));
-        g.fillRoundedRectangle(synthOuter.expanded(expandX, 0.5f).translated(0.0f, dropY), 7.0f + static_cast<float>(s) * 0.8f);
+        juce::Path chassisPath;
+        chassisPath.addRoundedRectangle(synthOuter, 7.0f);
+        melatonin::DropShadow deskShadow({
+            { juce::Colours::black.withAlpha(0.72f), 22, { 0, 12 }, 2 },
+            { juce::Colours::black.withAlpha(0.86f),  6, { 0,  3 }, 1 }
+        });
+        deskShadow.render(g, chassisPath);
     }
-    // Tight ambient-occlusion contact crease directly under bottom edge of hardware cabinet!
-    g.setColour(juce::Colours::black.withAlpha(0.88f));
-    g.fillRoundedRectangle(synthOuter.expanded(2.0f, 0.0f).translated(0.0f, 3.0f), 5.0f);
 
     // 3. MAIN METAL HARDWARE CHASSIS DECK (between left & right sculpted side cheeks)
     auto deckRect = juce::Rectangle<float>(padX + cheekW - 2.0f, padTop + 1.0f,
@@ -678,15 +679,21 @@ void SynthwaveLookAndFeel::drawModuleCard(juce::Graphics& g, juce::Rectangle<flo
     auto b = bounds.reduced(1.5f);
     float corner = LarusColors::isMatrixStyle ? 3.5f : (LarusColors::isCyberStyle ? 4.5f : 6.0f);
 
-    // 1. Physical recessed faceplate bay drop shadow + outer engraved bezel groove
-    g.setColour(juce::Colours::black.withAlpha(0.58f));
-    g.fillRoundedRectangle(b.translated(0.0f, 2.0f), corner);
+    // 1. Physical recessed faceplate bay SIMD drop shadow (Sudara melatonin_blur — cached once per card!)
+    juce::Path cardPath;
+    cardPath.addRoundedRectangle(b, corner);
+    melatonin::DropShadow cardDrop(juce::Colours::black.withAlpha(0.62f), 6, { 0, 2 }, 0);
+    cardDrop.render(g, cardPath);
 
     // 2. Brushed anodized module faceplate surface
     juce::ColourGradient grad(LarusColors::bgCard.brighter(0.04f), b.getTopLeft(),
                               LarusColors::bgPanel.darker(0.08f), b.getBottomLeft(), false);
     g.setGradientFill(grad);
-    g.fillRoundedRectangle(b, corner);
+    g.fillPath(cardPath);
+
+    // Subtle machined inner bevel shadow (recessed hardware depth!)
+    melatonin::InnerShadow cardInset(juce::Colours::black.withAlpha(0.34f), 4, { 0, 1 }, 0);
+    cardInset.render(g, cardPath);
 
     // Subtle horizontal brushed-aluminum micro-sheen inside module bay
     g.setColour(juce::Colours::white.withAlpha(0.018f));

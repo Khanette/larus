@@ -9,6 +9,7 @@
 #include "CustomLfoCurve.h"
 #include "ArpChordEngine.h"
 #include "FXRack.h"
+#include "ChimeraVocalBridge.h"
 #include <array>
 #include <atomic>
 
@@ -90,6 +91,9 @@ public:
 
     ArpChordEngine& getArpEngine() noexcept { return arpEngine; }
     const ArpChordEngine& getArpEngine() const noexcept { return arpEngine; }
+
+    ChimeraVocalBridge& getChimeraVocal() noexcept { return chimeraVocal; }
+    const ChimeraVocalBridge& getChimeraVocal() const noexcept { return chimeraVocal; }
 
     // Unified UI + MIDI 3D Wheel state (thread-safe, bidirectional!)
     void setUiPitchBend(float normMinus1To1) noexcept { livePitchBend.store(juce::jlimit(-1.0f, 1.0f, normMinus1To1), std::memory_order_relaxed); }
@@ -273,6 +277,7 @@ private:
     std::atomic<int> recWritePos { 0 };
     mutable juce::SpinLock recFileLock;
     juce::File lastRecordedWav;
+    ChimeraVocalBridge chimeraVocal;
 };
 
 } // namespace larus

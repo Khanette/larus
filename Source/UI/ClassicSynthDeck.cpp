@@ -449,6 +449,556 @@ void ExpressiveRibbonStrip::paint(juce::Graphics& g)
 }
 
 // ============================================================================
+// ChimeraAnatomyCRT — Larus Signature Photorealistic Sculpted Studio Lips
+// Ultra-lightweight (<0.15ms active, 0% CPU when idle — zero SpinLock, zero
+// constant refresh!) living lip-sync driven by CHIMERA's real vocal physics!
+// ============================================================================
+void ChimeraAnatomyCRT::rebuildBgCache()
+{
+    const int w = getWidth(), h = getHeight();
+    if (w <= 8 || h <= 8) return;
+
+    bgCache = juce::Image(juce::Image::RGB, w, h, true, juce::SoftwareImageType());
+    juce::Graphics g(bgCache);
+    auto b = juce::Rectangle<float>(0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h)).reduced(2.0f);
+
+    // 1. Machined Obsidian-Rosewood Recessed Studio Display Frame
+    g.setColour(juce::Colour(0xFF0A070B));
+    g.fillRoundedRectangle(b, 7.0f);
+
+    auto stage = b.reduced(4.0f);
+    // Warm overhead velvet-studio spotlight fading into deep obsidian-plum corners
+    juce::ColourGradient velvet(juce::Colour(0xFF281922), stage.getCentreX(), stage.getCentreY() - stage.getHeight() * 0.06f,
+                                juce::Colour(0xFF0A0609), stage.getX(), stage.getBottom(), true);
+    velvet.addColour(0.42, juce::Colour(0xFF1A1017));
+    velvet.addColour(0.78, juce::Colour(0xFF0F090D));
+    g.setGradientFill(velvet);
+    g.fillRoundedRectangle(stage, 5.0f);
+
+    // Subtle analog laboratory calibration scale ticks along left & right edges
+    g.setColour(juce::Colour(0xFFF2B654).withAlpha(0.11f));
+    for (int i = 1; i < 8; ++i)
+    {
+        float y = stage.getY() + 20.0f + (stage.getHeight() - 40.0f) * (static_cast<float>(i) / 8.0f);
+        float len = (i == 4) ? 10.0f : 5.5f;
+        g.drawHorizontalLine(static_cast<int>(y), stage.getX() + 6.0f, stage.getX() + 6.0f + len);
+        g.drawHorizontalLine(static_cast<int>(y), stage.getRight() - 6.0f - len, stage.getRight() - 6.0f);
+    }
+
+    // Subtle soft studio-glass overhead reflection + inner recessed bezel shadow
+    juce::ColourGradient topGlare(juce::Colours::white.withAlpha(0.06f), stage.getTopLeft(),
+                                  juce::Colours::transparentBlack, juce::Point<float>(stage.getX(), stage.getY() + 26.0f), false);
+    g.setGradientFill(topGlare);
+    g.fillRoundedRectangle(stage.withHeight(26.0f), 5.0f);
+
+    g.setColour(juce::Colours::black.withAlpha(0.55f));
+    g.drawRoundedRectangle(stage.reduced(0.5f), 5.0f, 1.5f);
+    g.setColour(juce::Colour(0xFF5A404D));
+    g.drawRoundedRectangle(b, 7.0f, 1.3f);
+}
+
+void ChimeraAnatomyCRT::refreshFrame(bool forceRepaint)
+{
+    // 100% LOCK-FREE read from audio thread's double-buffered lip telemetry (ZERO SpinLock contention!)
+    lipState = engine.getChimeraVocal().getLipStateLockFree();
+
+    const int mode = apvts.getRawParameterValue(ParamID::oscAWt)
+        ? juce::jlimit(0, 4, static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::oscAWt)->load()))) : 0;
+
+    float tgtOpen   = 0.30f;
+    float tgtSpread = 0.55f;
+    float tgtProt   = 0.25f;
+    float tgtTX     = 0.45f;
+    float tgtTY     = 0.38f;
+    float tgtEnergy = 0.0f;
+    float tgtVoice  = 0.0f;
+
+    if (lipState.active_voices > 0 || lipState.gate > 0.02f || lipState.out_rms > 0.002f)
+    {
+        // Live real-time physics from CHIMERA (Play / Sing / Speak / Beatbox / Creatures)!
+        // Combine lip_ap (captures B/P/M bilabial closures!) with jaw_open for natural lip-sync!
+        const float apNorm = std::clamp((lipState.lip_ap + 0.05f) / 1.75f, 0.0f, 1.0f);
+        tgtOpen   = std::clamp(apNorm * 0.72f + lipState.jaw_open * 0.34f, 0.0f, 1.0f);
+        if (lipState.lip_ap <= 0.06f) tgtOpen *= 0.12f; // Crisp bilabial seal on B / P / M!
+        tgtSpread = std::clamp(lipState.lip_width, 0.0f, 1.0f);
+        tgtProt   = std::clamp((lipState.lip_prot + 0.2f) / 1.5f, 0.0f, 1.0f);
+        tgtTX     = std::clamp(lipState.tongue_x, 0.0f, 1.0f);
+        tgtTY     = std::clamp(lipState.tongue_y, 0.0f, 1.0f);
+        tgtEnergy = std::clamp(lipState.out_rms * 3.4f, 0.0f, 1.0f);
+        tgtVoice  = std::clamp(lipState.voicing, 0.0f, 1.0f);
+    }
+    else
+    {
+        // At rest: smoothly preview user's current vowel/jaw/lip knobs (zero flicker, immediate response!)
+        const float jawK = apvts.getRawParameterValue(ParamID::oscADetune)  ? apvts.getRawParameterValue(ParamID::oscADetune)->load()  : 0.48f;
+        const float rndK = apvts.getRawParameterValue(ParamID::oscABlend)   ? apvts.getRawParameterValue(ParamID::oscABlend)->load()   : 0.25f;
+        const float txK  = apvts.getRawParameterValue(ParamID::oscAWtPos)   ? apvts.getRawParameterValue(ParamID::oscAWtPos)->load()   : 0.44f;
+        const float tyK  = apvts.getRawParameterValue(ParamID::oscAWarpAmt) ? apvts.getRawParameterValue(ParamID::oscAWarpAmt)->load() : 0.38f;
+        tgtOpen   = std::clamp(jawK * 0.88f, 0.05f, 0.95f);
+        tgtSpread = std::clamp(1.0f - rndK, 0.05f, 0.98f);
+        tgtProt   = std::clamp(rndK, 0.0f, 1.0f);
+        tgtTX     = std::clamp(txK, 0.0f, 1.0f);
+        tgtTY     = std::clamp(tyK, 0.0f, 1.0f);
+    }
+
+    const float alpha = dragging ? 0.58f : 0.36f;
+    const float prevOpen = smOpen, prevSpread = smSpread, prevProt = smProt;
+    const float prevTX = smTongueX, prevTY = smTongueY, prevEn = smEnergy;
+
+    smOpen    += (tgtOpen   - smOpen)    * alpha;
+    smSpread  += (tgtSpread - smSpread)  * alpha;
+    smProt    += (tgtProt   - smProt)    * alpha;
+    smTongueX += (tgtTX     - smTongueX) * alpha;
+    smTongueY += (tgtTY     - smTongueY) * alpha;
+    smEnergy  += (tgtEnergy - smEnergy)  * 0.42f;
+    smVoicing += (tgtVoice  - smVoicing) * 0.42f;
+    if (smEnergy < 0.0015f) smEnergy = 0.0f;
+
+    juce::String curLabel = juce::String::fromUTF8(reinterpret_cast<const char*>(lipState.active_label)).trim();
+    const int f0Bucket = static_cast<int>(std::round(lipState.f0_hz));
+
+    const bool moved = (std::abs(smOpen - prevOpen)     > 0.0015f)
+                    || (std::abs(smSpread - prevSpread) > 0.0015f)
+                    || (std::abs(smProt - prevProt)     > 0.0020f)
+                    || (std::abs(smTongueX - prevTX)    > 0.0025f)
+                    || (std::abs(smTongueY - prevTY)    > 0.0025f)
+                    || (std::abs(smEnergy - prevEn)     > 0.0020f)
+                    || (smEnergy > 0.002f)
+                    || (mode != lastMode)
+                    || (lipState.active_voices != lastVoices)
+                    || (f0Bucket != lastF0Bucket)
+                    || (curLabel != lastLabel);
+
+    if (smEnergy > 0.002f)
+        wavePhase = std::fmod(wavePhase + 0.22f, juce::MathConstants<float>::twoPi);
+
+    if (moved || forceRepaint)
+    {
+        lastMode     = mode;
+        lastVoices   = lipState.active_voices;
+        lastF0Bucket = f0Bucket;
+        lastLabel    = curLabel;
+        repaint();
+    }
+}
+
+void ChimeraAnatomyCRT::applyDrag(juce::Point<float> pt)
+{
+    auto stage = getLocalBounds().toFloat().reduced(16.0f, 22.0f);
+    const float nx = juce::jlimit(0.0f, 1.0f, (pt.x - stage.getX()) / std::max(1.0f, stage.getWidth()));
+    const float ny = juce::jlimit(0.0f, 1.0f, (pt.y - stage.getY()) / std::max(1.0f, stage.getHeight()));
+
+    // Horizontal drag: Left = pursed OO (round + back), Right = wide EE (spread + front)
+    // Vertical drag:   Up = closed mouth (high vowel),   Down = wide open AH (open jaw)
+    if (auto* pJaw = apvts.getParameter(ParamID::oscADetune))  pJaw->setValueNotifyingHost(ny);
+    if (auto* pRnd = apvts.getParameter(ParamID::oscABlend))   pRnd->setValueNotifyingHost(1.0f - nx);
+    if (auto* pTX  = apvts.getParameter(ParamID::oscAWtPos))   pTX->setValueNotifyingHost(nx);
+    if (auto* pTY  = apvts.getParameter(ParamID::oscAWarpAmt)) pTY->setValueNotifyingHost(1.0f - ny * 0.85f);
+
+    if (auto* mp = apvts.getParameter(ParamID::oscAWt))
+    {
+        if (static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::oscAWt)->load())) == 4)
+            mp->setValueNotifyingHost(mp->convertTo0to1(0.0f));
+    }
+    refreshFrame(true);
+}
+
+void ChimeraAnatomyCRT::paint(juce::Graphics& g)
+{
+    if (bgCache.isNull() || bgCache.getWidth() != getWidth() || bgCache.getHeight() != getHeight())
+        rebuildBgCache();
+    if (!bgCache.isNull())
+        g.drawImageAt(bgCache, 0, 0);
+
+    auto stage = getLocalBounds().toFloat().reduced(6.0f);
+    const float cx = stage.getCentreX();
+    const float cy = stage.getCentreY() + 2.0f;
+
+    const juce::Colour coral (0xFFFF5C72);
+    const juce::Colour gold  (0xFFF2B654);
+    const juce::Colour ivory (0xFFF6EFEA);
+
+    const int mode = apvts.getRawParameterValue(ParamID::oscAWt)
+        ? juce::jlimit(0, 4, static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::oscAWt)->load()))) : 0;
+
+    if (mode == 4 || lipState.is_creature != 0)
+    {
+        // Creatures Mode: Sleek Sculpted Bio-Acoustic Syrinx Iris (ultra-lightweight!)
+        const float maxR = std::min(stage.getWidth(), stage.getHeight()) * 0.34f;
+        const float pulse = maxR * (0.62f + 0.35f * smEnergy);
+
+        juce::ColourGradient halo(gold.withAlpha(0.24f + 0.32f * smEnergy), cx, cy,
+                                  juce::Colours::transparentBlack, cx + maxR * 1.35f, cy, true);
+        g.setGradientFill(halo);
+        g.fillEllipse(cx - maxR * 1.35f, cy - maxR * 1.35f, maxR * 2.7f, maxR * 2.7f);
+
+        for (int r = 0; r < 3; ++r)
+        {
+            float rr = pulse * (0.58f + static_cast<float>(r) * 0.24f);
+            g.setColour((r == 1 ? coral : gold).withAlpha(0.28f + 0.45f * smEnergy - static_cast<float>(r) * 0.08f));
+            g.drawEllipse(cx - rr, cy - rr, rr * 2.0f, rr * 2.0f, r == 0 ? 2.0f : 1.2f);
+        }
+        // Organic syrinx membrane waveform across center
+        juce::Path wave;
+        const float span = maxR * 1.7f;
+        for (int i = 0; i <= 36; ++i)
+        {
+            float u = static_cast<float>(i) / 36.0f;
+            float env = std::sin(u * juce::MathConstants<float>::pi);
+            float wx = cx - span * 0.5f + u * span;
+            float wy = cy + std::sin(u * 14.0f + wavePhase * 2.0f) * env * (6.0f + smEnergy * maxR * 0.55f);
+            if (i == 0) wave.startNewSubPath(wx, wy); else wave.lineTo(wx, wy);
+        }
+        g.setColour(gold.brighter(0.35f).withAlpha(0.90f));
+        g.strokePath(wave, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    else
+    {
+        // ====================================================================
+        // LARUS SIGNATURE PHOTOREALISTIC SCULPTED STUDIO LIPS (LIVE LIP-SYNC!)
+        // ====================================================================
+        const float minDim = std::min(stage.getWidth() * 0.56f, stage.getHeight() * 0.88f);
+        const float halfW  = minDim * (0.46f + 0.28f * smSpread - 0.11f * smProt);
+        const float gapH   = minDim * (0.015f + 0.34f * std::pow(smOpen, 1.12f)) * (0.86f + 0.24f * (1.0f - smSpread * 0.35f));
+        const float upThick = minDim * (0.145f + 0.045f * smProt) * (1.0f - 0.14f * smSpread);
+        const float loThick = minDim * (0.195f + 0.055f * smProt) * (1.0f - 0.10f * smSpread);
+
+        const float cornerY = cy + gapH * 0.04f - smSpread * minDim * 0.032f; // Subtle natural lift on EE smile
+        const float leftX   = cx - halfW;
+        const float rightX  = cx + halfW;
+        const float inTopY  = cy - gapH * 0.44f;
+        const float inBotY  = cy + gapH * 0.56f;
+        const float bowDipY = inTopY - upThick * 0.78f;
+        const float bowPkY  = inTopY - upThick * 1.12f;
+        const float loBotY  = inBotY + loThick * 1.05f;
+
+        // 1. Soft Studio-Lit Perioral Skin Vignette & Vocal Resonance Aura!
+        {
+            const float skinRx = halfW * 1.78f;
+            const float skinRy = std::max(minDim * 0.68f, (loBotY - bowPkY) * 1.38f);
+            juce::ColourGradient skinGlow(juce::Colour(0xFFE6BCA8).withAlpha(0.24f), cx, cy - minDim * 0.06f,
+                                          juce::Colours::transparentBlack, cx + skinRx, cy, true);
+            skinGlow.addColour(0.45, juce::Colour(0xFFC48B7B).withAlpha(0.12f));
+            skinGlow.addColour(0.78, juce::Colour(0xFF5A333A).withAlpha(0.04f));
+            g.setGradientFill(skinGlow);
+            g.fillEllipse(cx - skinRx, cy - skinRy, skinRx * 2.0f, skinRy * 2.0f);
+
+            // Soft warm vocal luminescence halo when singing/speaking!
+            if (smEnergy > 0.01f)
+            {
+                const float auraR = halfW * (1.25f + 0.35f * smEnergy);
+                juce::ColourGradient aura(coral.interpolatedWith(gold, smVoicing * 0.5f).withAlpha(0.28f * smEnergy), cx, cy,
+                                          juce::Colours::transparentBlack, cx + auraR, cy, true);
+                g.setGradientFill(aura);
+                g.fillEllipse(cx - auraR, cy - auraR * 0.72f, auraR * 2.0f, auraR * 1.44f);
+            }
+
+            // Soft Diffused Philtrum Dimple (100% feathered gradients — zero stiff lines!)
+            const float philTop = bowDipY - minDim * 0.22f;
+            const float philW   = halfW * 0.11f;
+            juce::ColourGradient philSh(juce::Colours::black.withAlpha(0.24f), cx, bowDipY - 2.0f,
+                                        juce::Colours::transparentBlack, cx, philTop, false);
+            g.setGradientFill(philSh);
+            g.fillEllipse(cx - philW, philTop, philW * 2.0f, bowDipY - philTop);
+
+            juce::ColourGradient philRidgeL(juce::Colour(0xFFFFE4D6).withAlpha(0.10f), cx - philW * 1.1f, bowPkY - minDim * 0.07f,
+                                            juce::Colours::transparentBlack, cx - philW * 2.4f, bowPkY - minDim * 0.07f, true);
+            g.setGradientFill(philRidgeL);
+            g.fillEllipse(cx - philW * 2.2f, philTop + 4.0f, philW * 1.8f, bowPkY - philTop);
+            juce::ColourGradient philRidgeR(juce::Colour(0xFFFFE4D6).withAlpha(0.10f), cx + philW * 1.1f, bowPkY - minDim * 0.07f,
+                                            juce::Colours::transparentBlack, cx + philW * 2.4f, bowPkY - minDim * 0.07f, true);
+            g.setGradientFill(philRidgeR);
+            g.fillEllipse(cx + philW * 0.4f, philTop + 4.0f, philW * 1.8f, bowPkY - philTop);
+
+            // Soft Grounded Mentolabial Shadow right beneath Lower Lip contour!
+            juce::ColourGradient chinSh(juce::Colours::black.withAlpha(0.42f), cx, loBotY - 1.0f,
+                                        juce::Colours::transparentBlack, cx, loBotY + minDim * 0.16f, false);
+            g.setGradientFill(chinSh);
+            g.fillEllipse(cx - halfW * 0.64f, loBotY - 5.0f, halfW * 1.28f, minDim * 0.18f);
+
+            juce::ColourGradient chinHi(juce::Colour(0xFFFFE2D4).withAlpha(0.09f), cx, loBotY + minDim * 0.16f,
+                                        juce::Colours::transparentBlack, cx + halfW * 0.52f, loBotY + minDim * 0.16f, true);
+            g.setGradientFill(chinHi);
+            g.fillEllipse(cx - halfW * 0.48f, loBotY + minDim * 0.09f, halfW * 0.96f, minDim * 0.14f);
+        }
+
+        // 2. Build Exact Anatomical Cubic Bezier Lip Contours (Inner Opening, Upper Lip, Lower Lip!)
+        juce::Path mouthCavity;
+        mouthCavity.startNewSubPath(leftX + halfW * 0.06f, cornerY);
+        mouthCavity.cubicTo(cx - halfW * 0.52f, inTopY + gapH * 0.06f,
+                            cx - halfW * 0.18f, inTopY,
+                            cx,                 inTopY + upThick * 0.10f); // Subtle central tubercle dip
+        mouthCavity.cubicTo(cx + halfW * 0.18f, inTopY,
+                            cx + halfW * 0.52f, inTopY + gapH * 0.06f,
+                            rightX - halfW * 0.06f, cornerY);
+        mouthCavity.cubicTo(cx + halfW * 0.55f, inBotY - gapH * 0.02f,
+                            cx + halfW * 0.24f, inBotY,
+                            cx,                 inBotY);
+        mouthCavity.cubicTo(cx - halfW * 0.24f, inBotY,
+                            cx - halfW * 0.55f, inBotY - gapH * 0.02f,
+                            leftX + halfW * 0.06f, cornerY);
+        mouthCavity.closeSubPath();
+
+        // Upper Lip Silhouette (Cupid's Bow M-Arch + Graceful Taper to Commissures)
+        juce::Path upperLip;
+        upperLip.startNewSubPath(leftX, cornerY);
+        upperLip.cubicTo(cx - halfW * 0.62f, cornerY - upThick * 0.42f,
+                         cx - halfW * 0.36f, bowPkY,
+                         cx - halfW * 0.19f, bowPkY);
+        upperLip.cubicTo(cx - halfW * 0.09f, bowPkY,
+                         cx - halfW * 0.05f, bowDipY,
+                         cx,                 bowDipY);
+        upperLip.cubicTo(cx + halfW * 0.05f, bowDipY,
+                         cx + halfW * 0.09f, bowPkY,
+                         cx + halfW * 0.19f, bowPkY);
+        upperLip.cubicTo(cx + halfW * 0.36f, bowPkY,
+                         cx + halfW * 0.62f, cornerY - upThick * 0.42f,
+                         rightX,             cornerY);
+        // Inner upper lip margin back to left corner
+        upperLip.cubicTo(cx + halfW * 0.52f, inTopY + gapH * 0.05f,
+                         cx + halfW * 0.18f, inTopY - 0.5f,
+                         cx,                 inTopY + upThick * 0.12f);
+        upperLip.cubicTo(cx - halfW * 0.18f, inTopY - 0.5f,
+                         cx - halfW * 0.52f, inTopY + gapH * 0.05f,
+                         leftX,              cornerY);
+        upperLip.closeSubPath();
+
+        // Lower Lip Silhouette (Plush Full Central Pillow Cushion)
+        juce::Path lowerLip;
+        lowerLip.startNewSubPath(leftX, cornerY);
+        lowerLip.cubicTo(cx - halfW * 0.54f, inBotY - gapH * 0.02f,
+                         cx - halfW * 0.24f, inBotY,
+                         cx,                 inBotY);
+        lowerLip.cubicTo(cx + halfW * 0.24f, inBotY,
+                         cx + halfW * 0.54f, inBotY - gapH * 0.02f,
+                         rightX,             cornerY);
+        lowerLip.cubicTo(cx + halfW * 0.72f, cornerY + loThick * 0.68f,
+                         cx + halfW * 0.42f, loBotY,
+                         cx,                 loBotY);
+        lowerLip.cubicTo(cx - halfW * 0.42f, loBotY,
+                         cx - halfW * 0.72f, cornerY + loThick * 0.68f,
+                         leftX,              cornerY);
+        lowerLip.closeSubPath();
+
+        // 3. Living Mouth Interior: Deep Oral Cavity, Recessed Ivory Teeth & Sculpted Tongue!
+        if (gapH > 1.8f)
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            g.reduceClipRegion(mouthCavity);
+
+            // Deep dark velvet oral cavity gradient
+            juce::ColourGradient cavG(juce::Colour(0xFF1E070D), cx, inTopY,
+                                      juce::Colour(0xFF070204), cx, cy + gapH * 0.10f, false);
+            cavG.addColour(0.75, juce::Colour(0xFF16050A));
+            g.setGradientFill(cavG);
+            g.fillPath(mouthCavity);
+
+            // Warm acoustic vocal glow deep inside the throat when sounding!
+            if (smEnergy > 0.01f)
+            {
+                juce::ColourGradient throatGlow(gold.interpolatedWith(coral, 0.55f).withAlpha(0.42f * smEnergy), cx, cy + gapH * 0.06f,
+                                                juce::Colours::transparentBlack, cx + halfW * 0.72f, cy, true);
+                g.setGradientFill(throatGlow);
+                g.fillPath(mouthCavity);
+            }
+
+            // Sculpted Tongue Cushion (rises with smTongueY, shifts subtly with smTongueX)
+            const float tngX = cx + (smTongueX - 0.5f) * halfW * 0.26f;
+            const float tngTop = inBotY - gapH * (0.28f + 0.34f * smTongueY);
+            juce::ColourGradient tngG(juce::Colour(0xFF9E3B4B).withAlpha(0.85f), tngX, tngTop,
+                                      juce::Colour(0xFF3E101A), tngX, inBotY + 8.0f, false);
+            g.setGradientFill(tngG);
+            g.fillEllipse(tngX - halfW * 0.62f, tngTop, halfW * 1.24f, gapH * 0.92f + 10.0f);
+            // Subtle central tongue median groove shadow
+            g.setColour(juce::Colours::black.withAlpha(0.22f));
+            g.drawLine(tngX, tngTop + 3.0f, tngX, inBotY, 1.5f);
+
+            // Natural Studio-Lit Recessed Upper Incisor Teeth Arch (organic curved edges + deep upper-lip shadow!)
+            const float teethW = halfW * 1.04f;
+            const float teethH = std::min(minDim * 0.132f, gapH * 0.48f + minDim * 0.042f);
+            const float teethTop = inTopY - minDim * 0.018f;
+            juce::Path upperTeeth;
+            // Individually sculpted softly rounded incisors (2 central incisors slightly longer, natural curved arch!)
+            static constexpr float kTLeft[6]  = { -0.50f, -0.34f, -0.175f,  0.00f,  0.175f,  0.34f };
+            static constexpr float kTRight[6] = { -0.34f, -0.175f, 0.00f,   0.175f, 0.34f,   0.50f };
+            static constexpr float kTLen[6]   = {  0.86f,  0.90f,  1.00f,   1.00f,  0.90f,   0.86f };
+            for (int ti = 0; ti < 6; ++ti)
+            {
+                float x0 = cx + kTLeft[ti] * teethW + 0.5f;
+                float x1 = cx + kTRight[ti] * teethW - 0.5f;
+                float th = teethH * kTLen[ti];
+                upperTeeth.addRoundedRectangle(x0, teethTop, std::max(2.0f, x1 - x0), th, 3.8f);
+            }
+
+            juce::ColourGradient toothG(juce::Colour(0xFF7B6B65), cx - teethW * 0.5f, teethTop + teethH * 0.5f,
+                                        juce::Colour(0xFF7B6B65), cx + teethW * 0.5f, teethTop + teethH * 0.5f, false);
+            toothG.addColour(0.20, juce::Colour(0xFFC4B6AC));
+            toothG.addColour(0.50, juce::Colour(0xFFE7DDD3));
+            toothG.addColour(0.80, juce::Colour(0xFFC4B6AC));
+            g.setGradientFill(toothG);
+            g.fillPath(upperTeeth);
+
+            // Lower Teeth Edge (subtly visible in shadow on wide open AH)
+            if (smOpen > 0.44f)
+            {
+                const float loToothW = halfW * 0.84f;
+                const float loToothH = minDim * 0.072f;
+                const float loToothY = inBotY - loToothH * 0.36f;
+                juce::ColourGradient ltG(juce::Colour(0xFF6B5C57), cx - loToothW * 0.5f, loToothY,
+                                         juce::Colour(0xFF6B5C57), cx + loToothW * 0.5f, loToothY, false);
+                ltG.addColour(0.50, juce::Colour(0xFFB5A8A0));
+                g.setGradientFill(ltG);
+                g.fillRoundedRectangle(cx - loToothW * 0.5f, loToothY, loToothW, loToothH, 3.2f);
+            }
+
+            // Realistic Deep Cast Shadow from Upper Lip falling across top of mouth interior & teeth!
+            juce::ColourGradient lipCast(juce::Colours::black.withAlpha(0.72f), cx, inTopY,
+                                         juce::Colours::transparentBlack, cx, inTopY + std::max(10.0f, gapH * 0.46f), false);
+            g.setGradientFill(lipCast);
+            g.fillRect(stage.getX(), inTopY - 2.0f, stage.getWidth(), std::max(12.0f, gapH * 0.48f));
+        }
+
+        // 4. Sculpted 3D Upper Lip Fill, Volume Shading, Micro-Creases & Cupid's Bow Rim Sheen!
+        {
+            juce::ColourGradient upGrad(juce::Colour(0xFFD66A7C), cx, bowPkY,
+                                        juce::Colour(0xFF561524), cx, inTopY + upThick * 0.16f, false);
+            upGrad.addColour(0.32, juce::Colour(0xFFB33E54));
+            upGrad.addColour(0.72, juce::Colour(0xFF852236));
+            g.setGradientFill(upGrad);
+            g.fillPath(upperLip);
+
+            // Lateral corner shading (wraps cylindrical 3D volume softly toward both corners!)
+            juce::Graphics::ScopedSaveState ss(g);
+            g.reduceClipRegion(upperLip);
+
+            juce::ColourGradient cornerShade(juce::Colour(0xFF3A0C16).withAlpha(0.62f), leftX, cornerY,
+                                             juce::Colour(0xFF3A0C16).withAlpha(0.62f), rightX, cornerY, false);
+            cornerShade.addColour(0.26, juce::Colours::transparentBlack);
+            cornerShade.addColour(0.74, juce::Colours::transparentBlack);
+            g.setGradientFill(cornerShade);
+            g.fillPath(upperLip);
+
+            // Plump central tubercle warm highlight pearl
+            juce::ColourGradient tubHi(juce::Colour(0xFFFFB8C4).withAlpha(0.30f), cx, inTopY - upThick * 0.32f,
+                                       juce::Colours::transparentBlack, cx + halfW * 0.24f, inTopY - upThick * 0.32f, true);
+            g.setGradientFill(tubHi);
+            g.fillEllipse(cx - halfW * 0.24f, inTopY - upThick * 0.56f, halfW * 0.48f, upThick * 0.52f);
+
+            // Delicate organic vertical upper-lip micro-creases
+            for (int i = -4; i <= 4; ++i)
+            {
+                float frac = static_cast<float>(i) * 0.15f;
+                float lx = cx + frac * halfW;
+                g.setColour(juce::Colour(0xFF3F0E19).withAlpha(0.16f));
+                g.drawLine(lx, bowPkY + 3.0f, lx - frac * 5.0f, inTopY + 3.0f, 0.9f);
+            }
+        }
+
+        // Soft feathered Cupid's bow vermilion rim sheen (tightly hugging the M-crest!)
+        {
+            juce::Path bowRim;
+            bowRim.startNewSubPath(cx - halfW * 0.24f, bowPkY + 1.4f);
+            bowRim.cubicTo(cx - halfW * 0.18f, bowPkY - 0.2f, cx - halfW * 0.07f, bowDipY + 0.6f, cx, bowDipY + 0.6f);
+            bowRim.cubicTo(cx + halfW * 0.07f, bowDipY + 0.6f, cx + halfW * 0.18f, bowPkY - 0.2f, cx + halfW * 0.24f, bowPkY + 1.4f);
+            g.setColour(juce::Colour(0xFFFFDCE2).withAlpha(0.32f));
+            g.strokePath(bowRim, juce::PathStrokeType(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(juce::Colour(0xFFFFEDF0).withAlpha(0.38f));
+            g.strokePath(bowRim, juce::PathStrokeType(0.9f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+        // 5. Sculpted 3D Lower Lip Fill, Plush Cushion Volume, Micro-Creases & Studio Softbox Specular Sheen!
+        {
+            juce::ColourGradient loGrad(juce::Colour(0xFF6B1A2D), cx, inBotY,
+                                        juce::Colour(0xFF691A2B), cx, loBotY, false);
+            loGrad.addColour(0.28, juce::Colour(0xFFC84A60));
+            loGrad.addColour(0.56, juce::Colour(0xFFDF6478)); // Brightest plush studio-lit cushion!
+            loGrad.addColour(0.84, juce::Colour(0xFF9C2C42));
+            g.setGradientFill(loGrad);
+            g.fillPath(lowerLip);
+
+            juce::Graphics::ScopedSaveState ss(g);
+            g.reduceClipRegion(lowerLip);
+
+            // Cylindrical corner falloff shadow
+            juce::ColourGradient cornerShade(juce::Colour(0xFF320A13).withAlpha(0.68f), leftX, cornerY,
+                                             juce::Colour(0xFF320A13).withAlpha(0.68f), rightX, cornerY, false);
+            cornerShade.addColour(0.24, juce::Colours::transparentBlack);
+            cornerShade.addColour(0.76, juce::Colours::transparentBlack);
+            g.setGradientFill(cornerShade);
+            g.fillPath(lowerLip);
+
+            // Organic vertical lower-lip micro-creases (subtle photographic texture!)
+            for (int i = -5; i <= 5; ++i)
+            {
+                float frac = static_cast<float>(i) * 0.135f;
+                float lx = cx + frac * halfW;
+                g.setColour(juce::Colour(0xFF420E1A).withAlpha(0.15f));
+                g.drawLine(lx, inBotY + 1.0f, lx + frac * 6.0f, loBotY - 2.0f, 0.95f);
+                g.setColour(juce::Colour(0xFFFFC9D2).withAlpha(0.08f));
+                g.drawLine(lx + 1.2f, inBotY + 3.0f, lx + frac * 6.0f + 1.2f, loBotY - 4.0f, 0.8f);
+            }
+
+            // Organic Asymmetric Studio Softbox Specular Moisture Sheen on Plush Lower Cushion!
+            const float shY = inBotY + loThick * 0.42f;
+            const float shW = halfW * 0.42f;
+            const float shH = loThick * 0.30f;
+            juce::ColourGradient specMain(juce::Colour(0xFFFFEDF0).withAlpha(0.42f), cx - halfW * 0.14f, shY,
+                                          juce::Colours::transparentBlack, cx - halfW * 0.14f + shW * 0.60f, shY, true);
+            g.setGradientFill(specMain);
+            g.fillEllipse(cx - halfW * 0.14f - shW * 0.58f, shY - shH * 0.52f, shW * 1.16f, shH);
+
+            juce::ColourGradient specSec(juce::Colour(0xFFFFE6EA).withAlpha(0.30f), cx + halfW * 0.19f, shY + 1.0f,
+                                         juce::Colours::transparentBlack, cx + halfW * 0.19f + shW * 0.44f, shY + 1.0f, true);
+            g.setGradientFill(specSec);
+            g.fillEllipse(cx + halfW * 0.19f - shW * 0.44f, shY - shH * 0.40f, shW * 0.88f, shH * 0.84f);
+
+            // Subtle feathered studio catchlight streaks along lower lip curve
+            g.setColour(juce::Colours::white.withAlpha(0.28f));
+            g.fillEllipse(cx - halfW * 0.22f, shY - 2.2f, halfW * 0.14f, 2.6f);
+            g.setColour(juce::Colours::white.withAlpha(0.20f));
+            g.fillEllipse(cx + halfW * 0.11f, shY - 1.2f, halfW * 0.11f, 2.2f);
+        }
+
+        // 6. Soft Commissure Corner Dimples & Lip Parting Line (crisp seal when closed!)
+        g.setColour(juce::Colour(0xFF28070F).withAlpha(0.75f));
+        g.fillEllipse(leftX - 2.2f,  cornerY - 1.6f, 4.4f, 3.2f);
+        g.fillEllipse(rightX - 2.2f, cornerY - 1.6f, 4.4f, 3.2f);
+
+        if (gapH < 4.5f)
+        {
+            juce::Path sealLine;
+            sealLine.startNewSubPath(leftX + 1.0f, cornerY);
+            sealLine.cubicTo(cx - halfW * 0.32f, cy + 1.2f, cx + halfW * 0.32f, cy + 1.2f, rightX - 1.0f, cornerY);
+            g.setColour(juce::Colour(0xFF24060D).withAlpha(0.88f * (1.0f - gapH / 4.5f)));
+            g.strokePath(sealLine, juce::PathStrokeType(1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+    }
+
+    // 7. Crisp Studio HUD Readouts (Top & Bottom — clean, zero clutter!)
+    auto topHud = stage.withHeight(16.0f).reduced(8.0f, 1.0f);
+    g.setFont(juce::FontOptions(8.8f, juce::Font::bold));
+    g.setColour(gold.withAlpha(0.90f));
+    juce::String leftHud = (lipState.f0_hz > 20.0f)
+        ? ("F0: " + juce::String(lipState.f0_hz, 1) + " Hz  |  VOICES: " + juce::String(lipState.active_voices))
+        : ("CHIMERA VOCAL ENGINE  |  VOICES: " + juce::String(lipState.active_voices));
+    g.drawText(leftHud, topHud, juce::Justification::centredLeft);
+
+    juce::String lblStr = juce::String::fromUTF8(reinterpret_cast<const char*>(lipState.active_label)).trim();
+    if (lblStr.isEmpty())
+    {
+        static const char* kModeNames[5] = { "PLAY LIPS", "SING LYRICS", "SPEAK TTS", "BEATBOX", "CREATURES" };
+        lblStr = kModeNames[mode];
+    }
+    g.setColour(coral.brighter(0.25f));
+    g.drawText("[ " + lblStr.toUpperCase() + " ]", topHud, juce::Justification::centredRight);
+
+    g.setColour(ivory.withAlpha(0.50f));
+    g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+    g.drawText("DRAG LIPS: HORIZONTAL = SPREAD/ROUND  |  VERTICAL = OPEN/CLOSE",
+               stage.withTop(stage.getBottom() - 14.0f), juce::Justification::centred);
+}
+
+// ============================================================================
 // ClassicSynthDeck (All 10 Museum-Grade Photorealistic Desktop Synths!)
 // ============================================================================
 ClassicSynthDeck::ClassicSynthDeck(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef)
@@ -495,9 +1045,20 @@ void ClassicSynthDeck::addSwitch(const juce::String& lbl, VintageHardwareSwitch:
     switches.push_back({ std::move(s), { rx, ry, rw, rh } });
 }
 
+void ClassicSynthDeck::addCombo(const juce::String& paramId, const juce::StringArray& items,
+                                float rx, float ry, float rw, float rh)
+{
+    auto cb = std::make_unique<juce::ComboBox>();
+    cb->addItemList(items, 1);
+    cb->setJustificationType(juce::Justification::centredLeft);
+    addAndMakeVisible(*cb);
+    auto att = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(apvts, paramId, *cb);
+    combos.push_back({ std::move(cb), std::move(att), { rx, ry, rw, rh } });
+}
+
 void ClassicSynthDeck::setSynthModel(int modelIdx)
 {
-    currentModel = juce::jlimit(static_cast<int>(Model_OracleV), static_cast<int>(Model_Pulse101), modelIdx);
+    currentModel = juce::jlimit(static_cast<int>(Model_OracleV), static_cast<int>(Model_Count) - 1, modelIdx);
     rebuildControlsForModel();
     faceCache = {};
     resized();
@@ -508,7 +1069,13 @@ void ClassicSynthDeck::rebuildControlsForModel()
 {
     controls.clear();
     switches.clear();
+    combos.clear();
+    modelVActions.clear();
     ribbonStrip.reset();
+    anatomyCrt.reset();
+    lyricsEdit.reset();
+    beatPresetBox.reset();
+    lastModelVMode = -1;
     acidStripBounds = {};
 
     const auto& prof = getSynthModelProfile(currentModel);
@@ -912,6 +1479,229 @@ void ClassicSynthDeck::rebuildControlsForModel()
                 [this]() { setParamRaw(ParamID::subOn, 1.0f); setParamRaw(ParamID::subOct, -2.0f); });
             break;
         }
+
+        case Model_ModelV: // Model V — Full CHIMERA Analog Hardware Console + Live Physical CRT Vocal Tract!
+        {
+            const juce::Colour plumBtn(0xFF3A2C38);
+            const juce::Colour darkBtn(0xFF2E232D);
+
+            auto addAct = [&](const juce::String& lbl, juce::Colour bodyC, juce::Colour ledC,
+                              float rx, float ry, float rw, float rh, int grp,
+                              std::function<bool()> getter, std::function<void()> click)
+            {
+                auto b = std::make_unique<VintageHardwareSwitch>(
+                    lbl, Sw::ChicletRoland, bodyC, ledC, juce::Colour(prof.silkscreenText),
+                    std::move(getter), std::move(click));
+                addAndMakeVisible(*b);
+                modelVActions.push_back({ std::move(b), { rx, ry, rw, rh }, grp });
+            };
+
+            // LEFT 43%: Live Analog CRT Physical Vocal Tract Anatomy Display + Quick Calibrated Vowel Strip!
+            anatomyCrt = std::make_unique<ChimeraAnatomyCRT>(apvts, engine);
+            addAndMakeVisible(*anatomyCrt);
+
+            struct VowelPreset { const char* name; float tx, ty, jaw, lip; };
+            static constexpr VowelPreset kV[6] = {
+                { "EE [i]", 0.86f, 0.88f, 0.24f, 0.10f },
+                { "EH [e]", 0.78f, 0.56f, 0.44f, 0.16f },
+                { "AH [a]", 0.44f, 0.18f, 0.76f, 0.22f },
+                { "OH [o]", 0.18f, 0.50f, 0.54f, 0.72f },
+                { "OO [u]", 0.14f, 0.86f, 0.28f, 0.90f },
+                { "UH [@]", 0.50f, 0.46f, 0.42f, 0.35f }
+            };
+            for (int vi = 0; vi < 6; ++vi)
+            {
+                const auto vp = kV[vi];
+                addAct(vp.name, darkBtn, pri, 0.022f + static_cast<float>(vi) * 0.069f, 0.765f, 0.067f, 0.068f, -1,
+                    [this, vp]() {
+                        return std::abs(getParamRaw(ParamID::oscAWtPos) - vp.tx) < 0.09f
+                            && std::abs(getParamRaw(ParamID::oscAWarpAmt) - vp.ty) < 0.09f;
+                    },
+                    [this, vp]() {
+                        setParamRaw(ParamID::oscAWt, 0.0f);
+                        setParamRaw(ParamID::oscAWtPos, vp.tx);
+                        setParamRaw(ParamID::oscAWarpAmt, vp.ty);
+                        setParamRaw(ParamID::oscADetune, vp.jaw);
+                        setParamRaw(ParamID::oscABlend, vp.lip);
+                        updateModelVContextualVisibility();
+                        if (anatomyCrt) anatomyCrt->refreshFrame();
+                    });
+            }
+
+            // RIGHT TOP: 5 CHIMERA Hardware Mode Selectors (PLAY / SING / SPEAK / BEATBOX / CREATURES)!
+            static const char* kModeBtns[5] = { "PLAY", "SING", "SPEAK", "BEATBOX", "CREATURES" };
+            for (int m = 0; m < 5; ++m)
+            {
+                addAct(kModeBtns[m], plumBtn, (m % 2 == 0) ? pri : gold,
+                    0.460f + static_cast<float>(m) * 0.104f, 0.198f, 0.100f, 0.072f, -1,
+                    [this, m]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == m; },
+                    [this, m]() {
+                        setParamRaw(ParamID::oscAWt, static_cast<float>(m));
+                        if (m != 3) engine.getChimeraVocal().setBeatPlaying(false);
+                        updateModelVContextualVisibility();
+                        if (anatomyCrt) anatomyCrt->refreshFrame();
+                    });
+            }
+
+            // CONTEXT GROUP 0 (PLAY / SING / SPEAK): Live Text Box + Language (TR/EN/ES/FI) + SPEAK NOW!
+            lyricsEdit = std::make_unique<juce::TextEditor>();
+            lyricsEdit->setMultiLine(false);
+            lyricsEdit->setReturnKeyStartsNewLine(false);
+            lyricsEdit->setTextToShowWhenEmpty("Type Turkish/English lyrics or speech (Enter to Speak)...", juce::Colour(0xFF907E90));
+            lyricsEdit->setText(engine.getChimeraVocal().getLyrics(), juce::dontSendNotification);
+            lyricsEdit->onTextChange = [this]()
+            {
+                if (lyricsEdit)
+                    engine.getChimeraVocal().setLyrics(lyricsEdit->getText(), engine.getChimeraVocal().getLang());
+            };
+            lyricsEdit->onReturnKey = [this]()
+            {
+                if (lyricsEdit)
+                    engine.getChimeraVocal().setLyrics(lyricsEdit->getText(), engine.getChimeraVocal().getLang());
+                int curM = static_cast<int>(std::round(getParamRaw(ParamID::oscAWt)));
+                if (curM != 1)
+                {
+                    setParamRaw(ParamID::oscAWt, 2.0f); // Switch to Speak & say immediately!
+                    engine.getChimeraVocal().speakNow(1.0);
+                    updateModelVContextualVisibility();
+                }
+            };
+            addAndMakeVisible(*lyricsEdit);
+
+            static const char* kLangNames[4] = { "LANG: TR", "LANG: EN", "LANG: ES", "LANG: FI" };
+            addAct(kLangNames[std::clamp(engine.getChimeraVocal().getLang(), 0, 3)],
+                plumBtn, gold, 0.768f, 0.285f, 0.098f, 0.074f, 0,
+                [this]() { return true; },
+                [this]() {
+                    int nl = (engine.getChimeraVocal().getLang() + 1) % 4;
+                    engine.getChimeraVocal().setLyrics(lyricsEdit ? lyricsEdit->getText() : engine.getChimeraVocal().getLyrics(), nl);
+                    for (auto& a : modelVActions)
+                        if (a.modeGroup == 0 && a.relBounds.getX() > 0.75f && a.relBounds.getX() < 0.80f)
+                            a.btn->setLabelText(kLangNames[nl]);
+                });
+            addAct("SPEAK NOW", juce::Colour(0xFF5A2530), pri, 0.870f, 0.285f, 0.106f, 0.074f, 0,
+                []() { return false; },
+                [this]() {
+                    if (lyricsEdit)
+                        engine.getChimeraVocal().setLyrics(lyricsEdit->getText(), engine.getChimeraVocal().getLang());
+                    setParamRaw(ParamID::oscAWt, 2.0f);
+                    engine.getChimeraVocal().speakNow(1.0);
+                    updateModelVContextualVisibility();
+                });
+
+            // Quick Demo Phrase / Lyric Preset chips in Group 0 (row 2 at y=0.365)
+            addAct("TR MERHABA", darkBtn, mint, 0.460f, 0.364f, 0.125f, 0.056f, 0, []() { return false; },
+                [this]() {
+                    const juce::String txt = "merhaba larus, sesin harika geliyor";
+                    if (lyricsEdit) lyricsEdit->setText(txt, false);
+                    engine.getChimeraVocal().setLyrics(txt, 0);
+                });
+            addAct("EN CHIMERA", darkBtn, sky, 0.590f, 0.364f, 0.125f, 0.056f, 0, []() { return false; },
+                [this]() {
+                    const juce::String txt = "hello there, I am a voice made of air";
+                    if (lyricsEdit) lyricsEdit->setText(txt, false);
+                    engine.getChimeraVocal().setLyrics(txt, 1);
+                });
+            addAct("OPERA LA-AH", darkBtn, gold, 0.720f, 0.364f, 0.125f, 0.056f, 0, []() { return false; },
+                [this]() {
+                    const juce::String txt = "la ~ ah ~ oh ~ eh ~ oo ~";
+                    if (lyricsEdit) lyricsEdit->setText(txt, false);
+                    engine.getChimeraVocal().setLyrics(txt, 0);
+                });
+            addAct("WHISPER", darkBtn, pri, 0.850f, 0.364f, 0.126f, 0.056f, 0,
+                [this]() { return getParamRaw(ParamID::oscBOn) < 0.5f; },
+                [this]() { setParamRaw(ParamID::oscBOn, getParamRaw(ParamID::oscBOn) < 0.5f ? 1.0f : 0.0f); });
+
+            // CONTEXT GROUP 3 (BEATBOX): 10 Live Mouth-Drum Pads + 7 CHIMERA Beatbox Presets + RUN SEQ!
+            static const char* kBeatIds[10]  = { "B", "K", "Pf", "!", "^K", "P!", "t", "tss", "kch", "m" };
+            static const char* kBeatLbls[10] = { "B KICK", "K RIM", "Pf SNR", "! CLK", "^K INW", "P! POP", "t HAT", "tss OH", "kch CR", "m BASS" };
+            for (int bi = 0; bi < 10; ++bi)
+            {
+                int row = bi / 5, col = bi % 5;
+                juce::String sid = kBeatIds[bi];
+                addAct(kBeatLbls[bi], darkBtn, (bi < 5 ? pri : gold),
+                    0.460f + static_cast<float>(col) * 0.074f, 0.282f + static_cast<float>(row) * 0.068f, 0.071f, 0.063f, 3,
+                    []() { return false; },
+                    [this, sid]() { engine.getChimeraVocal().triggerBeatHit(sid, 43); });
+            }
+            beatPresetBox = std::make_unique<juce::ComboBox>();
+            beatPresetBox->addItemList({ "Boots & Cats (96)", "Four On Floor (122)", "Breakbeat (94)",
+                                         "Rimshot Shuffle (88)", "Inward Snare (100)", "Clicks & Pops (90)", "Hum Bass (92)" }, 1);
+            beatPresetBox->setSelectedId(engine.getChimeraVocal().getBeatPreset() + 1, juce::dontSendNotification);
+            beatPresetBox->onChange = [this]()
+            {
+                if (beatPresetBox)
+                    engine.getChimeraVocal().setBeatPreset(beatPresetBox->getSelectedItemIndex());
+            };
+            addChildComponent(*beatPresetBox);
+
+            addAct("RUN BEAT", juce::Colour(0xFF5A2530), mint, 0.835f, 0.350f, 0.140f, 0.064f, 3,
+                [this]() { return engine.getChimeraVocal().isBeatPlaying(); },
+                [this]() { engine.getChimeraVocal().setBeatPlaying(!engine.getChimeraVocal().isBeatPlaying()); });
+
+            // CONTEXT GROUP 4 (CREATURES): All 6 CHIMERA Physical Creatures + CALL 1/2/3 Triggers!
+            static const char* kCrLbls[6] = { "SONGBIRD", "SEAL", "ALLIGATOR", "ELEPHANT", "CAT", "WHALE" };
+            for (int ci = 0; ci < 6; ++ci)
+            {
+                addAct(kCrLbls[ci], darkBtn, (ci % 2 == 0 ? mint : gold),
+                    0.460f + static_cast<float>(ci) * 0.086f, 0.284f, 0.083f, 0.066f, 4,
+                    [this, ci]() { return engine.getChimeraVocal().getCreatureIndex() == ci; },
+                    [this, ci]() {
+                        engine.getChimeraVocal().setCreatureIndex(ci);
+                        engine.getChimeraVocal().triggerCreatureCall(0, 1.0);
+                        if (anatomyCrt) anatomyCrt->refreshFrame();
+                    });
+            }
+            for (int callI = 0; callI < 3; ++callI)
+            {
+                addAct("CALL " + juce::String(callI + 1), juce::Colour(0xFF4A2532), pri,
+                    0.460f + static_cast<float>(callI) * 0.172f, 0.356f, 0.168f, 0.062f, 4,
+                    []() { return false; },
+                    [this, callI]() { engine.getChimeraVocal().triggerCreatureCall(callI, 1.0); });
+            }
+
+            // RIGHT BOTTOM: 12 Lathe-Turned Analog Synth Knobs (2 Rows x 6 Knobs!)
+            const float kw = 0.085f, kh = 0.190f;
+            addCtrl(ParamID::oscADetune,   "JAW",      St::KnobMoogSkirt, pri,   0.460f + 0 * kw, 0.458f, kw, kh);
+            addCtrl(ParamID::oscABlend,    "LIP RND",  St::KnobMoogSkirt, pri,   0.460f + 1 * kw, 0.458f, kw, kh);
+            addCtrl(ParamID::oscBWtPos,    "TENSION",  St::KnobMoogSkirt, gold,  0.460f + 2 * kw, 0.458f, kw, kh);
+            addCtrl(ParamID::oscBWarpAmt,  "BREATH",   St::KnobMoogSkirt, sec,   0.460f + 3 * kw, 0.458f, kw, kh);
+            addCtrl(ParamID::oscBDetune,   "RING/BRT", St::KnobMoogSkirt, gold,  0.460f + 4 * kw, 0.458f, kw, kh);
+            addCtrl(ParamID::oscBBlend,    "NASAL",    St::KnobMoogSkirt, mint,  0.460f + 5 * kw, 0.458f, kw, kh);
+
+            addCtrl(ParamID::fltRes,       "LARYNX",   St::KnobMoogSkirt, cream, 0.460f + 0 * kw, 0.654f, kw, kh);
+            addCtrl(ParamID::fltDrive,     "ROUGH/FRY",St::KnobMoogSkirt, pri,   0.460f + 1 * kw, 0.654f, kw, kh);
+            addCtrl(ParamID::lfoRate(1),   "VIB RATE", St::KnobMoogSkirt, sec,   0.460f + 2 * kw, 0.654f, kw, kh);
+            addCtrl(ParamID::modAmt(1),    "VIB DPTH", St::KnobMoogSkirt, sec,   0.460f + 3 * kw, 0.654f, kw, kh);
+            addCtrl(ParamID::fxReverbMix,  "HALL MIX", St::KnobMoogSkirt, pri,   0.460f + 4 * kw, 0.654f, kw, kh);
+            addCtrl(ParamID::fxShimmerMix, "SHIMMER",  St::KnobMoogSkirt, gold,  0.460f + 5 * kw, 0.654f, kw, kh);
+
+            // BOTTOM HARDWARE BACKLIT SWITCH RAIL (Body Morph Male/Female/Child + Voiced + FX!)
+            addSwitch("MALE BODY", Sw::ChicletRoland, plumBtn, sky, 0.020f, 0.870f, 0.120f, 0.095f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))) == 0; },
+                [this]() { setParamRaw(ParamID::oscBWt, 0.0f); if (anatomyCrt) anatomyCrt->refreshFrame(); });
+            addSwitch("FEMALE", Sw::ChicletRoland, plumBtn, pri, 0.146f, 0.870f, 0.115f, 0.095f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))) == 1; },
+                [this]() { setParamRaw(ParamID::oscBWt, 1.0f); if (anatomyCrt) anatomyCrt->refreshFrame(); });
+            addSwitch("CHILD", Sw::ChicletRoland, plumBtn, gold, 0.267f, 0.870f, 0.110f, 0.095f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))) == 2; },
+                [this]() { setParamRaw(ParamID::oscBWt, 2.0f); if (anatomyCrt) anatomyCrt->refreshFrame(); });
+            addSwitch("VOICED", Sw::ChicletRoland, plumBtn, mint, 0.395f, 0.870f, 0.115f, 0.095f,
+                [this]() { return getParamRaw(ParamID::oscBOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::oscBOn, getParamRaw(ParamID::oscBOn) < 0.5f ? 1.0f : 0.0f); });
+            addSwitch("CHORUS", Sw::ChicletRoland, plumBtn, sec, 0.580f, 0.870f, 0.125f, 0.095f,
+                [this]() { return getParamRaw(ParamID::fxChorusOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxChorusOn, getParamRaw(ParamID::fxChorusOn) < 0.5f ? 1.0f : 0.0f); });
+            addSwitch("FDN HALL", Sw::ChicletRoland, plumBtn, pri, 0.712f, 0.870f, 0.128f, 0.095f,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); });
+            addSwitch("SHIMMER +12", Sw::ChicletRoland, plumBtn, gold, 0.846f, 0.870f, 0.134f, 0.095f,
+                [this]() { return getParamRaw(ParamID::fxShimmerOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxShimmerOn, getParamRaw(ParamID::fxShimmerOn) < 0.5f ? 1.0f : 0.0f); });
+
+            updateModelVContextualVisibility();
+            break;
+        }
     }
 }
 
@@ -1271,12 +2061,31 @@ void ClassicSynthDeck::rebuildFaceplateCache()
     float hdrH = static_cast<float>(h) * 0.145f;
     auto hdrBar = juce::Rectangle<float>(20.0f, 8.0f, static_cast<float>(w) - 40.0f, hdrH - 8.0f);
 
-    if (currentModel == Model_MonolithD || currentModel == Model_OracleV)
+    if (currentModel == Model_MonolithD || currentModel == Model_OracleV || currentModel == Model_ModelV)
     {
         drawWoodTrimBar(g, { 0.0f, 0.0f, static_cast<float>(w), 9.0f }, juce::Colour(prof.sideCheekHi), juce::Colour(prof.sideCheekLo));
         drawWoodTrimBar(g, { 0.0f, static_cast<float>(h) - 9.0f, static_cast<float>(w), 9.0f }, juce::Colour(prof.sideCheekHi), juce::Colour(prof.sideCheekLo));
         if (currentModel == Model_MonolithD)
             drawDomeLed(g, hdrBar.getX() + 152.0f, hdrBar.getCentreY() - 3.0f, 4.2f, juce::Colour(0xFFFF2E20), true); // Iconic Minimoog glowing ruby power jewel!
+        if (currentModel == Model_ModelV)
+        {
+            // Engraved Vocal Formant Spectrum Emblem + Glowing Ruby "V4" 4-Voice LED Readout!
+            float rx = hdrBar.getX() + 148.0f;
+            float ry = hdrBar.getCentreY() - 3.0f;
+            g.setColour(juce::Colour(0xFF0A070C));
+            g.fillRoundedRectangle(rx - 16.0f, ry - 12.0f, 32.0f, 24.0f, 4.0f);
+            g.setColour(pri.withAlpha(0.85f));
+            g.drawRoundedRectangle(rx - 16.0f, ry - 12.0f, 32.0f, 24.0f, 4.0f, 1.2f);
+            static constexpr float kBars[7] = { 4.0f, 9.0f, 14.0f, 18.0f, 13.0f, 8.0f, 5.0f };
+            for (int bIdx = 0; bIdx < 7; ++bIdx)
+            {
+                float bx = rx - 12.0f + static_cast<float>(bIdx) * 4.0f;
+                float bh = kBars[bIdx];
+                g.setColour((bIdx % 2 == 0) ? pri : sec);
+                g.fillRect(bx - 1.0f, ry - bh * 0.5f, 2.0f, bh);
+            }
+            drawSevenSegDisplay(g, { hdrBar.getCentreX() - 126.0f, hdrBar.getY() + 10.0f, 48.0f, 25.0f }, "V1", juce::Colour(0xFFFF5C72));
+        }
     }
 
     if (currentModel == Model_Helios8)
@@ -1432,12 +2241,18 @@ void ClassicSynthDeck::rebuildFaceplateCache()
             break;
 
         case Model_Pulse101:
-        default:
             drawSilkscreenSection(g, rel(0.018f, 0.165f, 0.138f, 0.65f), "MODULATOR",   ink.withAlpha(0.55f), ink.withAlpha(0.12f), ink, true);
             drawSilkscreenSection(g, rel(0.160f, 0.165f, 0.318f, 0.65f), "VCO & MIXER", pri.withAlpha(0.80f), pri.withAlpha(0.22f), ink, true);
             drawSilkscreenSection(g, rel(0.484f, 0.165f, 0.264f, 0.65f), "24dB VCF",    pri.withAlpha(0.80f), pri.withAlpha(0.22f), ink, true);
             drawSilkscreenSection(g, rel(0.754f, 0.165f, 0.232f, 0.65f), "ENV / VCA",   sec.withAlpha(0.68f), sec.withAlpha(0.16f), ink, true);
             drawWaveformIcons(g, 0.280f * static_cast<float>(w), 0.205f * static_cast<float>(h), ink);
+            break;
+
+        case Model_ModelV:
+        default:
+            drawSilkscreenSection(g, rel(0.014f, 0.155f, 0.432f, 0.695f), "VOCAL APERTURE STUDIO  (LIVE LIP-SYNC)", pri.withAlpha(0.84f), pri.withAlpha(0.18f), pri, true);
+            drawSilkscreenSection(g, rel(0.452f, 0.155f, 0.534f, 0.275f), "CHIMERA ENGINE  (PLAY / SING / SPEAK / BEATBOX / CREATURES)", sec.withAlpha(0.78f), sec.withAlpha(0.16f), sec, true);
+            drawSilkscreenSection(g, rel(0.452f, 0.436f, 0.534f, 0.414f), "ANALOG VOCAL TRACT, GLOTTIS & SPACE CONTROLS", pri.withAlpha(0.72f), pri.withAlpha(0.14f), ink, true);
             break;
     }
 }
@@ -1471,6 +2286,35 @@ void ClassicSynthDeck::resized()
         slot.sw->setBounds(static_cast<int>(r.getX() * w), static_cast<int>(r.getY() * h),
                            static_cast<int>(r.getWidth() * w), static_cast<int>(r.getHeight() * h));
     }
+    for (auto& slot : combos)
+    {
+        auto r = slot.relBounds;
+        slot.box->setBounds(static_cast<int>(r.getX() * w), static_cast<int>(r.getY() * h),
+                            static_cast<int>(r.getWidth() * w), static_cast<int>(r.getHeight() * h));
+    }
+    for (auto& slot : modelVActions)
+    {
+        auto r = slot.relBounds;
+        slot.btn->setBounds(static_cast<int>(r.getX() * w), static_cast<int>(r.getY() * h),
+                            static_cast<int>(r.getWidth() * w), static_cast<int>(r.getHeight() * h));
+    }
+    if (anatomyCrt)
+    {
+        anatomyCrt->setBounds(static_cast<int>(0.022f * w), static_cast<int>(0.200f * h),
+                              static_cast<int>(0.416f * w), static_cast<int>(0.558f * h));
+    }
+    if (lyricsEdit)
+    {
+        lyricsEdit->setBounds(static_cast<int>(0.460f * w), static_cast<int>(0.286f * h),
+                              static_cast<int>(0.302f * w), static_cast<int>(0.072f * h));
+    }
+    if (beatPresetBox)
+    {
+        beatPresetBox->setBounds(static_cast<int>(0.835f * w), static_cast<int>(0.282f * h),
+                                 static_cast<int>(0.140f * w), static_cast<int>(0.062f * h));
+    }
+    if (currentModel == Model_ModelV)
+        updateModelVContextualVisibility();
     if (ribbonStrip)
     {
         ribbonStrip->setBounds(static_cast<int>(0.018f * w), static_cast<int>(0.790f * h),
@@ -1480,6 +2324,37 @@ void ClassicSynthDeck::resized()
         acidStripBounds = { 0.03f * w, 0.74f * h, 0.94f * w, 0.225f * h };
 
     faceCache = {};
+}
+
+void ClassicSynthDeck::updateModelVContextualVisibility()
+{
+    if (currentModel != Model_ModelV) return;
+    int m = juce::jlimit(0, 4, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+    lastModelVMode = m;
+    const bool showTextGroup = (m <= 2);
+    const bool showBeatGroup = (m == 3);
+    const bool showCreature  = (m == 4);
+
+    if (lyricsEdit)    lyricsEdit->setVisible(showTextGroup);
+    if (beatPresetBox) beatPresetBox->setVisible(showBeatGroup);
+    for (auto& a : modelVActions)
+    {
+        if (a.modeGroup < 0)      a.btn->setVisible(true);
+        else if (a.modeGroup == 0) a.btn->setVisible(showTextGroup);
+        else if (a.modeGroup == 3) a.btn->setVisible(showBeatGroup);
+        else if (a.modeGroup == 4) a.btn->setVisible(showCreature);
+    }
+    repaint();
+}
+
+void ClassicSynthDeck::refreshLiveTelemetry()
+{
+    if (currentModel != Model_ModelV) return;
+    int m = juce::jlimit(0, 4, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+    if (m != lastModelVMode)
+        updateModelVContextualVisibility();
+    if (anatomyCrt)
+        anatomyCrt->refreshFrame();
 }
 
 void ClassicSynthDeck::mouseDown(const juce::MouseEvent& e)

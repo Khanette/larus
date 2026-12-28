@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_dsp/juce_dsp.h>
+#include "ProDSPModules.h"
 #include <array>
 #include <vector>
 #include <cmath>
@@ -327,7 +328,17 @@ public:
         ottLowL = ottLowR = ottHighL = ottHighR = 0.0f;
         for (int b = 0; b < 3; ++b) { ottEnv[b] = 0.02f; ottTargetGain[b] = 1.0f; ottGainSmooth[b] = 1.0f; }
 
-        // Diffused Celestial Shimmer Reverb (+1 Oct Dual-Head Pitch Shifter + 3-Stage Allpass Halo)
+        // Pro Open-Source DSP Modules (Airwindows PurestDrive + ToTape6, RTNeural Triode Tube, Signalsmith Stretch Shimmer!)
+        airwindowsPurest.reset();
+        airwindowsTape.prepare(sr);
+        neuralTube.reset();
+        signalsmithShimmer.prepare(sampleRate, std::max(256, maxBlockSize));
+        shimmerWetL.assign(static_cast<size_t>(std::max(256, maxBlockSize)), 0.0f);
+        shimmerWetR.assign(static_cast<size_t>(std::max(256, maxBlockSize)), 0.0f);
+        shimmerInL.assign(static_cast<size_t>(std::max(256, maxBlockSize)), 0.0f);
+        shimmerInR.assign(static_cast<size_t>(std::max(256, maxBlockSize)), 0.0f);
+
+        // Diffused Celestial Shimmer Reverb (+1 Oct Signalsmith Stretch + 3-Stage Allpass Halo)
         shimmerBufSize = 16384;
         shimmerBufL.assign(static_cast<size_t>(shimmerBufSize), 0.0f);
         shimmerBufR.assign(static_cast<size_t>(shimmerBufSize), 0.0f);
@@ -380,6 +391,11 @@ public:
         ottLowL = ottLowR = ottHighL = ottHighR = 0.0f;
         for (int b = 0; b < 3; ++b) { ottEnv[b] = 0.02f; ottTargetGain[b] = 1.0f; ottGainSmooth[b] = 1.0f; }
 
+        airwindowsPurest.reset();
+        airwindowsTape.reset();
+        neuralTube.reset();
+        signalsmithShimmer.reset();
+
         std::fill(shimmerBufL.begin(), shimmerBufL.end(), 0.0f);
         std::fill(shimmerBufR.begin(), shimmerBufR.end(), 0.0f);
         shimmerLpL = shimmerLpR = shimmerHpL = shimmerHpR = 0.0f;
@@ -399,35 +415,15 @@ public:
         float* chL = buffer.getWritePointer(0);
         float* chR = buffer.getWritePointer(1);
 
-        // 1. 2x Oversampled Studio Saturation / Distortion (Asymmetric Tube, Analog Tape, Cab Overdrive, True SR+Bit Lo-Fi Crush!)
+        // 1. 2x Oversampled Studio Saturation (RTNeural Asymmetric Triode Tube, Airwindows ToTape6, Cab Overdrive, SP-1200 Crush!)
         if (p.distOn && p.distMix > 0.001f && p.distDrive > 0.001f)
         {
             const float drive = 1.0f + p.distDrive * 5.8f;
             const float comp  = 1.0f / std::sqrt(drive);
-            const float bias  = 0.22f * p.distDrive;
-            const float biasOff = fastTanh(bias);
             const float cabAlpha = (p.distType == 2) ? (1.0f - std::exp(-6.2831853f * 6200.0f / sr))
                                                      : (1.0f - std::exp(-6.2831853f * 9200.0f / sr));
             const float crushSteps = 32.0f - p.distDrive * 25.0f;
-            const float srDiv = 1.0f + p.distDrive * p.distDrive * 11.0f; // Authentic SP-1200 sample-rate reduction!
-
-            auto shapeSample = [&](float x) noexcept -> float
-            {
-                switch (p.distType)
-                {
-                    case 0: // Warm Asymmetric Triode Tube (lush 2nd + 3rd even/odd harmonics!)
-                        return (fastTanh(x * drive + bias) - biasOff) * comp * 1.08f;
-                    case 1: // Analog Magnetic Tape (fast rational atan -> ~10x faster than std::atan!)
-                    {
-                        float ax = x * drive * 1.25f;
-                        float s = ax / std::sqrt(1.0f + ax * ax);
-                        return s * comp * 1.12f;
-                    }
-                    case 2: // Soft Clip Overdrive
-                    default:
-                        return fastTanh(x * drive * 1.45f) * comp * 0.96f;
-                }
-            };
+            const float srDiv = 1.0f + p.distDrive * p.distDrive * 11.0f;
 
             for (int i = 0; i < numSamples; ++i)
             {
@@ -436,7 +432,6 @@ public:
 
                 if (p.distType == 3)
                 {
-                    // Authentic Lo-Fi Sampler Crush (Sample-Rate Reduction + Bit Quantization)
                     crushCounter += 1.0f;
                     if (crushCounter >= srDiv)
                     {
@@ -447,18 +442,36 @@ public:
                     wL = crushHoldL;
                     wR = crushHoldR;
                 }
+                else if (p.distType == 1)
+                {
+                    // Genuine Airwindows ToTape6 Magnetic Tape Head-Bump & Soft Sinusoidal Saturation!
+                    float tL = dryL, tR = dryR;
+                    airwindowsTape.processSample(tL, tR, p.distDrive, 0.35f + 0.45f * p.distDrive);
+                    distToneL += cabAlpha * (tL - distToneL);
+                    distToneR += cabAlpha * (tR - distToneR);
+                    wL = distToneL;
+                    wR = distToneR;
+                }
                 else
                 {
-                    // 2x Oversampled waveshaping (linear midpoint + 2-tap anti-aliasing decimation -> silky analog grit!)
                     float midL = 0.5f * (distPrevL + dryL);
                     float midR = 0.5f * (distPrevR + dryR);
                     distPrevL = dryL;
                     distPrevR = dryR;
 
-                    float osL = 0.5f * (shapeSample(midL) + shapeSample(dryL));
-                    float osR = 0.5f * (shapeSample(midR) + shapeSample(dryR));
+                    float osL = 0.0f, osR = 0.0f;
+                    if (p.distType == 0)
+                    {
+                        // Real-Time RTNeural 12AX7 Triode Tube Neural Model (2x Oversampled, Zero-Alloc!)
+                        osL = 0.5f * (neuralTube.processL(midL * drive) + neuralTube.processL(dryL * drive)) * comp * 1.10f;
+                        osR = 0.5f * (neuralTube.processR(midR * drive) + neuralTube.processR(dryR * drive)) * comp * 1.10f;
+                    }
+                    else
+                    {
+                        osL = 0.5f * (fastTanh(midL * drive * 1.45f) + fastTanh(dryL * drive * 1.45f)) * comp * 0.96f;
+                        osR = 0.5f * (fastTanh(midR * drive * 1.45f) + fastTanh(dryR * drive * 1.45f)) * comp * 0.96f;
+                    }
 
-                    // Warm speaker/transformer top-end smoothing kills harsh digital fizz
                     distToneL += cabAlpha * (osL - distToneL);
                     distToneR += cabAlpha * (osR - distToneR);
                     wL = distToneL;
@@ -759,77 +772,69 @@ public:
             }
         }
 
-        // 6d. Celestial Shimmer Reverb (+1 Oct Zero-Crackle Dual-Head Pitch Shifter + 3-Stage Stereo Allpass Cloud Diffusion!)
+        // 6d. Celestial Shimmer Reverb (Signalsmith Stretch Phase-Coherent +12st Pitch Shifter + 3-Stage Allpass Halo!)
         if (p.shimmerOn && p.shimmerMix > 0.001f && shimmerBufSize > 0)
         {
             const int mask = shimmerBufSize - 1;
-            const float winSamples = std::min(static_cast<float>(shimmerBufSize / 4), sr * 0.072f);
-            const float phInc = 1.0f / std::max(128.0f, winSamples);
-            const float fb = juce::jlimit(0.05f, 0.72f, 0.18f + p.shimmerAmt * 0.50f);
+            const float fb = juce::jlimit(0.05f, 0.70f, 0.16f + p.shimmerAmt * 0.48f);
             const float lpAlpha = juce::jlimit(0.08f, 0.88f, 0.14f + p.shimmerTone * 0.68f);
             const float hpAlpha = 1.0f - std::exp(-6.2831853f * 220.0f / sr);
             static constexpr float kShimG[3] = { 0.62f, 0.58f, 0.54f };
+            const int dTapL = juce::jlimit(64, shimmerBufSize - 8, static_cast<int>(sr * 0.17f));
+            const int dTapR = juce::jlimit(64, shimmerBufSize - 8, static_cast<int>(sr * 0.21f));
 
-            for (int i = 0; i < numSamples; ++i)
+            const int cap = static_cast<int>(shimmerInL.size());
+            int pos = 0;
+            while (pos < numSamples)
             {
-                float p0 = shimmerPhase;
-                float p1 = p0 + 0.5f;
-                if (p1 >= 1.0f) p1 -= 1.0f;
-                shimmerPhase += phInc;
-                if (shimmerPhase >= 1.0f) shimmerPhase -= 1.0f;
-
-                float s0 = fastSin01(p0 * 0.5f);
-                float w0 = s0 * s0;
-                float w1 = 1.0f - w0;
-                float d0 = (1.0f - p0) * winSamples + 64.0f;
-                float d1 = (1.0f - p1) * winSamples + 64.0f;
-
-                auto readS = [&](const std::vector<float>& buf, float d) -> float
+                const int n = std::min(cap, numSamples - pos);
+                for (int i = 0; i < n; ++i)
                 {
-                    int di = static_cast<int>(d);
-                    float fr = d - static_cast<float>(di);
-                    int r0 = (shimmerWrite - di) & mask;
-                    int r1 = (r0 - 1) & mask;
-                    return buf[static_cast<size_t>(r0)] + fr * (buf[static_cast<size_t>(r1)] - buf[static_cast<size_t>(r0)]);
-                };
-
-                float octL = readS(shimmerBufL, d0) * w0 + readS(shimmerBufL, d1) * w1;
-                float octR = readS(shimmerBufR, d0) * w0 + readS(shimmerBufR, d1) * w1;
-                float diffL = readS(shimmerBufR, sr * 0.17f);
-                float diffR = readS(shimmerBufL, sr * 0.21f);
-
-                float wetL = octL * 0.62f + diffL * 0.38f;
-                float wetR = octR * 0.62f + diffR * 0.38f;
-
-                // 3-Stage Stereo Allpass Cloud Diffusion smears pitch-shifted harmonics into an ethereal Valhalla halo!
-                for (int s = 0; s < 3; ++s)
-                {
-                    float g = kShimG[s];
-                    float boL = shimDiffBufL[s][static_cast<size_t>(shimDiffIdxL[s])];
-                    float vL = wetL - g * boL;
-                    shimDiffBufL[s][static_cast<size_t>(shimDiffIdxL[s])] = vL;
-                    wetL = boL + g * vL;
-                    if (++shimDiffIdxL[s] >= shimDiffLenL[s]) shimDiffIdxL[s] = 0;
-
-                    float boR = shimDiffBufR[s][static_cast<size_t>(shimDiffIdxR[s])];
-                    float vR = wetR - g * boR;
-                    shimDiffBufR[s][static_cast<size_t>(shimDiffIdxR[s])] = vR;
-                    wetR = boR + g * vR;
-                    if (++shimDiffIdxR[s] >= shimDiffLenR[s]) shimDiffIdxR[s] = 0;
+                    int rL = (shimmerWrite - dTapL + i) & mask;
+                    int rR = (shimmerWrite - dTapR + i) & mask;
+                    shimmerInL[static_cast<size_t>(i)] = chL[pos + i] * 0.55f + shimmerBufR[static_cast<size_t>(rL)] * fb;
+                    shimmerInR[static_cast<size_t>(i)] = chR[pos + i] * 0.55f + shimmerBufL[static_cast<size_t>(rR)] * fb;
                 }
 
-                // Clean 220 Hz low-cut + tone shaping keeps shimmer crystalline and angelic
-                shimmerHpL += hpAlpha * (wetL - shimmerHpL);
-                shimmerHpR += hpAlpha * (wetR - shimmerHpR);
-                shimmerLpL += lpAlpha * ((wetL - shimmerHpL) - shimmerLpL);
-                shimmerLpR += lpAlpha * ((wetR - shimmerHpR) - shimmerLpR);
+                // Polyphonic phase-coherent +12 semitone octave shift via Signalsmith Stretch (splitComputation=true!)
+                signalsmithShimmer.processOctaveUp(shimmerInL.data(), shimmerInR.data(),
+                                                   shimmerWetL.data(), shimmerWetR.data(), n);
 
-                shimmerBufL[static_cast<size_t>(shimmerWrite)] = softClipDrive(chL[i] * 0.50f + shimmerLpR * fb, 1.15f);
-                shimmerBufR[static_cast<size_t>(shimmerWrite)] = softClipDrive(chR[i] * 0.50f + shimmerLpL * fb, 1.15f);
-                shimmerWrite = (shimmerWrite + 1) & mask;
+                for (int i = 0; i < n; ++i)
+                {
+                    float wetL = shimmerWetL[static_cast<size_t>(i)];
+                    float wetR = shimmerWetR[static_cast<size_t>(i)];
 
-                chL[i] += shimmerLpL * p.shimmerMix * 0.82f;
-                chR[i] += shimmerLpR * p.shimmerMix * 0.82f;
+                    // 3-Stage Stereo Allpass Cloud Diffusion smears octave harmonics into an ethereal Valhalla halo!
+                    for (int s = 0; s < 3; ++s)
+                    {
+                        float g = kShimG[s];
+                        float boL = shimDiffBufL[s][static_cast<size_t>(shimDiffIdxL[s])];
+                        float vL = wetL - g * boL;
+                        shimDiffBufL[s][static_cast<size_t>(shimDiffIdxL[s])] = vL;
+                        wetL = boL + g * vL;
+                        if (++shimDiffIdxL[s] >= shimDiffLenL[s]) shimDiffIdxL[s] = 0;
+
+                        float boR = shimDiffBufR[s][static_cast<size_t>(shimDiffIdxR[s])];
+                        float vR = wetR - g * boR;
+                        shimDiffBufR[s][static_cast<size_t>(shimDiffIdxR[s])] = vR;
+                        wetR = boR + g * vR;
+                        if (++shimDiffIdxR[s] >= shimDiffLenR[s]) shimDiffIdxR[s] = 0;
+                    }
+
+                    shimmerHpL += hpAlpha * (wetL - shimmerHpL);
+                    shimmerHpR += hpAlpha * (wetR - shimmerHpR);
+                    shimmerLpL += lpAlpha * ((wetL - shimmerHpL) - shimmerLpL);
+                    shimmerLpR += lpAlpha * ((wetR - shimmerHpR) - shimmerLpR);
+
+                    shimmerBufL[static_cast<size_t>(shimmerWrite)] = softClipDrive(shimmerLpL, 1.15f);
+                    shimmerBufR[static_cast<size_t>(shimmerWrite)] = softClipDrive(shimmerLpR, 1.15f);
+                    shimmerWrite = (shimmerWrite + 1) & mask;
+
+                    chL[pos + i] += shimmerLpL * p.shimmerMix * 0.85f;
+                    chR[pos + i] += shimmerLpR * p.shimmerMix * 0.85f;
+                }
+                pos += n;
             }
         }
 
@@ -882,9 +887,8 @@ public:
             float yR = xR - dcX1R + dcR * dcY1R;
             dcX1R = xR; dcY1R = yR;
 
-            // Ultra-subtle Neve/SSL console bus glue (adds warm 0.5% cohesive body without audible distortion!)
-            yL = yL * (1.0f + 0.08f * (1.0f - std::min(1.0f, yL * yL)));
-            yR = yR * (1.0f + 0.08f * (1.0f - std::min(1.0f, yR * yR)));
+            // Genuine Airwindows PurestDrive dynamic analog console bus glue (silky harmonic sheen, zero harshness!)
+            airwindowsPurest.processSample(yL, yR, 0.24f);
 
             float peak = std::max(std::abs(yL), std::abs(yR));
             if (peak > limEnv)
@@ -1044,6 +1048,13 @@ private:
     float ottEnv[3] { 0.02f, 0.02f, 0.02f };
     float ottTargetGain[3] { 1.0f, 1.0f, 1.0f };
     float ottGainSmooth[3] { 1.0f, 1.0f, 1.0f };
+
+    // Pro Open-Source DSP Engines (Airwindows, RTNeural, Signalsmith Stretch)
+    AirwindowsPurestDrive airwindowsPurest;
+    AirwindowsTapeStage airwindowsTape;
+    NeuralAnalogTubeStage neuralTube;
+    SignalsmithShimmerShifter signalsmithShimmer;
+    std::vector<float> shimmerInL, shimmerInR, shimmerWetL, shimmerWetR;
 
     // Diffused Shimmer Reverb
     std::vector<float> shimmerBufL, shimmerBufR;

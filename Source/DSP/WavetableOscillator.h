@@ -89,9 +89,13 @@ public:
             fmPrev[static_cast<size_t>(u)] = 0.0f;
         }
         if (activeEngine == Engine_Physical)
+        {
             excitePhysical(freqHz, sampleRate, velocity, rngState);
+        }
         else if (activeEngine == Engine_Granular)
+        {
             granular.reset(0.25f, rngState);
+        }
     }
 
     void excitePhysical(float freqHz, float sampleRate, float velocity, uint32_t& rngState) noexcept
@@ -180,7 +184,7 @@ public:
             return;
         }
 
-        // Engine 3: Physical Pluck
+        // Engine 3: Physical Modeling (Studio Karplus-Strong Waveguide + 2-Band Acoustic Wooden Body!)
         if (prm.engine == Engine_Physical)
         {
             if (ksBuffer.size() != kMaxKsDelay)

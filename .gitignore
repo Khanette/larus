@@ -11,10 +11,16 @@ dist/
 *.obj
 *.zip
 
-# Third-party SDKs (JUCE 8 fetched automatically via CMake FetchContent if missing)
-third_party/
+# Third-party SDKs (fetched automatically via CMake FetchContent if missing)
+# Keep our custom MIT Rust FFI bridge source tracked in git!
+third_party/*
+!third_party/chimera_ffi/
+third_party/chimera_ffi/*
+!third_party/chimera_ffi/Cargo.toml
+!third_party/chimera_ffi/src/
 
-# IDE & OS clutter
+# Local AI agent skills / IDE & OS clutter
+.agents/
 .vs/
 .vscode/
 .idea/

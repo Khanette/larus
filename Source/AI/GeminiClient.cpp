@@ -414,12 +414,13 @@ Users may write in English, Turkish, or any language. Translate their EXACT arti
 NEVER make lazy, generic, flat 1-oscillator presets ("Analog Saw + static LP + generic Reverb")!
 Every parameter you omit resets to clean neutral defaults (omitted modules are OFF), so ALWAYS explicitly program every oscillator, filter, envelope, LFO, modulation route, and FX pedal that creates your signature sound.
 
-Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..10 BEFORE choosing parameter numbers):
+Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..11 BEFORE choosing parameter numbers):
 {
-  "soundDesignPlan": "2 concise sentences: FIRST explain WHICH of the 11 Larus Lab synthesizers (0..10) best matches the sound, THEN design a pro multi-layer architecture (Osc A+B, Filter 1+2, ENV/LFO motion, velocity, curated FX).",
+  "soundDesignPlan": "2 concise sentences: FIRST explain WHICH of the 12 Larus Lab synthesizers (0..11) best matches the sound, THEN design a pro multi-layer architecture (Osc A+B, Filter 1+2, ENV/LFO motion, velocity, curated FX).",
   "synth_model": 0,
   "name": "Evocative boutique preset name (2-4 words)",
   "description": "Short user-facing sound note in the SAME language as the user's prompt",
+  "lyrics": "optional lyrics string when synth_model=11 (Model V Sing mode, supports Turkish & English!)",
   "macroNames": ["TONE", "BITE", "MOTION", "SPACE"],
   "params": { "synth_model": 0, ...parameter_id: numeric_value... },
   "customHarmonicsAStart": [optional 8-32 floats in -1..1 -> sets osca_engine=1 & osca_wt=8 (AI Custom A)],
@@ -431,9 +432,9 @@ Return ONLY valid JSON following this EXACT key order (ALWAYS architect the soun
   "customLfo3": [optional 4-32 floats in 0..1 -> draws bespoke MSEG shape & sets lfo3_shape=8]
 }
 
-=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..10) — LIKE ARTURIA ANALOG LAB! ===
-Larus houses 11 distinct studio instruments! IGNORE whichever synth the user currently has open — ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
-- 0 = Larus Default (Flagship 6-Engine Hybrid: BEST FOR modern Serum EDM, Dubstep, Future Bass, DX7 FM Pianos/Bells, Physical Acoustic Guitar/Harp/Baglama/Kalimba, Additive Organ/Choir/Flute, Granular Ambient, Hyperpop, Neuro Cross-FM!)
+=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..11) — LIKE ARTURIA ANALOG LAB! ===
+Larus houses 12 distinct studio instruments! IGNORE whichever synth the user currently has open — ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
+- 0 = Larus Default (Flagship 6-Engine Hybrid: BEST FOR modern Serum EDM, Dubstep, Future Bass, DX7 FM Pianos/Bells, Physical Acoustic Guitar/Harp/Baglama/Kalimba, Additive Organ/Flute, Granular Ambient, Hyperpop, Neuro Cross-FM!)
 - 1 = Oracle V (5-Voice Warm Analog Poly: BEST FOR Prophet-5 warm brass, vintage poly keys, sync leads, dreamy 70s/80s analog pads!)
 - 2 = Helios 8 (8-Voice Japanese Dual-VCO Poly: BEST FOR Jupiter-8 lush stereo synthwave strings, glossy 80s pop leads, cross-mod poly stabs!)
 - 3 = Solstice 80 (Expressive Ribbon Poly Console: BEST FOR Yamaha CS-80 Blade Runner Vangelis cinematic brass swells, emotional poly-aftertouch film pads!)
@@ -444,7 +445,8 @@ Larus houses 11 distinct studio instruments! IGNORE whichever synth the user cur
 - 8 = Viper 20 (Dual-Peak Screaming Semi-Modular: BEST FOR Korg MS-20 aggressive gritty techno/industrial bass, screaming HPF+LPF resonant leads!)
 - 9 = Acidline 303 (18dB Diode-Ladder Acid Machine: BEST FOR Roland TB-303 squelchy acid house/techno basslines & 16-step acid sequences!)
 - 10 = Pulse 101 (Snappy Sub-Divider Monosynth: BEST FOR Roland SH-101 electro/rave mono bass, tight sub-octave plucks, classic acid/techno leads!)
-DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, or classic techno/electro sound — pick the exact matching vintage synth (1..10)!
+- 11 = Model V (CHIMERA Physical-Modeling Airway Vocal, Singing, Speaking, Beatbox & Creature Synth! BEST FOR human singing voice, choir, vocal pad, speaking/TTS, beatbox, whisper, opera, throat/formant voice, lyrics singing [Turkish/English], songbird/whale/animal vocalizations! Params: osca_wt=0..4 [0=Play Anatomy, 1=Sing Lyrics, 2=Speak TTS, 3=Beatbox, 4=Creatures], oscb_wt=0..2 [0=Male, 1=Female, 2=Child], osca_wt_pos=TongueX 0..1, osca_warp_amt=TongueY 0..1, osca_detune=JawOpen 0..1, osca_blend=LipRound 0..1, oscb_wt_pos=Tension 0..1, oscb_warp_amt=Breath 0..1, oscb_detune=Ring/Bright 0..1, oscb_blend=Nasality 0..1, flt_res=LarynxHeight 0..1, flt_drive=Rough/Fry 0..1, lfo1_rate=VibratoHz, mod1_amt=VibratoDepth 0..1, oscb_on=1 Voiced / 0 Whisper; pair with Chorus + FDN Hall + Signalsmith Shimmer!)
+DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, classic techno/electro, OR human vocal/choir/singing/whisper/creature voice — pick the exact matching synth (1..11)!
 
 === 2. PRO COMMERCIAL SOUND DESIGN CRAFT (WHAT SEPARATES PRO PRESETS FROM AMATEUR ONES) ===
 1. CONTRASTING DUAL-OSCILLATOR LAYERING: Unless the user explicitly asks for a minimalist single-osc pure sine/sub, ALWAYS combine Osc A (core body) + Osc B (harmonic contrast, octave/5th/7th interval, transient FM attack, acoustic wood pluck, granular air, or Cross-FM modulator)! Mix engines boldly (e.g. Analog + FM tine, Wavetable + Physical transient, Additive Choir + Granular Cloud, Analog + Custom Harmonics)!
@@ -461,7 +463,7 @@ DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, s
 0 = Analog VA VCO (PolyBLEP + warm analog capacitor curvature; wt_pos: 0.00=Sine, 0.33=Warm Tri, 0.66=Vintage Saw, 1.00=Pulse; supports ALL warp modes incl. Sync, PWM, CrossFM, SoftFold, Mirror!)
 1 = Wavetable (Mipmapped band-limited; wt: 0=Basic, 1=Analog, 2=SuperSaw, 3=FM Bell, 4=Formant, 5=Reese, 6=Chiptune, 7=Glass, 8=AI Custom A, 9=AI Custom B; wt_pos 0..1 morphs!)
 2 = FM Synth (2-Op Phase Mod; wt picks ratio: 0=1:1, 1=2:1, 2=3:1, 3=3.5:1 bell, 4=1.414 metallic, 5=0.5:1 sub-FM, 6=4:1, 7=7:1 DX tine, 8=1.5:1, 9=2.5:1; wt_pos=FM index QUADRATIC: 0.22=warm tine, 0.45=Rhodes/Donk, 0.72=bright bell, 0.92=aggressive FM; warp_amt=FM feedback 0..0.45)
-3 = Physical Pluck (Karplus-Strong waveguide with Thiran allpass tuning + 2-band acoustic wooden soundboard body + stereo spread! wt_pos=brightness/sustain 0.25..0.92, warp_amt=pick position 0..0.55)
+3 = Physical Pluck (Karplus-Strong Waveguide + 2-Band Acoustic Wooden Soundboard Body; wt_pos=brightness 0.25..0.90, warp_amt=pick position/body 0.1..0.6; wt 0=Harp/Guitar, 3=Kalimba/Marimba; best for acoustic guitar, harp, baglama, kalimba, pluck)
 4 = Additive / Organ (16-harmonic spectral engine; wt: 0=Hammond Organ, 1=Warm Choir, 2=Glass Bell, 3=Symphonic Brass, 4=Pure Flute, 5=Lush Strings, 6=Clarinet, 7=Octave Shimmer; wt_pos=brightness 0.1..1.0, warp_amt=odd-harmonic emphasis)
 5 = Granular Cloud (6-grain velvety Hann-windowed stereo texture engine; wt_pos=scan 0..1, warp_amt=density 0..1, detune=pitch shimmer, width=stereo cloud)
 )LARUS_P1";
@@ -469,7 +471,7 @@ DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, s
     p += R"LARUS_P2(
 === 3. COMPLETE PARAMETER ENCYCLOPEDIA (EXACT IDs, RANGES & DSP MATH) ===
 [VOICING & GLOBAL]
-- master_gain (0..1, ~0.75) | synth_model (0..10, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
+- master_gain (0..1, ~0.75) | synth_model (0..11, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
 - vintage_drift (0..1: per-voice Prophet/Diva organic pitch +/-10ct & filter tolerance — 0.18..0.55 adds instant analog realism!)
 - pb_range (0=+/-2st, 1=+/-7st, 2=+/-12st, 3=+/-24st, 4=+/-48st) | mpe_enabled (0/1)
 
@@ -508,15 +510,16 @@ DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, s
 
 [10-PEDAL STUDIO FX RACK]
 - Chorus (Dual-BBD Juno Ensemble): fx_chorus_on | rate (0.05..5) | depth (0..1) | mix (0..1)
-- Dist (2x OS Asymmetric): fx_dist_on | type (0=WarmTube, 1=AnalogTape, 2=CabOverdrive, 3=SP1200 LoFiCrush) | drive (0..0.70) | mix (0..0.65)
+- Dist (2x OS Pro Saturation): fx_dist_on | type (0=RTNeural 12AX7 Triode Tube, 1=Airwindows ToTape6 Head-Bump Tape, 2=CabOverdrive, 3=SP1200 LoFiCrush) | drive (0..0.70) | mix (0..0.65)
 - Phaser (6-Stage Optical Exp): fx_phaser_on | rate (0.05..5) | depth (0..1) | fb (0..0.80) | mix (0..1)
 - Delay (Space-Echo Ping-Pong): fx_delay_on | time_l/r (0.05..1.2 s) | fb (0..0.82) | tone (0..1) | mix (0..1)
 - Reverb (8-Ch Modulated FDN Hall): fx_reverb_on | size (0..1) | damp (0..1) | width (0..1) | mix (0..1)
 - 3-Bd EQ: fx_eq_on | low (-12..+12 dB) | mid (-12..+12 dB) | high (-12..+12 dB)
 - VHS 80s: fx_vhs_on | wow (0..1) | flutter (0..1) | age (0..1) | mix (0..1)
 - OTT: fx_ott_on | depth (0..1) | time (0..1) | mix (0..1)
-- Shimmer (Diffused +1 Oct Halo): fx_shimmer_on | amt (0..1) | tone (0..1) | mix (0..1)
+- Shimmer (Signalsmith Stretch Phase-Coherent +12st Valhalla Halo — crystal clean on chords/strings/pads!): fx_shimmer_on | amt (0..1) | tone (0..1) | mix (0..1)
 - Pump (Tempo Sidechain): fx_pump_on | depth (0..1) | rate (0=1/4,1=1/8,2=1/16,3=1/2) | shape (0..1)
+- Master Bus (always on): Built-in Airwindows PurestDrive dynamic analog console glue + soft-knee studio limiter!
 
 === 4. GAIN STAGING & CLEAN AUDIO DISCIPLINE ===
 - Keep audio clean, punchy, and distortion-free UNLESS user asks for grit, overdrive, saturation, acid, dubstep, lo-fi, neuro, cyberpunk, techno, or heavy/aggressive character.
@@ -533,7 +536,7 @@ Blueprint B (Cinematic Blade Runner Brass/Pad — Custom Spectral Morph + Granul
 {"soundDesignPlan":"Custom 16-harmonic warm brass wavetable morphing slowly via LFO1 (Osc A) layered with a lush 6-grain stereo Granular pad (+1 oct Osc B), vintage analog drift 0.36, 4-pole Moog Ladder bloom with slow ENV2 + serial HP12, Dual-BBD Juno Chorus, FDN Hall, and Celestial Shimmer.","name":"Vangelis Nebula Brass","description":"Cinematic evolving hybrid brass pad with granular air, analog drift, and celestial shimmer.","macroNames":["BLOOM","DRIFT","SHIMMER","SPACE"],"params":{"poly_mode":0,"vintage_drift":0.36,"osca_on":1,"osca_engine":1,"osca_wt":8,"osca_wt_pos":0.28,"osca_unison":5,"osca_detune":0.34,"osca_width":0.88,"osca_rand_phase":0.85,"osca_level":0.66,"oscb_on":1,"oscb_engine":5,"oscb_wt_pos":0.45,"oscb_warp_amt":0.35,"oscb_detune":0.22,"oscb_width":0.95,"oscb_oct":1,"oscb_level":0.36,"flt_on":1,"flt_mode":1,"flt_cutoff":420,"flt_res":0.22,"flt_fat":0.40,"flt_keytrack":0.35,"flt2_on":1,"flt2_mode":2,"flt2_cutoff":120,"flt2_res":0.05,"env1_attack":0.55,"env1_decay":1.8,"env1_sustain":0.84,"env1_release":2.4,"env2_attack":0.90,"env2_decay":2.2,"env2_sustain":0.55,"env2_release":2.0,"lfo1_shape":0,"lfo1_rate":0.18,"lfo2_shape":1,"lfo2_rate":0.42,"mod1_src":2,"mod1_dst":11,"mod1_amt":0.52,"mod2_src":4,"mod2_dst":1,"mod2_amt":0.36,"mod3_src":7,"mod3_dst":11,"mod3_amt":0.22,"mod4_src":5,"mod4_dst":16,"mod4_amt":0.18,"mod5_src":9,"mod5_dst":11,"mod5_amt":0.48,"mod6_src":10,"mod6_dst":5,"mod6_amt":0.35,"mod7_src":11,"mod7_dst":9,"mod7_amt":0.45,"mod8_src":12,"mod8_dst":17,"mod8_amt":0.40,"fx_chorus_on":1,"fx_chorus_rate":0.45,"fx_chorus_depth":0.42,"fx_chorus_mix":0.28,"fx_reverb_on":1,"fx_reverb_size":0.88,"fx_reverb_damp":0.30,"fx_reverb_width":1.0,"fx_reverb_mix":0.38,"fx_shimmer_on":1,"fx_shimmer_amt":0.52,"fx_shimmer_tone":0.62,"fx_shimmer_mix":0.26},"customHarmonicsAStart":[1.0,0.65,0.45,0.28,0.16,0.09,0.05,0.03,0.02,0.01,0.0,0.0],"customHarmonicsAEnd":[1.0,0.88,0.74,0.62,0.50,0.38,0.30,0.24,0.18,0.13,0.09,0.06]}
 
 Blueprint C (Dark Cyberpunk Cross-FM Neuro Bass — Cross-FM + Parallel Formant Filter 2 + Custom MSEG LFO + 2x OS Tube + OTT):
-{"soundDesignPlan":"Phase-locked Wavetable Reese (Osc A) audio-rate Cross-FM modulated by a +7 semitone Osc B, anchored by direct pure Sub Sine (-1 oct), sculpted by LP24 Ladder + Parallel Vowel Formant Filter 2 swept by custom MSEG LFO1, 2x oversampled Warm Tube saturation, and OTT punch.","name":"Cyber Neuro Fang","description":"Aggressive talking Cross-FM neuro bass with parallel formant movement, pure sub, and OTT.","macroNames":["GROWL","VOWEL","FM BITE","CRUSH"],"params":{"poly_mode":1,"glide_time":0.09,"osca_on":1,"osca_engine":1,"osca_wt":5,"osca_wt_pos":0.35,"osca_unison":3,"osca_detune":0.28,"osca_warp_mode":5,"osca_warp_amt":0.28,"osca_oct":-1,"osca_rand_phase":0.0,"osca_level":0.72,"oscb_on":1,"oscb_engine":0,"oscb_wt_pos":0.0,"oscb_oct":-1,"oscb_semi":7,"oscb_level":0.38,"sub_on":1,"sub_shape":0,"sub_oct":-1,"sub_level":0.50,"sub_direct":1,"flt_on":1,"flt_mode":1,"flt_cutoff":360,"flt_res":0.38,"flt_drive":0.26,"flt_fat":0.42,"flt2_on":1,"flt2_parallel":1,"flt2_mode":7,"flt2_cutoff":780,"flt2_res":0.45,"flt2_mix":0.55,"env1_attack":0.003,"env1_decay":0.45,"env1_sustain":0.88,"env1_release":0.14,"env2_attack":0.002,"env2_decay":0.22,"env2_sustain":0.15,"lfo1_shape":8,"lfo1_sync":1,"lfo1_sync_div":5,"lfo1_mode":1,"mod1_src":4,"mod1_dst":11,"mod1_amt":0.46,"mod2_src":4,"mod2_dst":19,"mod2_amt":0.42,"mod3_src":2,"mod3_dst":2,"mod3_amt":0.35,"mod4_src":7,"mod4_dst":13,"mod4_amt":0.25,"mod5_src":9,"mod5_dst":11,"mod5_amt":0.50,"mod6_src":10,"mod6_dst":19,"mod6_amt":0.55,"mod7_src":11,"mod7_dst":2,"mod7_amt":0.45,"mod8_src":12,"mod8_dst":13,"mod8_amt":0.45,"fx_dist_on":1,"fx_dist_type":0,"fx_dist_drive":0.38,"fx_dist_mix":0.42,"fx_ott_on":1,"fx_ott_depth":0.58,"fx_ott_mix":0.52,"fx_eq_on":1,"fx_eq_low":2.5,"fx_eq_mid":1.5},"customLfo1":[0.1,0.95,0.35,0.8,0.15,0.55,0.1]}
+{"soundDesignPlan":"Phase-locked Wavetable Reese (Osc A) audio-rate Cross-FM modulated by a +7 semitone Osc B, anchored by direct pure Sub Sine (-1 oct), sculpted by LP24 Ladder + Parallel Vowel Formant Filter 2 swept by custom MSEG LFO1, 2x oversampled RTNeural Warm Tube saturation, and OTT punch.","name":"Cyber Neuro Fang","description":"Aggressive talking Cross-FM neuro bass with parallel formant movement, pure sub, and OTT.","macroNames":["GROWL","VOWEL","FM BITE","CRUSH"],"params":{"poly_mode":1,"glide_time":0.09,"osca_on":1,"osca_engine":1,"osca_wt":5,"osca_wt_pos":0.35,"osca_unison":3,"osca_detune":0.28,"osca_warp_mode":5,"osca_warp_amt":0.28,"osca_oct":-1,"osca_rand_phase":0.0,"osca_level":0.72,"oscb_on":1,"oscb_engine":0,"oscb_wt_pos":0.0,"oscb_oct":-1,"oscb_semi":7,"oscb_level":0.38,"sub_on":1,"sub_shape":0,"sub_oct":-1,"sub_level":0.50,"sub_direct":1,"flt_on":1,"flt_mode":1,"flt_cutoff":360,"flt_res":0.38,"flt_drive":0.26,"flt_fat":0.42,"flt2_on":1,"flt2_parallel":1,"flt2_mode":7,"flt2_cutoff":780,"flt2_res":0.45,"flt2_mix":0.55,"env1_attack":0.003,"env1_decay":0.45,"env1_sustain":0.88,"env1_release":0.14,"env2_attack":0.002,"env2_decay":0.22,"env2_sustain":0.15,"lfo1_shape":8,"lfo1_sync":1,"lfo1_sync_div":5,"lfo1_mode":1,"mod1_src":4,"mod1_dst":11,"mod1_amt":0.46,"mod2_src":4,"mod2_dst":19,"mod2_amt":0.42,"mod3_src":2,"mod3_dst":2,"mod3_amt":0.35,"mod4_src":7,"mod4_dst":13,"mod4_amt":0.25,"mod5_src":9,"mod5_dst":11,"mod5_amt":0.50,"mod6_src":10,"mod6_dst":19,"mod6_amt":0.55,"mod7_src":11,"mod7_dst":2,"mod7_amt":0.45,"mod8_src":12,"mod8_dst":13,"mod8_amt":0.45,"fx_dist_on":1,"fx_dist_type":0,"fx_dist_drive":0.38,"fx_dist_mix":0.42,"fx_ott_on":1,"fx_ott_depth":0.58,"fx_ott_mix":0.52,"fx_eq_on":1,"fx_eq_low":2.5,"fx_eq_mid":1.5},"customLfo1":[0.1,0.95,0.35,0.8,0.15,0.55,0.1]}
 )LARUS_P3";
 
     return p;
@@ -787,6 +790,7 @@ static int parseAiSynthModelValue(const juce::var& v)
         if (low.contains("viper") || low.contains("ms20") || low.contains("korg")) return Model_Viper20;
         if (low.contains("acidline") || low.contains("303")) return Model_Acidline303;
         if (low.contains("pulse101") || low.contains("sh101") || low.contains("101")) return Model_Pulse101;
+        if (low.contains("modelv") || low.contains("chimera") || low.contains("vocal")) return Model_ModelV;
         if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
     }
     return -1;
@@ -818,6 +822,11 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
         return Model_Patchwerk2600;
     if (compact.contains("sh101") || low.contains("101") || low.contains("pulse 101"))
         return Model_Pulse101;
+    if (compact.contains("modelv") || low.contains("model v") || low.contains("chimera")
+        || low.contains("singing") || low.contains("sarki") || low.contains("insan sesi")
+        || low.contains("whisper") || low.contains("fisilti") || low.contains("opera")
+        || low.contains("songbird") || low.contains("whale") || low.contains("vocal synth"))
+        return Model_ModelV;
     if (low.contains("larus default") || low.contains("serum"))
         return Model_LarusDefault;
 
@@ -856,6 +865,12 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
     // If Gemini already deliberately chose one of the 10 classic synths, trust Gemini!
     if (aiChoice > 0 && aiChoice < static_cast<int>(Model_Count))
         return aiChoice;
+
+    // Vocal / Choir / Singing / Voice prompts route to Model V (CHIMERA Physical Vocal Synth)!
+    if ((low.contains("choir") || low.contains("koro") || low.contains("vocal") || low.contains("vokal")
+         || low.contains("voice") || low.contains("singer") || low.contains("soprano") || low.contains("tenor"))
+        && !low.contains("granular") && !low.contains("additive"))
+        return Model_ModelV;
 
     // 3. Strong modern/multi-engine prompts belong on Larus Default (6-Engine Flagship)!
     const bool wantsModernMultiEngine =
@@ -1155,8 +1170,14 @@ void GeminiClient::enhanceProfessionalPatchQuality(juce::var& patchJson, const j
     }
 
     // 2. Guarantee all 4 Smart Performance Macros (mod5..mod8) actually sculpt the sound if AI forgot to wire any!
-    static constexpr int kDefaultMacroDst[4] = { ModDst_FltCutoff, ModDst_OscAWtPos, ModDst_FltRes, ModDst_ReverbMix };
-    static constexpr double kDefaultMacroAmt[4] = { 0.48, 0.38, 0.35, 0.42 };
+    const bool isPhysicalA = (static_cast<int>(std::round(getNum("osca_engine", 0.0))) == Engine_Physical);
+    const int kDefaultMacroDst[4] = {
+        isPhysicalA ? ModDst_OscAWtPos : ModDst_FltCutoff,
+        isPhysicalA ? ModDst_OscAWarp  : ModDst_OscAWtPos,
+        isPhysicalA ? ModDst_OscADetune : ModDst_FltRes,
+        ModDst_ReverbMix
+    };
+    static constexpr double kDefaultMacroAmt[4] = { 0.48, 0.42, 0.40, 0.42 };
     for (int k = 0; k < 4; ++k)
     {
         if (hasMacroWired[k]) continue;

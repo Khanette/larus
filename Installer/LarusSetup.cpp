@@ -163,15 +163,15 @@ bool runInstallation(const InstallConfig& cfg,
         {
             if (onProgress) onProgress(0.95f, "Creating Start Menu & Desktop shortcuts...");
             auto desk = juce::File::getSpecialLocation(juce::File::userDesktopDirectory).getChildFile("Larus.lnk");
-            createWindowsShortcut(exe, desk, "Larus 11-Synth AI Synthesizer");
+            createWindowsShortcut(exe, desk, "Larus 12-Synth AI Synthesizer");
 
             auto startMenu = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
                                  .getChildFile("Microsoft/Windows/Start Menu/Programs/Larus/Larus.lnk");
-            createWindowsShortcut(exe, startMenu, "Larus 11-Synth AI Synthesizer");
+            createWindowsShortcut(exe, startMenu, "Larus 12-Synth AI Synthesizer");
         }
     }
 
-    if (onProgress) onProgress(1.0f, "Installation Complete! Larus v1.0.1 is ready to play.");
+    if (onProgress) onProgress(1.0f, "Installation Complete! Larus v1.1.0 is ready to play.");
     return true;
 }
 
@@ -232,7 +232,7 @@ public:
         setupBrowse(browseVst2, vst2PathEdit);
         setupBrowse(browseStandalone, standalonePathEdit);
 
-        statusLabel.setText("Ready to install Larus v1.0.1 (VST3 + VSTi + Standalone).", juce::dontSendNotification);
+        statusLabel.setText("Ready to install Larus v1.1.0 (VST3 + VSTi + Standalone).", juce::dontSendNotification);
         statusLabel.setFont(juce::FontOptions(12.0f, juce::Font::bold));
         statusLabel.setColour(juce::Label::textColourId, juce::Colour(0xFF96A4BA));
         addAndMakeVisible(statusLabel);
@@ -283,10 +283,10 @@ public:
 
         g.setColour(juce::Colour(0xFFF8FAFC));
         g.setFont(juce::FontOptions(24.0f, juce::Font::bold));
-        g.drawText("LARUS  v1.0.1", 62, 13, 280, 28, juce::Justification::centredLeft);
+        g.drawText("LARUS  v1.1.0", 62, 13, 280, 28, juce::Justification::centredLeft);
         g.setColour(juce::Colour(0xFF38BDF8));
         g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-        g.drawText("11-SYNTH AI STUDIO SUITE  |  WINDOWS x64 INSTALLER", 63, 42, 480, 18, juce::Justification::centredLeft);
+        g.drawText("12-SYNTH AI STUDIO SUITE  |  WINDOWS x64 INSTALLER", 63, 42, 480, 18, juce::Justification::centredLeft);
 
         // Progress Bar Bezel
         if (!progRect.isEmpty())
@@ -403,7 +403,7 @@ class LarusInstallerWindow : public juce::DocumentWindow
 {
 public:
     LarusInstallerWindow()
-        : DocumentWindow("Larus v1.0.1 Setup", juce::Colour(0xFF141820), DocumentWindow::closeButton | DocumentWindow::minimiseButton)
+        : DocumentWindow("Larus v1.1.0 Setup", juce::Colour(0xFF141820), DocumentWindow::closeButton | DocumentWindow::minimiseButton)
     {
         setUsingNativeTitleBar(true);
         setContentOwned(new LarusInstallerComponent(), true);
@@ -422,7 +422,7 @@ class LarusInstallerApp : public juce::JUCEApplication
 {
 public:
     const juce::String getApplicationName() override    { return "Larus Setup"; }
-    const juce::String getApplicationVersion() override { return "1.0.1"; }
+    const juce::String getApplicationVersion() override { return "1.1.0"; }
 
     void initialise(const juce::String& commandLine) override
     {

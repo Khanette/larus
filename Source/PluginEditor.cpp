@@ -1,4 +1,6 @@
 #include "PluginEditor.h"
+#include <gin_graphics/gin_graphics.h>
+#include <melatonin_blur/melatonin_blur.h>
 
 namespace larus
 {
@@ -15,9 +17,9 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
     setOpaque(true);
     setLookAndFeel(&lookAndFeel);
 
-    // --- Header Controls: Analog Lab 11-Synth Instrument Switcher ---
+    // --- Header Controls: Analog Lab 12-Synth Instrument Switcher ---
     synthModelBox.addItemList(getSynthModelNames(), 1);
-    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 11 Studio Synthesizers (or let Gemini AI auto-pick!)");
+    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 12 Studio Synthesizers (or let Gemini AI auto-pick!)");
     synthModelBox.onChange = [this]()
     {
         if (updatingSynthModelBox) return;
@@ -913,6 +915,8 @@ void LarusAudioProcessorEditor::timerCallback()
 
     if (synthPage && synthPage->isVisible())
         synthPage->refreshVisualizers();
+    else if (classicDeck && classicDeck->isVisible())
+        classicDeck->refreshLiveTelemetry();
     else if (arpPage && arpPage->isVisible())
         arpPage->refreshPlayhead();
 }
@@ -932,8 +936,25 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
     const float deckW   = static_cast<float>(w) - insetL - insetR;
     const int curModel  = audioProcessor.getActiveSynthModel();
 
-    // 1. Photorealistic studio wooden desk surface + deep 8-pass cast shadow + sculpted wood/aluminum side cheeks!
+    // 1. Photorealistic studio wooden desk surface + deep Gin StackBlur cast shadow + sculpted wood/aluminum side cheeks!
     SynthwaveLookAndFeel::drawThemeBackground(g, juce::Rectangle<float>(0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h)));
+
+    // Subtle studio overhead desk lighting vignette via FigBug/Gin (runs once on resize/theme change -> 0% steady CPU!)
+    gin::applyVignette(bgCache, 0.16f, 0.78f, 0.42f);
+
+    // Photorealistic Gaussian-like chassis ambient shadow via gin::applyStackBlur
+    {
+        juce::Image shadowLayer(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+        {
+            juce::Graphics sg(shadowLayer);
+            sg.setColour(juce::Colours::black.withAlpha(0.32f));
+            sg.drawRoundedRectangle(juce::Rectangle<float>(insetL - 2.0f, padTop, deckW + 4.0f,
+                                                           static_cast<float>(h) - padTop - static_cast<float>(LarusColors::kDeskPadBot) - 6.0f),
+                                    8.0f, 8.0f);
+        }
+        gin::applyStackBlur(shadowLayer, 14);
+        g.drawImageAt(shadowLayer, 0, 4);
+    }
 
     // 2. Unified Machined Studio Master Bridge (48px Header + 44px Flush AI OLED Console + 24px Bank Rail = 124px)
     auto bridgeArea = juce::Rectangle<float>(insetL, padTop + 1.0f, deckW, 124.0f);
@@ -1030,15 +1051,19 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
 
     g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
     g.setColour(LarusColors::cyan);
-    g.drawText(curModel == 0 ? "STUDIO LAB  11-SYNTH" : getSynthModelProfile(curModel).badgeCode,
+    g.drawText(curModel == 0 ? "STUDIO LAB  12-SYNTH" : getSynthModelProfile(curModel).badgeCode,
                titleX + 1, titleY + 25, 114, 13, juce::Justification::centredLeft);
 
-    // 4. Flush Recessed Smoked-Glass AI Command Console (integrated seamlessly into the metal bridge — zero software card borders!)
+    // 4. Flush Recessed Smoked-Glass AI Command Console (melatonin_blur SIMD InnerShadow -> true recessed glass depth!)
     auto aiBarRect = aiBarBounds.isEmpty()
         ? juce::Rectangle<float>(insetL + 8.0f, padTop + 53.0f, deckW - 16.0f, 44.0f)
         : aiBarBounds;
+    juce::Path aiBarPath;
+    aiBarPath.addRoundedRectangle(aiBarRect, 4.0f);
     g.setColour(LarusColors::bgInset.darker(0.18f));
-    g.fillRoundedRectangle(aiBarRect, 4.0f);
+    g.fillPath(aiBarPath);
+    melatonin::InnerShadow oledInset(juce::Colours::black.withAlpha(0.72f), 5, { 0, 2 }, 0);
+    oledInset.render(g, aiBarPath);
     g.setColour(juce::Colours::black.withAlpha(0.75f));
     g.drawHorizontalLine(static_cast<int>(aiBarRect.getY()) + 1, aiBarRect.getX() + 3.0f, aiBarRect.getRight() - 3.0f);
     g.setColour(LarusColors::borderDim.withAlpha(0.80f));

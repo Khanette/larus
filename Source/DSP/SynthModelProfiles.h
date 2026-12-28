@@ -7,7 +7,7 @@
 namespace larus
 {
 
-// Authentic Hardware Character & Visual Identity Profile for all 11 Larus Lab Instruments!
+// Authentic Hardware Character & Visual Identity Profile for all 12 Larus Lab Instruments!
 struct SynthModelProfile
 {
     SynthModelId id = Model_LarusDefault;
@@ -118,6 +118,13 @@ inline const SynthModelProfile& getSynthModelProfile(int modelIndex) noexcept
             1, 0.06f, 0.14f, 0.28f, 0.0f, 0.10f, 0.12f, 0.05f,
             0xFF434952u, 0xFF30353Cu, 0xFF282D34u, 0xFF5A626Du, 0xFF333840u,
             0xFFE83D48u, 0xFF55C4F2u, 0xFFF4F7FAu, 0xFFB8C2CEu, true, false
+        },
+        // 11: Model V (CHIMERA Physical-Modeling Airway Vocal, Singing & Creature Synth — MIT Rust Core!)
+        {
+            Model_ModelV, "Model V", "CHIMERA VOCAL V", "PHYSICAL AIRWAY VOCAL & SINGING SYNTH",
+            4, 0.08f, 0.0f, 0.12f, 0.24f, 0.25f, 0.0f, 0.08f,
+            0xFF211A22u, 0xFF130F15u, 0xFF1B151Du, 0xFF7D3438u, 0xFF331317u,
+            0xFFFF5C72u, 0xFFF2B654u, 0xFFF6EFEAu, 0xFFB6A5B4u, false, false
         }
     }};
 
@@ -279,6 +286,22 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
                 {"env2_attack", 0.002f}, {"env2_decay", 0.24f}, {"env2_sustain", 0.08f}, {"env2_release", 0.12f},
                 {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.58f},
                 {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.24f}
+            };
+            break;
+
+        case Model_ModelV: // Model V — CHIMERA Physical Airway Vocal & Singing Synth (Lush Ethereal Female Choir!)
+            p = {
+                {"synth_model", 11.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.05f}, {"vintage_drift", 0.12f},
+                {"osca_on", 1.0f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.42f}, {"osca_warp_amt", 0.36f},
+                {"osca_detune", 0.58f}, {"osca_blend", 0.22f}, {"osca_level", 0.84f},
+                {"oscb_on", 1.0f}, {"oscb_wt", 1.0f}, {"oscb_wt_pos", 0.48f}, {"oscb_warp_amt", 0.22f},
+                {"oscb_detune", 0.56f}, {"oscb_blend", 0.14f},
+                {"flt_on", 0.0f}, {"flt_res", 0.50f}, {"flt_drive", 0.06f},
+                {"lfo1_rate", 5.4f}, {"mod1_amt", 0.30f},
+                {"fx_eq_on", 1.0f}, {"fx_eq_low", 1.0f}, {"fx_eq_mid", 1.5f}, {"fx_eq_high", 2.0f},
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.45f}, {"fx_chorus_depth", 0.42f}, {"fx_chorus_mix", 0.30f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.82f}, {"fx_reverb_damp", 0.32f}, {"fx_reverb_mix", 0.38f},
+                {"fx_shimmer_on", 1.0f}, {"fx_shimmer_amt", 0.45f}, {"fx_shimmer_tone", 0.65f}, {"fx_shimmer_mix", 0.24f}
             };
             break;
 

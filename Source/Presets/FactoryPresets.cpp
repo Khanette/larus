@@ -823,6 +823,41 @@ const std::vector<PresetData>& FactoryPresets::getAll()
             p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.24f;
             list.push_back(p);
         }
+        // 53. Model V (CHIMERA): Angelic Ethereal Choir
+        {
+            PresetData p;
+            p.name = "Model V Angelic Choir"; p.category = "Model V";
+            p.description = "CHIMERA physical airway female vocal choir floating in Juno chorus, FDN Hall, and Signalsmith shimmer.";
+            p.macroNames = { "VOWEL X", "VOWEL Y", "BREATH", "SHIMMER" };
+            p.params = getClassicInitParams(Model_ModelV);
+            list.push_back(p);
+        }
+        // 54. Model V (CHIMERA): Turkish / English Lyric Singer
+        {
+            PresetData p;
+            p.name = "Model V Lyric Singer"; p.category = "Model V";
+            p.description = "CHIMERA physical singing voice — type Turkish or English lyrics and play melodies on the keyboard!";
+            p.macroNames = { "RING", "TENSION", "BREATH", "HALL" };
+            p.params = getClassicInitParams(Model_ModelV);
+            p.params["osca_wt"] = 1.0f; // Sing (Lyrics) mode!
+            p.params["oscb_wt"] = 0.0f; // Warm Male tenor voice
+            p.params["oscb_detune"] = 0.65f; // Singer's formant ring
+            p.params["fx_reverb_mix"] = 0.28f;
+            p.params["fx_shimmer_on"] = 0.0f;
+            list.push_back(p);
+        }
+        // 55. Model V (CHIMERA): Ethereal Songbird Forest
+        {
+            PresetData p;
+            p.name = "Model V Songbird"; p.category = "Model V";
+            p.description = "CHIMERA physical syrinx songbird vocalizer with ping-pong delay and spacious hall.";
+            p.macroNames = { "PITCH", "BREATH", "ECHO", "HALL" };
+            p.params = getClassicInitParams(Model_ModelV);
+            p.params["osca_wt"] = 4.0f; // Creatures mode (default 0 = Songbird)!
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.28f;
+            p.params["fx_reverb_mix"] = 0.36f;
+            list.push_back(p);
+        }
 
         return list;
     }();
@@ -1060,6 +1095,7 @@ static int parseSynthModelFuzzy(const juce::String& s)
     if (low.contains("viper") || low.contains("ms20") || low.contains("korg")) return Model_Viper20;
     if (low.contains("acidline") || low.contains("303") || low.contains("tb303")) return Model_Acidline303;
     if (low.contains("pulse101") || low.contains("sh101") || low.contains("101")) return Model_Pulse101;
+    if (low.contains("modelv") || low.contains("chimera") || low.contains("vocal")) return Model_ModelV;
     if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
     return -1;
 }

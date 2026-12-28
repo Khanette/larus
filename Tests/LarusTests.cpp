@@ -11,6 +11,7 @@
 #include "../Source/AI/GeminiClient.h"
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
+#include <melatonin_blur/melatonin_blur.h>
 
 using namespace larus;
 
@@ -197,8 +198,8 @@ int main()
                   "AI sanitizer converts normalized cutoff 0..1 to Hz and parses engine names");
         }
 
-        // Verify all 52 factory presets (32 flagship + 20 classic hardware synth emulations!)
-        check(proc->getNumPrograms() == 52, "Factory library contains all 52 studio presets across 11 synthesizers");
+        // Verify all 55 factory presets (32 flagship + 20 classic hardware + 3 Model V CHIMERA vocal presets!)
+        check(proc->getNumPrograms() == 55, "Factory library contains all 55 studio presets across 12 synthesizers");
         bool allPresetsClean = true;
         for (int p = 0; p < proc->getNumPrograms(); ++p)
         {
@@ -1173,8 +1174,8 @@ int main()
                     png.writeImageToStream(aiSnap, *fs);
                 larusEd->selectTab(0);
             }
-            check(all11AudioOk, "All 11 Larus Lab instruments (Larus Default + 10 Classic Emulations) render clean, audible audio");
-            check(all11UiOk, "All 11 custom desktop hardware synth UIs render & snapshot cleanly");
+            check(all11AudioOk, "All 12 Larus Lab instruments (Larus Default + 10 Classic Emulations + Model V CHIMERA) render clean, audible audio");
+            check(all11UiOk, "All 12 custom desktop hardware synth UIs render & snapshot cleanly");
 
             // Verify AI auto-instrument selection via JSON (both root-level and params, string names and numeric IDs!)
             juce::String nm, ds;
@@ -1200,14 +1201,16 @@ int main()
             int rObxa   = GeminiClient::selectBestSynthModelForPrompt("wide 80s stadium brass", lazyAnalog);
             int rJp8    = GeminiClient::selectBestSynthModelForPrompt("synthwave 80ler pop yayli", lazyAnalog);
             int rModern = GeminiClient::selectBestSynthModelForPrompt("akustik gitar pluck", lazyAnalog);
+            int rVocal  = GeminiClient::selectBestSynthModelForPrompt("insan sesi koro sarki soyleyen vokal", lazyAnalog);
 
             check(m1 == Model_Solstice80 && m2 == Model_Acidline303 && m3 == Model_MonolithD
                   && rAcid == Model_Acidline303 && rMoog == Model_MonolithD && rJuno == Model_Aurelia106
                   && rCs80 == Model_Solstice80 && rMs20 == Model_Viper20 && rObxa == Model_TitanXa
-                  && rJp8 == Model_Helios8 && rModern == Model_LarusDefault
+                  && rJp8 == Model_Helios8 && rModern == Model_LarusDefault && rVocal == Model_ModelV
                   && GeminiClient::buildSystemPrompt().contains("Acidline 303")
-                  && GeminiClient::buildSystemPrompt().contains("Solstice 80"),
-                  "AI prompt, root/params JSON & bilingual auto-router automatically select the best synth across all 11 instruments");
+                  && GeminiClient::buildSystemPrompt().contains("Solstice 80")
+                  && GeminiClient::buildSystemPrompt().contains("Model V"),
+                  "AI prompt, root/params JSON & bilingual auto-router automatically select the best synth across all 12 instruments");
         }
 
         // 19. Stress-Benchmark Ableton-Grade Real-Time CPU @ 48 kHz / 128-sample buffers (BOTH Sustained Average AND 6-Note Chord NoteOn Peak Spike!)
@@ -1275,6 +1278,151 @@ int main()
                   && avgJuno > 0.0 && avgJuno < 9.0 && pkJuno < 20.0
                   && avgLead > 0.0 && avgLead < 9.0 && pkLead < 20.0,
                   "All String/Choir/Granular/Analog/Wavetable presets stay under Arturia-grade CPU (<8-10% avg, <18-22% peak spike @ 48kHz/128)");
+        }
+
+        // 20. Verify All 6 Integrated Pro Open-Source Libraries (Signalsmith DSP/Stretch, Airwindows, DaisySP, RTNeural, Gin)
+        {
+            // 20a. RTNeural Triode Tube (exact 0.0 DC at silence + rich nonlinear response)
+            NeuralAnalogTubeStage tube;
+            float zOut = tube.processL(0.0f);
+            float posOut = tube.processL(0.6f);
+            float negOut = tube.processL(-0.6f);
+            bool rtOk = std::isfinite(zOut) && std::abs(zOut) < 1e-5f
+                     && std::isfinite(posOut) && std::isfinite(negOut)
+                     && posOut > 0.1f && negOut < -0.1f && std::abs(posOut + negOut) > 0.005f; // asymmetric even harmonics!
+
+            // 20b. Airwindows PurestDrive + ToTape6
+            AirwindowsPurestDrive awDrive;
+            AirwindowsTapeStage awTape;
+            awTape.prepare(48000.0f);
+            float aL = 0.5f, aR = -0.5f;
+            awDrive.processSample(aL, aR, 0.7f);
+            awTape.processSample(aL, aR, 0.6f, 0.5f);
+            bool awOk = std::isfinite(aL) && std::isfinite(aR) && std::abs(aL) > 0.05f;
+
+            // 20c. Signalsmith RealFFT & Stretch +12st Shimmer
+            std::vector<float> sineIn(512, 0.0f), mags;
+            for (int i = 0; i < 512; ++i)
+                sineIn[static_cast<size_t>(i)] = std::sin(6.2831853f * 16.0f * static_cast<float>(i) / 512.0f);
+            SignalsmithSpectrumHelper::computeMagnitudeSpectrum(sineIn.data(), 512, mags);
+            bool fftOk = (mags.size() == 256 && mags[16] > 50.0f);
+
+            SignalsmithShimmerShifter shimmer;
+            shimmer.prepare(48000.0, 256);
+            std::vector<float> shIn(256, 0.0f), shOutL(256, 0.0f), shOutR(256, 0.0f);
+            float shPk = 0.0f;
+            for (int blk = 0; blk < 20; ++blk)
+            {
+                for (int i = 0; i < 256; ++i)
+                    shIn[static_cast<size_t>(i)] = 0.5f * std::sin(6.2831853f * 440.0f * static_cast<float>(blk * 256 + i) / 48000.0f);
+                shimmer.processOctaveUp(shIn.data(), shIn.data(), shOutL.data(), shOutR.data(), 256);
+                for (float v : shOutL) shPk = std::max(shPk, std::abs(v));
+            }
+            bool stretchOk = std::isfinite(shPk) && shPk > 0.05f;
+
+            // 20d. Voxengo r8brain-free-src 24-bit Resampler (96 kHz -> 44.1 kHz zero-aliasing conversion!)
+            std::vector<float> src96(4800, 0.0f), dst44;
+            for (int i = 0; i < 4800; ++i)
+                src96[static_cast<size_t>(i)] = 0.65f * std::sin(6.2831853f * 440.0f * static_cast<float>(i) / 96000.0f);
+            R8BrainResamplerHelper::resampleChannel(src96.data(), 4800, 96000.0, 44100.0, dst44);
+            float r8Pk = 0.0f;
+            for (float v : dst44) r8Pk = std::max(r8Pk, std::abs(v));
+            bool r8Ok = (dst44.size() >= 2190 && dst44.size() <= 2220 && std::isfinite(r8Pk) && r8Pk > 0.45f && r8Pk < 0.80f);
+
+            // 20e. Cycfi Q BACF Pitch Detector (detects 110 Hz A2 sawtooth bass within +/- 2 Hz!)
+            std::vector<float> saw110(8192, 0.0f);
+            for (int i = 0; i < 8192; ++i)
+            {
+                float ph = std::fmod(110.0f * static_cast<float>(i) / 44100.0f, 1.0f);
+                saw110[static_cast<size_t>(i)] = (2.0f * ph - 1.0f) * 0.7f;
+            }
+            float qHz = 0.0f, qConf = 0.0f;
+            bool qOk = CycfiPitchHelper::detectFundamentalBACF(saw110.data(), 8192, 44100.0, qHz, qConf)
+                    && std::abs(qHz - 110.0f) < 2.5f && qConf > 0.65f;
+
+            // 20f. Sudara melatonin_blur SIMD DropShadow & InnerShadow!
+            juce::Image blurImg(juce::Image::ARGB, 96, 64, true, juce::SoftwareImageType());
+            {
+                juce::Graphics bg(blurImg);
+                juce::Path rp;
+                rp.addRoundedRectangle(16.0f, 12.0f, 64.0f, 40.0f, 6.0f);
+                melatonin::DropShadow ds(juce::Colours::black.withAlpha(0.8f), 8, { 0, 3 }, 0);
+                ds.render(bg, rp);
+                bg.setColour(juce::Colours::darkgrey);
+                bg.fillPath(rp);
+                melatonin::InnerShadow is(juce::Colours::black.withAlpha(0.6f), 4, { 0, 1 }, 0);
+                is.render(bg, rp);
+            }
+            bool blurOk = blurImg.getPixelAt(48, 54).getAlpha() > 10; // Soft shadow visibly falls below box!
+
+            // 20g. CHIMERA Physical Airway Vocal Engine (Play + Turkish Sing + Speak + Beatbox + Lock-Free Lip State + CPU Bench!)
+            ChimeraVocalBridge chimeraTest;
+            chimeraTest.prepare(48000.0);
+            chimeraTest.ensureInitialized();
+            chimeraTest.setLyrics("merhaba larus", 0);
+            ChimeraParamsC cp {};
+            cp.mode = 1; cp.body = 1; cp.creature_idx = 0; cp.lang = 0; cp.tongue_x = 0.5f; cp.tongue_y = 0.4f;
+            cp.jaw_open = 0.5f; cp.lip_round = 0.25f; cp.tension = 0.5f; cp.breathiness = 0.15f;
+            cp.brightness = 0.5f; cp.nasality = 0.1f; cp.roughness = 0.05f; cp.larynx = 0.5f;
+            cp.vibrato_rate = 5.4f; cp.vibrato_depth = 20.0f; cp.glide = 0.04f; cp.voiced = 1;
+            chimeraTest.setParamsRT(cp);
+            chimeraTest.noteOnRT(60, 0.9f, 1);
+            std::vector<float> vL(128, 0.0f), vR(128, 0.0f);
+            float vPk = 0.0f;
+            // Warm up 10 blocks, then measure 1.0s audio CPU cost @ 48kHz / 128 samples!
+            for (int blk = 0; blk < 10; ++blk)
+                chimeraTest.renderRT(vL.data(), vR.data(), 128);
+            const auto tCh0 = std::chrono::steady_clock::now();
+            double worstBlockMs = 0.0;
+            for (int blk = 0; blk < 375; ++blk)
+            {
+                const auto tb0 = std::chrono::steady_clock::now();
+                chimeraTest.setParamsRT(cp); // Should hit fast-path zero-lock check!
+                chimeraTest.renderRT(vL.data(), vR.data(), 128);
+                const double bMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tb0).count();
+                if (bMs > worstBlockMs) worstBlockMs = bMs;
+                for (float s : vL) vPk = std::max(vPk, std::abs(s));
+            }
+            const double chMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tCh0).count();
+            const double chCpuPct = (chMs / 1000.0) * 100.0;
+            const double chPeakPct = (worstBlockMs / (128.0 / 48.0)) * 100.0;
+            std::cout << "[BENCH 48k/128] Model V CHIMERA Sing (1.0s audio): AVG " << chCpuPct << "% | PEAK BLOCK " << chPeakPct << "%\n";
+
+            ChimeraLipStateC lipSt = chimeraTest.getLipStateLockFree();
+            bool lipOk = (lipSt.active_voices >= 1) && std::isfinite(lipSt.jaw_open) && std::isfinite(lipSt.lip_width);
+
+            // Also test Speak TTS, Beatbox hit, and Child body stability (CFL check!)
+            chimeraTest.speakNow(1.0);
+            chimeraTest.triggerBeatHit("B", 43);
+            float bbPk = 0.0f;
+            for (int blk = 0; blk < 20; ++blk)
+            {
+                chimeraTest.renderRT(vL.data(), vR.data(), 128);
+                for (float s : vL) bbPk = std::max(bbPk, std::abs(s));
+            }
+            cp.body = 2; // Child body (shortest tract — verify zero NaN/blowup at 48 kHz FDTD!)
+            cp.mode = 0;
+            chimeraTest.setParamsRT(cp);
+            chimeraTest.noteOnRT(67, 0.9f, 1);
+            float childPk = 0.0f;
+            for (int blk = 0; blk < 24; ++blk)
+            {
+                chimeraTest.renderRT(vL.data(), vR.data(), 128);
+                for (float s : vL) childPk = std::max(childPk, std::abs(s));
+            }
+            bool chimeraOk = std::isfinite(vPk) && vPk > 0.02f && vPk <= 1.2f
+                          && std::isfinite(childPk) && childPk > 0.01f && childPk <= 1.2f
+                          && lipOk && chCpuPct < 7.5 && std::isfinite(bbPk) && bbPk > 0.005f;
+
+            // 20h. Verify Gemini AI System Prompt Awareness for Pro Libraries!
+            const juce::String sysPrompt = GeminiClient::buildSystemPrompt();
+            bool aiAwareOk = sysPrompt.contains("RTNeural")
+                          && sysPrompt.contains("Airwindows")
+                          && sysPrompt.contains("Signalsmith")
+                          && sysPrompt.contains("CHIMERA");
+
+            check(rtOk && awOk && fftOk && stretchOk && r8Ok && qOk && blurOk && chimeraOk && aiAwareOk,
+                  "All 9 Pro Libraries (Signalsmith DSP/Stretch, Airwindows, RTNeural, Gin, r8brain, Cycfi Q, melatonin_blur, CHIMERA) verified");
         }
     }
 

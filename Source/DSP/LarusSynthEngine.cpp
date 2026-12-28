@@ -31,6 +31,7 @@ LarusSynthEngine::LarusSynthEngine()
 void LarusSynthEngine::prepare(double sr, int maxBlockSize)
 {
     sampleRate = std::max(8000.0, sr);
+    chimeraVocal.prepare(sampleRate);
     arpEngine.prepare(sampleRate);
     fxRack.prepare(sampleRate, maxBlockSize);
     reset();
@@ -66,6 +67,7 @@ void LarusSynthEngine::reset()
     modVibPhase = 0.0f;
     arpEngine.reset();
     fxRack.reset();
+    chimeraVocal.reset();
     scopeBufferL.fill(0.0f);
     scopeBufferR.fill(0.0f);
     masterPeak.store(0.0f, std::memory_order_relaxed);
@@ -362,6 +364,12 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
         int note = msg.getNoteNumber();
         float vel = msg.getFloatVelocity();
 
+        if (s.synthModel == Model_ModelV)
+        {
+            chimeraVocal.noteOnRT(note, vel, ch);
+            return;
+        }
+
         // In MPE mode, ALWAYS allow polyphonic per-channel voices (never collapse MPE chords into Mono!)
         if (!s.mpeEnabled && (s.polyMode == 1 || s.polyMode == 2))
         {
@@ -473,6 +481,11 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
     else if (msg.isNoteOff())
     {
         int note = msg.getNoteNumber();
+        if (s.synthModel == Model_ModelV)
+        {
+            chimeraVocal.noteOffRT(note, ch);
+            return;
+        }
         for (auto& v : voices)
         {
             bool chMatches = (!s.mpeEnabled) || (v.midiChannel == ch);
@@ -488,6 +501,8 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
     }
     else if (msg.isAllNotesOff() || msg.isAllSoundOff())
     {
+        if (s.synthModel == Model_ModelV)
+            chimeraVocal.reset();
         sustainPedalDown = false;
         for (auto& v : voices)
         {
@@ -684,6 +699,62 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     const bool anyBypass = (s.oscAOn && !routeA) || (s.oscBOn && !routeB) || (s.subOn && !routeSub) || (s.noiseOn && !routeNoise);
 
     int samplePos = 0;
+    int chimeraActiveVoices = 0;
+    if (s.synthModel == Model_ModelV)
+    {
+        chimeraVocal.ensureInitialized();
+        const float targetMw = liveModWheel.load(std::memory_order_relaxed);
+        modWheelSmooth += (1.0f - std::exp(-0.019f * static_cast<float>(numSamples))) * (targetMw - modWheelSmooth);
+
+        ChimeraParamsC cp {};
+        cp.mode          = juce::jlimit(0, 4, s.oscAWt);
+        cp.body          = juce::jlimit(0, 2, s.oscBWt);
+        cp.creature_idx  = chimeraVocal.getCreatureIndex();
+        cp.lang          = chimeraVocal.getLang();
+        cp.tongue_x      = juce::jlimit(0.0f, 1.0f, s.oscAWtPos);
+        cp.tongue_y      = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt);
+        cp.jaw_open      = juce::jlimit(0.0f, 1.0f, s.oscADetune);
+        cp.lip_round     = juce::jlimit(0.0f, 1.0f, s.oscABlend);
+        cp.tension       = juce::jlimit(0.0f, 1.0f, s.oscBWtPos);
+        cp.breathiness   = juce::jlimit(0.0f, 1.0f, s.oscBWarpAmt);
+        cp.brightness    = juce::jlimit(0.0f, 1.0f, s.oscBDetune);
+        cp.nasality      = juce::jlimit(0.0f, 1.0f, s.oscBBlend);
+        cp.roughness     = juce::jlimit(0.0f, 1.0f, s.fltDrive);
+        cp.larynx        = juce::jlimit(0.0f, 1.0f, s.fltRes);
+        cp.vibrato_rate  = juce::jlimit(0.5f, 10.0f, s.lfoRate[0]);
+        cp.vibrato_depth = juce::jlimit(0.0f, 80.0f, std::abs(s.modAmt[0]) * 75.0f + modWheelSmooth * 35.0f);
+        cp.glide         = juce::jlimit(0.01f, 0.50f, 0.015f + s.glideTime * 0.45f);
+        cp.voiced        = s.oscBOn ? 1 : 0;
+        chimeraVocal.setParamsRT(cp);
+
+        const float pbSemi = livePitchBend.load(std::memory_order_relaxed) * pbSemisRange;
+        chimeraVocal.setPitchBendRT(std::pow(2.0, static_cast<double>(pbSemi) / 12.0));
+
+        const float vGain = juce::jlimit(0.0f, 1.5f, s.oscALevel * 1.15f);
+        while (samplePos < numSamples)
+        {
+            while (midiIt != midiEnd && (*midiIt).samplePosition <= samplePos)
+            {
+                handleMidiMessage((*midiIt).getMessage(), s);
+                ++midiIt;
+            }
+            int chunkEnd = numSamples;
+            if (midiIt != midiEnd && (*midiIt).samplePosition < chunkEnd)
+                chunkEnd = (*midiIt).samplePosition;
+            const int n = chunkEnd - samplePos;
+            if (n > 0)
+            {
+                int vc = chimeraVocal.renderRT(outL + samplePos, outR + samplePos, n);
+                if (vc > chimeraActiveVoices) chimeraActiveVoices = vc;
+                for (int i = 0; i < n; ++i)
+                {
+                    outL[samplePos + i] *= vGain;
+                    outR[samplePos + i] *= vGain;
+                }
+            }
+            samplePos = chunkEnd;
+        }
+    }
     while (samplePos < numSamples)
     {
         while (midiIt != midiEnd && (*midiIt).samplePosition <= samplePos)
@@ -1057,7 +1128,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
         s.fx.delayMix  = juce::jlimit(0.0f, 1.0f, s.fx.delayMix  + fxDelayModAccum  * invN);
     }
 
-    int activeCnt = 0;
+    int activeCnt = chimeraActiveVoices;
     for (const auto& v : voices) if (v.active) ++activeCnt;
 
     // Auto-sleep FX Rack once voices are off and reverb/delay/shimmer tails have fully decayed (0% idle CPU, zero wake pops!)

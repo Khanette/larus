@@ -196,6 +196,7 @@ enum SynthModelId
     Model_Viper20,          // Dual Peak Filter Semi-Modular Mono (MS-20 inspired)
     Model_Acidline303,      // Silver Acid Bassline Machine (TB-303 inspired)
     Model_Pulse101,         // Snappy Sub-Osc Mono Synth (SH-101 inspired)
+    Model_ModelV,           // CHIMERA Physical Airway Vocal & Singing Synth (MIT Rust Core)
     Model_Count
 };
 
@@ -212,7 +213,8 @@ inline juce::StringArray getSynthModelNames()
         "Patchwerk 2600",
         "Viper 20",
         "Acidline 303",
-        "Pulse 101"
+        "Pulse 101",
+        "Model V"
     };
 }
 
@@ -304,7 +306,7 @@ inline juce::StringArray getPumpRateNames()
 
 inline juce::StringArray getDistTypeNames()
 {
-    return { "Warm Tube", "Analog Tape", "Soft Clip", "Lo-Fi Crush" };
+    return { "Neural Tube (RTN)", "Tape (Airwindows)", "Soft Clip", "Lo-Fi Crush" };
 }
 
 inline juce::StringArray getArpModeNames()
