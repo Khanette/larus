@@ -29,6 +29,9 @@ public:
         KnobSH101,             // Roland SH-101 matte charcoal knob with vivid orange pointer bar
         KnobPolysixCream,      // 1981 Korg Polysix black fluted skirt + warm vintage cream-ivory cap + dark pointer!
         KnobSynclavierSilver,  // 1980 Synclavier II oversized spun brushed-aluminum Data Entry dial!
+        KnobUdoOrange,         // Modern UDO Super Gemini vibrant vermilion-orange fluted Lower Layer knob!
+        KnobOm1White,          // Onde Magnetique OM-1 tall all-white 10-flute Davies pointer knob with black top line!
+        KnobSwiftyBig,         // Novation Bass Station II Swifty Edition oversized matte-black + amber-gold Filter Frequency knob!
         VerticalFader,         // Roland / Yamaha / ARP sculpted concave saddle fader
         HorizontalFader,       // ARP 2600 horizontal ivory-white cap slider!
         FaderSH101             // Roland SH-101 / ARP Odyssey matte-black fader with vivid colored inlaid center stripe!
@@ -69,6 +72,7 @@ public:
     }
 
     void setLabelText(const juce::String& t) { labelText = t; repaint(); }
+    void setLabelColour(juce::Colour c) { labelCol = c; repaint(); }
     void paint(juce::Graphics& g) override;
     void resized() override { slider.setBounds(getLocalBounds()); }
     void mouseDown(const juce::MouseEvent& e) override
@@ -115,6 +119,7 @@ public:
     }
 
     void setLabelText(const juce::String& t) { labelText = t; repaint(); }
+    void setLabelColour(juce::Colour c) { textCol = c; repaint(); }
     void paint(juce::Graphics& g) override;
     void mouseEnter(const juce::MouseEvent&) override { hovered = true; repaint(); }
     void mouseExit(const juce::MouseEvent&) override  { hovered = false; pressed = false; repaint(); }
@@ -146,6 +151,13 @@ public:
         setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
     }
 
+    void setAccentColour(juce::Colour c, bool alsoModWheel = false)
+    {
+        accentCol = c;
+        driveModWheel = alsoModWheel;
+        repaint();
+    }
+
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override { updateTouch(e.position.x, true); }
     void mouseDrag(const juce::MouseEvent& e) override { updateTouch(e.position.x, true); }
@@ -154,6 +166,7 @@ public:
         touching = false;
         touchNorm = 0.5f;
         engine.setUiPitchBend(0.0f);
+        if (driveModWheel) engine.setUiModWheel(0.0f);
         repaint();
     }
 
@@ -162,11 +175,15 @@ private:
     {
         touching = down;
         touchNorm = juce::jlimit(0.0f, 1.0f, x / std::max(1.0f, static_cast<float>(getWidth())));
-        engine.setUiPitchBend(touchNorm * 2.0f - 1.0f);
+        const float bend = touchNorm * 2.0f - 1.0f;
+        engine.setUiPitchBend(bend);
+        if (driveModWheel) engine.setUiModWheel(std::abs(bend) * 0.52f);
         repaint();
     }
 
     LarusSynthEngine& engine;
+    juce::Colour accentCol { 0xFFF2A42E };
+    bool driveModWheel = false;
     bool touching = false;
     float touchNorm = 0.5f;
 };
@@ -336,11 +353,156 @@ private:
     float dragStartVal = 0.0f;
 };
 
-// Museum-Grade Photorealistic Desktop Hardware Deck for all 10 Legendary Classic Synth Emulations!
+// Photorealistic 2024 Arturia PolyBrute 12 Interactive 3D Walnut "Morphee" XYZ Expression Touchpad!
+// Drag X -> MORPH (A<->B), Drag Y -> Filter Expression, Hold/Press Z -> FullTouch Pressure & Brute Factor Swell!
+class PolyBruteMorpheePad : public juce::Component
+{
+public:
+    explicit PolyBruteMorpheePad(juce::AudioProcessorValueTreeState& apvtsRef) : apvts(apvtsRef)
+    {
+        setMouseCursor(juce::MouseCursor::CrosshairCursor);
+    }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override { applyTouch(e.position, true); }
+    void mouseDrag(const juce::MouseEvent& e) override { applyTouch(e.position, true); }
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        pressed = false;
+        if (auto* p = apvts.getParameter(ParamID::macro(3)))
+            p->setValueNotifyingHost(0.0f);
+        repaint();
+    }
+
+private:
+    void applyTouch(juce::Point<float> pt, bool down)
+    {
+        pressed = down;
+        const float w = std::max(1.0f, static_cast<float>(getWidth()));
+        const float h = std::max(1.0f, static_cast<float>(getHeight()));
+        const float nx = juce::jlimit(0.0f, 1.0f, pt.x / w);
+        const float ny = juce::jlimit(0.0f, 1.0f, 1.0f - (pt.y / h));
+        if (auto* p = apvts.getParameter(ParamID::oscABlend)) p->setValueNotifyingHost(nx);
+        if (auto* p = apvts.getParameter(ParamID::macro(2)))  p->setValueNotifyingHost(ny);
+        if (auto* p = apvts.getParameter(ParamID::macro(3)))  p->setValueNotifyingHost(down ? 0.85f : 0.0f);
+        repaint();
+    }
+
+    juce::AudioProcessorValueTreeState& apvts;
+    bool pressed = false;
+};
+
+// Photorealistic Onde Magnetique OM-1 Matte-Black Portable Cassette Deck + Spinning White Sound Tape Shell!
+class Om1CassetteDeckDisplay : public juce::Component
+{
+public:
+    Om1CassetteDeckDisplay(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef)
+        : apvts(apvtsRef), engine(engineRef)
+    {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+
+    void advanceReel(float dtSec);
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+
+private:
+    float getRaw(const juce::String& id) const;
+    void  setRaw(const juce::String& id, float v);
+
+    juce::AudioProcessorValueTreeState& apvts;
+    LarusSynthEngine& engine;
+    float reelAngle = 0.0f;
+    float lastSpeed = 0.0f;
+    int   lastStateKey = -1;
+};
+
+// Photorealistic Onde Magnetique OM-1 Circular Hatched Interlink FSR Force-Sensitive Volume Control Pad (#3)!
+class Om1FsvcPressurePad : public juce::Component
+{
+public:
+    explicit Om1FsvcPressurePad(juce::AudioProcessorValueTreeState& apvtsRef) : apvts(apvtsRef)
+    {
+        setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+    }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override { dragging = true; dragStartY = e.position.y; dragStartVal = getVal(); applyClickOrDrag(e.position, true); }
+    void mouseDrag(const juce::MouseEvent& e) override { applyClickOrDrag(e.position, false); }
+    void mouseUp(const juce::MouseEvent&) override { dragging = false; repaint(); }
+    void mouseDoubleClick(const juce::MouseEvent&) override { setVal(0.85f); repaint(); }
+
+private:
+    float getVal() const;
+    void  setVal(float v);
+    void  applyClickOrDrag(juce::Point<float> pt, bool isClick);
+
+    juce::AudioProcessorValueTreeState& apvts;
+    bool  dragging = false;
+    float dragStartY = 0.0f;
+    float dragStartVal = 0.85f;
+};
+
+// Photorealistic Onde Magnetique OM-1 Staggered 2x4 Circular White Momentary Performance Buttons (#2)!
+class Om1PerformanceKeyPad : public juce::Component
+{
+public:
+    explicit Om1PerformanceKeyPad(juce::MidiKeyboardState* kbStateIn) : kbState(kbStateIn)
+    {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+    ~Om1PerformanceKeyPad() override { releaseActiveNote(); }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override { handlePointer(e.position); }
+    void mouseDrag(const juce::MouseEvent& e) override { handlePointer(e.position); }
+    void mouseUp(const juce::MouseEvent&) override { releaseActiveNote(); }
+
+private:
+    int  hitTestButton(juce::Point<float> pt) const;
+    void handlePointer(juce::Point<float> pt);
+    void releaseActiveNote();
+
+    juce::MidiKeyboardState* kbState = nullptr;
+    int activeIdx = -1;
+};
+
+// Photorealistic Onde Magnetique OM-1 Optional 8" Ondes Martenot Pitch Ribbon Strip (#5, +-12 st)!
+class Om1PitchRibbon : public juce::Component
+{
+public:
+    explicit Om1PitchRibbon(juce::AudioProcessorValueTreeState& apvtsRef) : apvts(apvtsRef)
+    {
+        setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
+    }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override { touching = true; applyX(e.position.x); }
+    void mouseDrag(const juce::MouseEvent& e) override { applyX(e.position.x); }
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        touching = false;
+        if (!e.mods.isShiftDown())
+            setVal(0.5f);
+        repaint();
+    }
+    void mouseDoubleClick(const juce::MouseEvent&) override { setVal(0.5f); repaint(); }
+
+private:
+    float getVal() const;
+    void  setVal(float v);
+    void  applyX(float x);
+
+    juce::AudioProcessorValueTreeState& apvts;
+    bool touching = false;
+};
+
+// Museum-Grade Photorealistic Desktop Hardware Deck for all Classic, Modern, Vocal, Physical & Experimental Synths!
 class ClassicSynthDeck : public juce::Component
 {
 public:
-    ClassicSynthDeck(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef);
+    ClassicSynthDeck(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef,
+                     juce::MidiKeyboardState* kbStateIn = nullptr);
 
     void setSynthModel(int modelIdx);
     int getSynthModel() const noexcept { return currentModel; }
@@ -392,6 +554,11 @@ private:
     void drawColossus914Bank(juce::Graphics& g, juce::Rectangle<float> bank);
     void drawColossus960Sequencer(juce::Graphics& g, juce::Rectangle<float> seq);
     void drawCobalt22Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
+    void drawPhaseZ1Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
+    void drawClavD6Monitor(juce::Graphics& g, juce::Rectangle<float> r);
+    void drawTitanX8Oled(juce::Graphics& g, juce::Rectangle<float> r);
+    void drawGrandMPatchStrip(juce::Graphics& g, juce::Rectangle<float> r);
+    void drawBrute12MatrixOled(juce::Graphics& g, juce::Rectangle<float> oledR, juce::Rectangle<float> gridR);
     void drawHelios8Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
 
     void addCtrl(const juce::String& paramId, const juce::String& lbl,
@@ -417,6 +584,7 @@ private:
 
     juce::AudioProcessorValueTreeState& apvts;
     LarusSynthEngine& engine;
+    juce::MidiKeyboardState* keyboardState = nullptr;
     int currentModel = Model_OracleV;
     int oracle5ProgramNum = 111;
     int helios8PatchIdx = 0;
@@ -442,6 +610,11 @@ private:
     std::unique_ptr<Linear50Joystick> linear50Joy;
     std::unique_ptr<MeridianM1Joystick> meridianM1Joy;
     std::unique_ptr<VirtuosoVL1Wheels> virtuosoVL1Wheels;
+    std::unique_ptr<PolyBruteMorpheePad> morpheePad;
+    std::unique_ptr<Om1CassetteDeckDisplay> om1Cassette;
+    std::unique_ptr<Om1FsvcPressurePad> om1FsvcPad;
+    std::unique_ptr<Om1PerformanceKeyPad> om1KeyPad;
+    std::unique_ptr<Om1PitchRibbon> om1PitchRibbon;
     std::unique_ptr<juce::TextEditor> lyricsEdit;
     std::unique_ptr<juce::ComboBox> beatPresetBox;
     juce::Rectangle<float> acidStripBounds;
@@ -454,6 +627,28 @@ private:
     juce::Rectangle<float> colossus914Bounds;
     juce::Rectangle<float> colossus960Bounds;
     juce::Rectangle<float> cobalt22LcdBounds;
+    juce::Rectangle<float> phaseZ1LcdBounds;
+    juce::Rectangle<float> clavMonitorBounds;
+    juce::Rectangle<float> titanX8OledBounds;
+    juce::Rectangle<float> grandMStatusBounds;
+    juce::Rectangle<float> brute12OledBounds;
+    juce::Rectangle<float> brute12MatrixBounds;
+    int   titanX8ProgIdx = 0;
+    int   titanX8Page2Mode = 0;
+    int   lastTitanX8StateKey = -1;
+    int   lastGrandMStateKey = -1;
+    float lastGrandMSpringEnv = -1.0f;
+    int   lastBrute12StateKey = -1;
+    float lastOm1LedLevel = -1.0f;
+    int   lastOm1StateKey = -1;
+    juce::Rectangle<float> om1LedBounds;
+    juce::Rectangle<float> swiftyLedBounds;
+    int   swiftyPatchNum = 23;
+    int   lastSwiftyStateKey = -1;
+    int   lastClavStateKey = -1;
+    float lastClavStrEnv = -1.0f;
+    float lastClavWahNorm = -1.0f;
+    float lastClavMute = -1.0f;
     int colossus960PatternIdx = 0;
     int lastColossus960Step = -2;
     int meridianM1ProgNum = 0; // Active M1 Program number shown in LCD (I00..I44)!

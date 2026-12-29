@@ -17,13 +17,36 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
     setOpaque(true);
     setLookAndFeel(&lookAndFeel);
 
-    // --- Header Controls: Analog Lab 17-Synth Instrument Switcher ---
-    synthModelBox.addItemList(getSynthModelNames(), 1);
-    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 17 Studio Synthesizers (or let Gemini AI auto-pick!)");
+    // --- Header Controls: Categorized 5-Submenu Instrument Library ---
+    {
+        const auto names = getSynthModelNames();
+        juce::PopupMenu iconicMenu, modernMenu, vocalMenu, physicalMenu, experimentalMenu;
+        for (int i = 0; i < names.size(); ++i)
+        {
+            const int itemId = i + 1; // 1-based JUCE ComboBox ID = SynthModelId + 1
+            if (i == Model_LarusDefault || i == Model_HyperTwin || i == Model_TitanX8 || i == Model_GrandM || i == Model_Brute12 || i == Model_SubStationII)
+                modernMenu.addItem(itemId, names[i]);
+            else if (i == Model_ModelV)
+                vocalMenu.addItem(itemId, names[i]);
+            else if (i == Model_Clav)
+                physicalMenu.addItem(itemId, names[i]);
+            else if (i == Model_MagneOM1)
+                experimentalMenu.addItem(itemId, names[i]);
+            else
+                iconicMenu.addItem(itemId, names[i]);
+        }
+        auto* rootMenu = synthModelBox.getRootMenu();
+        rootMenu->addSubMenu("Iconic Synths",            iconicMenu);
+        rootMenu->addSubMenu("Modern Synths",            modernMenu);
+        rootMenu->addSubMenu("Vocal Synths",             vocalMenu);
+        rootMenu->addSubMenu("Physical Modeling Synths", physicalMenu);
+        rootMenu->addSubMenu("Experimental Synths",      experimentalMenu);
+    }
+    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 30 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental - or let Gemini AI auto-pick!)");
     synthModelBox.onChange = [this]()
     {
         if (updatingSynthModelBox) return;
-        int idx = synthModelBox.getSelectedItemIndex();
+        const int idx = synthModelBox.getSelectedId() - 1;
         if (idx >= 0 && idx < static_cast<int>(Model_Count))
         {
             audioProcessor.selectSynthModel(idx, true);
@@ -583,8 +606,16 @@ void LarusAudioProcessorEditor::syncActiveSynthView(bool forceRefresh)
 
     displayedSynthModel = model;
     updatingSynthModelBox = true;
-    synthModelBox.setSelectedItemIndex(model, juce::dontSendNotification);
+    synthModelBox.setSelectedId(model + 1, juce::dontSendNotification);
     updatingSynthModelBox = false;
+
+    const int curProg = audioProcessor.getCurrentProgram();
+    if (curProg >= 0 && curProg < audioProcessor.getNumPrograms())
+    {
+        updatingPresetBox = true;
+        presetBox.setSelectedId(curProg + 1, juce::dontSendNotification);
+        updatingPresetBox = false;
+    }
 
     // Automatically harmonize the ENTIRE outer hardware console (header chrome, AI OLED bar, tabs, scope,
     // wheels, keybed felt, and wood/aluminum side cheeks!) to match the active physical instrument!
@@ -600,7 +631,8 @@ void LarusAudioProcessorEditor::syncActiveSynthView(bool forceRefresh)
     {
         if (!classicDeck)
         {
-            classicDeck = std::make_unique<ClassicSynthDeck>(audioProcessor.getAPVTS(), audioProcessor.getEngine());
+            classicDeck = std::make_unique<ClassicSynthDeck>(audioProcessor.getAPVTS(), audioProcessor.getEngine(),
+                                                             &audioProcessor.getKeyboardState());
             addChildComponent(classicDeck.get());
         }
         classicDeck->setSynthModel(model);
@@ -943,7 +975,7 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
     gin::applyVignette(bgCache, 0.16f, 0.78f, 0.42f);
 
     // Photorealistic Gaussian-like chassis ambient shadow via gin::applyStackBlur (only when outer desk margin exists)
-    if (LarusColors::kDeskPadX > 0 || LarusColors::kCheekWidth > 0)
+    if constexpr (LarusColors::kDeskPadX > 0 || LarusColors::kCheekWidth > 0)
     {
         juce::Image shadowLayer(juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
         {
@@ -1052,7 +1084,7 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
 
     g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
     g.setColour(LarusColors::cyan);
-    g.drawText(curModel == 0 ? "STUDIO LAB  18-SYNTH" : getSynthModelProfile(curModel).badgeCode,
+    g.drawText(curModel == 0 ? "STUDIO LAB  28-SYNTH" : getSynthModelProfile(curModel).badgeCode,
                titleX + 1, titleY + 25, 114, 13, juce::Justification::centredLeft);
 
     // 4. Flush Recessed Smoked-Glass AI Command Console (melatonin_blur SIMD InnerShadow -> true recessed glass depth!)
@@ -1105,10 +1137,10 @@ void LarusAudioProcessorEditor::resized()
 {
     auto bounds = getLocalBounds();
     // Edge-to-edge layout when outer desk/side-cheek frame is disabled (each synth owns its own 3D hardware cabinet!)
-    if (LarusColors::kDeskPadTop > 0) bounds.removeFromTop(LarusColors::kDeskPadTop + 1);
-    if (LarusColors::kDeskPadBot > 0) bounds.removeFromBottom(LarusColors::kDeskPadBot + 9);
-    if (LarusColors::kChassisInsetL > 0) bounds.removeFromLeft(LarusColors::kChassisInsetL);
-    if (LarusColors::kChassisInsetR > 0) bounds.removeFromRight(LarusColors::kChassisInsetR);
+    if constexpr (LarusColors::kDeskPadTop > 0) bounds.removeFromTop(LarusColors::kDeskPadTop + 1);
+    if constexpr (LarusColors::kDeskPadBot > 0) bounds.removeFromBottom(LarusColors::kDeskPadBot + 9);
+    if constexpr (LarusColors::kChassisInsetL > 0) bounds.removeFromLeft(LarusColors::kChassisInsetL);
+    if constexpr (LarusColors::kChassisInsetR > 0) bounds.removeFromRight(LarusColors::kChassisInsetR);
 
     // 1. Sleek Machined Top Master Toolbar (48px)
     auto hdr = bounds.removeFromTop(48).reduced(8, 3);

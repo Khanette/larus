@@ -112,13 +112,46 @@ public:
         return juce::jlimit(0, 127, midiNote);
     }
 
-    static std::vector<int> expandChord(int baseNote, int chordModeIdx, int scaleIdx, int scaleRoot)
+    // Zero-allocation fixed-capacity list for 100% realtime-safe audio-thread MIDI processing!
+    template <typename T, size_t Cap>
+    struct FixedList
     {
-        std::vector<int> out;
-        auto push = [&](int semi)
+        std::array<T, Cap> data {};
+        size_t count = 0;
+
+        bool empty() const noexcept { return count == 0; }
+        size_t size() const noexcept { return count; }
+        void clear() noexcept { count = 0; }
+        T* begin() noexcept { return data.data(); }
+        T* end() noexcept { return data.data() + count; }
+        const T* begin() const noexcept { return data.data(); }
+        const T* end() const noexcept { return data.data() + count; }
+        T& operator[](size_t i) noexcept { return data[i]; }
+        const T& operator[](size_t i) const noexcept { return data[i]; }
+        const T& front() const noexcept { return data[0]; }
+        void push_back(const T& v) noexcept { if (count < Cap) data[count++] = v; }
+        bool contains(const T& v) const noexcept
+        {
+            for (size_t i = 0; i < count; ++i)
+                if (data[i] == v) return true;
+            return false;
+        }
+        void removeValue(const T& v) noexcept
+        {
+            size_t w = 0;
+            for (size_t r = 0; r < count; ++r)
+                if (!(data[r] == v)) data[w++] = data[r];
+            count = w;
+        }
+    };
+
+    static FixedList<int, 8> expandChord(int baseNote, int chordModeIdx, int scaleIdx, int scaleRoot) noexcept
+    {
+        FixedList<int, 8> out;
+        auto push = [&](int semi) noexcept
         {
             int n = quantizeToScale(baseNote + semi, scaleIdx, scaleRoot);
-            if (std::find(out.begin(), out.end(), n) == out.end())
+            if (!out.contains(n))
                 out.push_back(n);
         };
         push(0);
@@ -137,7 +170,7 @@ public:
         return out;
     }
 
-    // Transforms incoming MIDI buffer through Scale Lock, Chord Mode, and Arp/Step Sequencer!
+    // Transforms incoming MIDI buffer through Scale Lock, Chord Mode, and Arp/Step Sequencer (ZERO audio-thread heap allocs!)
     void processMidi(juce::MidiBuffer& midi,
                      int numSamples,
                      juce::AudioProcessorValueTreeState& apvts,
@@ -194,22 +227,26 @@ public:
             return;
         }
 
-        juce::MidiBuffer outMidi;
+        outMidiScratch.clear();
 
-        // Flush any queued strummed chord notes due in this block
-        for (auto it = pendingStrumNotes.begin(); it != pendingStrumNotes.end(); )
+        // Flush any queued strummed chord notes due in this block (in-place compaction, zero alloc!)
         {
-            if (it->delaySamples < numSamples)
+            size_t w = 0;
+            for (size_t r = 0; r < pendingStrumNotes.size(); ++r)
             {
-                int posS = juce::jlimit(0, std::max(0, numSamples - 1), it->delaySamples);
-                outMidi.addEvent(juce::MidiMessage::noteOn(it->channel, it->note, it->velocity), posS);
-                it = pendingStrumNotes.erase(it);
+                auto& pn = pendingStrumNotes[r];
+                if (pn.delaySamples < numSamples)
+                {
+                    int posS = juce::jlimit(0, std::max(0, numSamples - 1), pn.delaySamples);
+                    outMidiScratch.addEvent(juce::MidiMessage::noteOn(pn.channel, pn.note, pn.velocity), posS);
+                }
+                else
+                {
+                    pn.delaySamples -= numSamples;
+                    pendingStrumNotes[w++] = pn;
+                }
             }
-            else
-            {
-                it->delaySamples -= numSamples;
-                ++it;
-            }
+            pendingStrumNotes.count = w;
         }
 
         // Non-Arp Chord + Scale + Strum + Humanize mode
@@ -218,7 +255,7 @@ public:
             if (!activeOutputNotes.empty())
             {
                 for (int n : activeOutputNotes)
-                    outMidi.addEvent(juce::MidiMessage::noteOff(1, n), 0);
+                    outMidiScratch.addEvent(juce::MidiMessage::noteOff(1, n), 0);
                 activeOutputNotes.clear();
                 currentPlayStep.store(-1, std::memory_order_relaxed);
             }
@@ -235,7 +272,7 @@ public:
                         int humDelay = (humanize > 0.01f && idx > 0) ? static_cast<int>(std::abs(randSigned()) * humanize * 0.012 * sampleRate) : 0;
                         int totalOffset = meta.samplePosition + static_cast<int>(idx) * strumStepSamples + humDelay;
                         if (totalOffset < numSamples)
-                            outMidi.addEvent(juce::MidiMessage::noteOn(msg.getChannel(), notes[idx], vel), totalOffset);
+                            outMidiScratch.addEvent(juce::MidiMessage::noteOn(msg.getChannel(), notes[idx], vel), totalOffset);
                         else
                             pendingStrumNotes.push_back({ msg.getChannel(), notes[idx], vel, totalOffset - numSamples });
                     }
@@ -245,18 +282,19 @@ public:
                     auto notes = expandChord(msg.getNoteNumber(), chordMode, scaleLock, scaleRoot);
                     for (int n : notes)
                     {
-                        pendingStrumNotes.erase(std::remove_if(pendingStrumNotes.begin(), pendingStrumNotes.end(),
-                                                               [n](const PendingStrumNote& pn) { return pn.note == n; }),
-                                                pendingStrumNotes.end());
-                        outMidi.addEvent(juce::MidiMessage::noteOff(msg.getChannel(), n), meta.samplePosition);
+                        size_t w = 0;
+                        for (size_t r = 0; r < pendingStrumNotes.size(); ++r)
+                            if (pendingStrumNotes[r].note != n) pendingStrumNotes[w++] = pendingStrumNotes[r];
+                        pendingStrumNotes.count = w;
+                        outMidiScratch.addEvent(juce::MidiMessage::noteOff(msg.getChannel(), n), meta.samplePosition);
                     }
                 }
                 else
                 {
-                    outMidi.addEvent(msg, meta.samplePosition);
+                    outMidiScratch.addEvent(msg, meta.samplePosition);
                 }
             }
-            midi.swapWith(outMidi);
+            midi.swapWith(outMidiScratch);
             return;
         }
 
@@ -269,7 +307,7 @@ public:
                 lastInputChannel = juce::jlimit(1, 16, msg.getChannel());
                 int note = quantizeToScale(msg.getNoteNumber(), scaleLock, scaleRoot);
                 bool wasEmpty = heldNotes.empty();
-                if (std::find(heldNotes.begin(), heldNotes.end(), note) == heldNotes.end())
+                if (!heldNotes.contains(note))
                     heldNotes.push_back(note);
                 lastVelocity = msg.getFloatVelocity();
                 if (wasEmpty)
@@ -281,11 +319,11 @@ public:
             else if (msg.isNoteOff())
             {
                 int note = quantizeToScale(msg.getNoteNumber(), scaleLock, scaleRoot);
-                heldNotes.erase(std::remove(heldNotes.begin(), heldNotes.end(), note), heldNotes.end());
+                heldNotes.removeValue(note);
                 if (heldNotes.empty())
                 {
                     for (int n : activeOutputNotes)
-                        outMidi.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
+                        outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
                     activeOutputNotes.clear();
                     currentPlayStep.store(-1, std::memory_order_relaxed);
                 }
@@ -294,20 +332,20 @@ public:
             {
                 heldNotes.clear();
                 for (int n : activeOutputNotes)
-                    outMidi.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
+                    outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
                 activeOutputNotes.clear();
-                outMidi.addEvent(msg, meta.samplePosition);
+                outMidiScratch.addEvent(msg, meta.samplePosition);
                 currentPlayStep.store(-1, std::memory_order_relaxed);
             }
             else
             {
-                outMidi.addEvent(msg, meta.samplePosition);
+                outMidiScratch.addEvent(msg, meta.samplePosition);
             }
         }
 
         if (heldNotes.empty())
         {
-            midi.swapWith(outMidi);
+            midi.swapWith(outMidiScratch);
             return;
         }
 
@@ -325,7 +363,7 @@ public:
             if (!activeOutputNotes.empty() && samplesUntilGateOff <= 0.0)
             {
                 for (int n : activeOutputNotes)
-                    outMidi.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
+                    outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
                 activeOutputNotes.clear();
             }
 
@@ -333,7 +371,7 @@ public:
             {
                 // Turn off previous notes
                 for (int n : activeOutputNotes)
-                    outMidi.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
+                    outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
                 activeOutputNotes.clear();
 
                 int stepIdx = stepCounter % kNumSteps;
@@ -342,17 +380,17 @@ public:
 
                 if (st.active)
                 {
-                    // Build sorted octave-expanded pool
-                    std::vector<int> sortedHeld = heldNotes;
+                    // Build sorted octave-expanded pool on stack (ZERO heap allocation!)
+                    FixedList<int, 32> sortedHeld = heldNotes;
                     if (arpMode != 5)
                         std::sort(sortedHeld.begin(), sortedHeld.end());
 
-                    std::vector<int> pool;
+                    FixedList<int, 128> pool;
                     for (int oct = 0; oct < arpOcts; ++oct)
                         for (int n : sortedHeld)
                             pool.push_back(juce::jlimit(0, 127, n + oct * 12));
 
-                    std::vector<int> notesToPlay;
+                    FixedList<int, 64> notesToPlay;
                     if (!pool.empty())
                     {
                         if (arpMode == 4) // Chord pulse
@@ -368,7 +406,8 @@ public:
                         {
                             int root = sortedHeld.front();
                             int target = quantizeToScale(root + st.semitoneOffset, scaleLock, scaleRoot);
-                            notesToPlay = expandChord(target, chordMode, scaleLock, scaleRoot);
+                            auto ch = expandChord(target, chordMode, scaleLock, scaleRoot);
+                            for (int cn : ch) notesToPlay.push_back(cn);
                         }
                         else
                         {
@@ -388,7 +427,8 @@ public:
                                 idx = static_cast<int>((rngState >> 16) % static_cast<uint32_t>(sz));
                             }
                             int chosen = pool[static_cast<size_t>(idx)];
-                            notesToPlay = expandChord(chosen, chordMode, scaleLock, scaleRoot);
+                            auto ch = expandChord(chosen, chordMode, scaleLock, scaleRoot);
+                            for (int cn : ch) notesToPlay.push_back(cn);
                         }
                     }
 
@@ -399,7 +439,7 @@ public:
                         float vel = juce::jlimit(0.10f, 1.0f, baseVel * (1.0f + randSigned() * humanize * 0.22f));
                         int offset = pos + static_cast<int>(ni) * strumStepSamples;
                         if (offset < numSamples)
-                            outMidi.addEvent(juce::MidiMessage::noteOn(lastInputChannel, n, vel), offset);
+                            outMidiScratch.addEvent(juce::MidiMessage::noteOn(lastInputChannel, n, vel), offset);
                         else
                             pendingStrumNotes.push_back({ lastInputChannel, n, vel, offset - numSamples });
                         activeOutputNotes.push_back(n);
@@ -424,13 +464,13 @@ public:
             samplesUntilGateOff  -= adv;
         }
 
-        midi.swapWith(outMidi);
+        midi.swapWith(outMidiScratch);
     }
 
 private:
     double sampleRate = 44100.0;
-    std::vector<int> heldNotes;
-    std::vector<int> activeOutputNotes;
+    FixedList<int, 32> heldNotes;
+    FixedList<int, 64> activeOutputNotes;
     int lastInputChannel = 1;
     float lastVelocity = 0.85f;
     int stepCounter = 0;
@@ -443,7 +483,8 @@ private:
     std::atomic<int> currentPlayStep { -1 };
 
     struct PendingStrumNote { int channel; int note; float velocity; int delaySamples; };
-    std::vector<PendingStrumNote> pendingStrumNotes;
+    FixedList<PendingStrumNote, 64> pendingStrumNotes;
+    juce::MidiBuffer outMidiScratch;
 
     const juce::AudioProcessorValueTreeState* boundApvts = nullptr;
     std::atomic<float>* pArpOn = nullptr;

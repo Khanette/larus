@@ -661,11 +661,19 @@ public:
 
                 auto readFrac = [&](const std::vector<float>& buf, float d) noexcept -> float
                 {
-                    int di = static_cast<int>(d);
-                    float fr = d - static_cast<float>(di);
-                    int r0 = (chorusWrite - di) & mask;
-                    int r1 = (r0 - 1) & mask;
-                    return buf[static_cast<size_t>(r0)] + fr * (buf[static_cast<size_t>(r1)] - buf[static_cast<size_t>(r0)]);
+                    // 4-point Cubic Hermite interpolation preserves pristine upper-harmonic air across chorus sweeps!
+                    const int di = static_cast<int>(d);
+                    const float t = d - static_cast<float>(di);
+                    const int i0 = (chorusWrite - di) & mask;
+                    const float ym1 = buf[static_cast<size_t>((i0 + 1) & mask)];
+                    const float y0  = buf[static_cast<size_t>(i0)];
+                    const float y1  = buf[static_cast<size_t>((i0 - 1) & mask)];
+                    const float y2  = buf[static_cast<size_t>((i0 - 2) & mask)];
+                    const float c0 = y0;
+                    const float c1 = 0.5f * (y1 - ym1);
+                    const float c2 = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2;
+                    const float c3 = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
+                    return ((c3 * t + c2) * t + c1) * t + c0;
                 };
 
                 for (int i = 0; i < numSamples; ++i)
@@ -739,12 +747,23 @@ public:
 
             auto readDelayFrac = [&](const std::vector<float>& buf, float d) noexcept -> float
             {
-                float dc = juce::jlimit(2.0f, static_cast<float>(delayBufSize - 4), d);
-                int di = static_cast<int>(dc);
-                float fr = dc - static_cast<float>(di);
-                int r0 = delayWrite - di; if (r0 < 0) r0 += delayBufSize;
-                int r1 = r0 - 1;          if (r1 < 0) r1 += delayBufSize;
-                return buf[static_cast<size_t>(r0)] + fr * (buf[static_cast<size_t>(r1)] - buf[static_cast<size_t>(r0)]);
+                // 4-point Cubic Hermite tape-head readout eliminates fractional-sample high-frequency dulling!
+                const float dc = juce::jlimit(3.0f, static_cast<float>(delayBufSize - 4), d);
+                const int di = static_cast<int>(dc);
+                const float t = dc - static_cast<float>(di);
+                int i0 = delayWrite - di; if (i0 < 0) i0 += delayBufSize;
+                int im1 = i0 + 1; if (im1 >= delayBufSize) im1 -= delayBufSize;
+                int i1  = i0 - 1; if (i1 < 0) i1 += delayBufSize;
+                int i2  = i1 - 1; if (i2 < 0) i2 += delayBufSize;
+                const float ym1 = buf[static_cast<size_t>(im1)];
+                const float y0  = buf[static_cast<size_t>(i0)];
+                const float y1  = buf[static_cast<size_t>(i1)];
+                const float y2  = buf[static_cast<size_t>(i2)];
+                const float c0 = y0;
+                const float c1 = 0.5f * (y1 - ym1);
+                const float c2 = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2;
+                const float c3 = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
+                return ((c3 * t + c2) * t + c1) * t + c0;
             };
 
             const float delaySmoothA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.011f * sr)); // SR-invariant 11ms tape-glide!

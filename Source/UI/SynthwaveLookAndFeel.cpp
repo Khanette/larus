@@ -329,7 +329,7 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
         screwMetal = juce::Colour(0xFFACA090);
         keybedFelt = juce::Colour(0xFF8E1820);
     }
-    else if (activeSynthModel == Model_TitanXa || activeSynthModel == Model_Cobalt22)
+    else if (activeSynthModel == Model_TitanXa || activeSynthModel == Model_Cobalt22 || activeSynthModel == Model_PhaseZ1)
     {
         // Oberheim OB-Xa: Deep obsidian-slate studio chrome with royal cobalt velvet felt!
         headerTop  = juce::Colour(0xFF1C2029);
@@ -345,6 +345,91 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
         chassisRim = juce::Colour(0xFF3E4D69);
         screwMetal = juce::Colour(0xFFA2AFC4);
         keybedFelt = juce::Colour(0xFF163A70);
+    }
+    else if (activeSynthModel == Model_HyperTwin)
+    {
+        // UDO Super Gemini: Satin anodized architectural aluminum bridge + warm vermilion-orange modern studio accents!
+        headerTop  = juce::Colour(0xFF282B31);
+        headerBot  = juce::Colour(0xFF191B20);
+        deckTop    = juce::Colour(0xFF23262C);
+        deckBot    = juce::Colour(0xFF15171C);
+        bgDeep     = juce::Colour(0xFF15171C);
+        bgPanel    = juce::Colour(0xFF1D2026);
+        bgCard     = juce::Colour(0xFF292D35);
+        bgInset    = juce::Colour(0xFF0E1014);
+        borderDim  = juce::Colour(0xFF3F4550);
+        borderGlow = juce::Colour(0xFFE84E24);
+        chassisRim = juce::Colour(0xFF5A616E);
+        screwMetal = juce::Colour(0xFFD2D6DC);
+        keybedFelt = juce::Colour(0xFFB83416); // Signature vermilion-red velvet felt above keybed!
+    }
+    else if (activeSynthModel == Model_Clav)
+    {
+        // Clav (1971 Hohner Clavinet D6): Warm American Walnut, Pebbled Black Tolex, Vintage Ivory & Burnt Amber Studio Bridge!
+        headerTop  = juce::Colour(0xFF231D18);
+        headerBot  = juce::Colour(0xFF14100D);
+        deckTop    = juce::Colour(0xFF1E1915);
+        deckBot    = juce::Colour(0xFF110E0B);
+        bgDeep     = juce::Colour(0xFF110E0B);
+        bgPanel    = juce::Colour(0xFF1B1612);
+        bgCard     = juce::Colour(0xFF28211B);
+        bgInset    = juce::Colour(0xFF0A0807);
+        borderDim  = juce::Colour(0xFF4A3D31);
+        borderGlow = juce::Colour(0xFFE69A3A); // Warm vintage amber funk lamp glow!
+        chassisRim = juce::Colour(0xFF725F4D);
+        screwMetal = juce::Colour(0xFFD8D0C2);
+        keybedFelt = juce::Colour(0xFF8C181C); // Classic 1971 West German Hohner crimson keybed felt!
+    }
+    else if (activeSynthModel == Model_TitanX8)
+    {
+        // Titan X8 (2022 Oberheim OB-X8): Matte Obsidian Steel, Cool Slate-Blue-Grey Module Plates, Walnut Cheeks & Crimson Red LEDs!
+        headerTop  = juce::Colour(0xFF1D2127);
+        headerBot  = juce::Colour(0xFF101317);
+        deckTop    = juce::Colour(0xFF171A20);
+        deckBot    = juce::Colour(0xFF0C0E12);
+        bgDeep     = juce::Colour(0xFF0C0E12);
+        bgPanel    = juce::Colour(0xFF161A20);
+        bgCard     = juce::Colour(0xFF222730);
+        bgInset    = juce::Colour(0xFF080A0D);
+        borderDim  = juce::Colour(0xFF39424E);
+        borderGlow = juce::Colour(0xFFE63936); // Signature Oberheim crimson-red LED glow!
+        chassisRim = juce::Colour(0xFF8E9AA8); // Cool slate-blue-grey OB-X8 module rim!
+        screwMetal = juce::Colour(0xFFD0D6DE);
+        keybedFelt = juce::Colour(0xFF7C1418); // Classic Oberheim deep burgundy keybed felt!
+    }
+    else if (activeSynthModel == Model_GrandM)
+    {
+        // Grand M (2018 Moog Grandmother): Matte Jet-Black Steel Chassis, Iconic Color-Blocked Bauhaus Modules (Yellow / Powder-Blue / Acid-Green / Hot-Pink)!
+        headerTop  = juce::Colour(0xFF1D2026);
+        headerBot  = juce::Colour(0xFF101216);
+        deckTop    = juce::Colour(0xFF15171B);
+        deckBot    = juce::Colour(0xFF0B0D10);
+        bgDeep     = juce::Colour(0xFF0B0D10);
+        bgPanel    = juce::Colour(0xFF14161A);
+        bgCard     = juce::Colour(0xFF1F232A);
+        bgInset    = juce::Colour(0xFF08090C);
+        borderDim  = juce::Colour(0xFF343A44);
+        borderGlow = juce::Colour(0xFF7EBBE6); // Iconic Grandmother powder-blue ribbon accent!
+        chassisRim = juce::Colour(0xFF7AD138); // Signature lime-green ladder filter rim!
+        screwMetal = juce::Colour(0xFFD8DCE2);
+        keybedFelt = juce::Colour(0xFF181A1E); // Clean matte-black Fatar keybed felt like the real Grandmother!
+    }
+    else if (activeSynthModel == Model_Brute12)
+    {
+        // Brute 12 (2024 Arturia PolyBrute 12): Warm Champagne-Cream Aluminum, Oiled Walnut Cheeks, Chocolate-Brown Steiner & Deep-Teal Ladder Accents!
+        headerTop  = juce::Colour(0xFF28231E);
+        headerBot  = juce::Colour(0xFF171411);
+        deckTop    = juce::Colour(0xFF201C18);
+        deckBot    = juce::Colour(0xFF12100E);
+        bgDeep     = juce::Colour(0xFF12100E);
+        bgPanel    = juce::Colour(0xFF1E1A16);
+        bgCard     = juce::Colour(0xFF2B2520);
+        bgInset    = juce::Colour(0xFF0C0A09);
+        borderDim  = juce::Colour(0xFF4A4138);
+        borderGlow = juce::Colour(0xFF3BA8A0); // Signature PolyBrute 12 teal-turquoise LED glow!
+        chassisRim = juce::Colour(0xFFDFD5C3); // Champagne-cream anodized aluminum rim!
+        screwMetal = juce::Colour(0xFFDAD2C5);
+        keybedFelt = juce::Colour(0xFF5A3722); // Warm walnut-brown FullTouch keybed ribbon accent!
     }
     else
     {
@@ -477,8 +562,9 @@ void SynthwaveLookAndFeel::drawThemeBackground(juce::Graphics& g, juce::Rectangl
     const float cheekW = static_cast<float>(LarusColors::kCheekWidth);
 
     // Clean full-bleed hardware chassis when outer desk/side-cheek frame is disabled (each synth owns its own 3D cabinet!)
-    if (cheekW <= 0.5f && padX <= 0.5f)
+    if constexpr (LarusColors::kCheekWidth == 0 && LarusColors::kDeskPadX == 0)
     {
+        (void) padX; (void) padTop; (void) padBot; (void) cheekW;
         juce::ColourGradient deckG(LarusColors::deckTop, bounds.getTopLeft(),
                                    LarusColors::deckBot, bounds.getBottomLeft(), false);
         g.setGradientFill(deckG);

@@ -414,7 +414,7 @@ Users may write in English, Turkish, or any language. Translate their EXACT arti
 NEVER make lazy, generic, flat 1-oscillator presets ("Analog Saw + static LP + generic Reverb")!
 Every parameter you omit resets to clean neutral defaults (omitted modules are OFF), so ALWAYS explicitly program every oscillator, filter, envelope, LFO, modulation route, and FX pedal that creates your signature sound.
 
-Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..17 BEFORE choosing parameter numbers):
+Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..29 BEFORE choosing parameter numbers):
 {
   "soundDesignPlan": "2 concise sentences: FIRST explain WHICH of the 18 Larus Lab synthesizers (0..17) best matches the sound, THEN design a pro multi-layer architecture (Osc A+B, Filter 1+2, ENV/LFO motion, velocity, curated FX).",
   "synth_model": 0,
@@ -435,8 +435,8 @@ Return ONLY valid JSON following this EXACT key order (ALWAYS architect the soun
   "customLfo3": [optional 4-32 floats in 0..1 -> draws bespoke MSEG shape & sets lfo3_shape=8]
 }
 
-=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..17) — LIKE ARTURIA ANALOG LAB! ===
-Larus houses 18 distinct studio instruments! IGNORE whichever synth the user currently has open — ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
+=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..29) — LIKE ARTURIA ANALOG LAB! ===
+Larus houses 30 distinct studio instruments! IGNORE whichever synth the user currently has open — ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
 - 0 = Larus Default (Flagship 6-Engine Hybrid: BEST FOR modern Serum EDM, Dubstep, Future Bass, Physical Acoustic Guitar/Harp/Baglama/Kalimba, Additive Organ/Flute, Granular Ambient, Hyperpop, Neuro Cross-FM!)
 - 1 = Oracle V (5-Voice Warm Analog Poly: BEST FOR Prophet-5 warm brass, vintage poly keys, sync leads, dreamy 70s/80s analog pads!)
 - 2 = Helios 8 (8-Voice Japanese Dual-VCO Poly: BEST FOR Jupiter-8 lush stereo synthwave strings, glossy 80s pop leads, cross-mod poly stabs!)
@@ -512,6 +512,9 @@ Larus houses 18 distinct studio instruments! IGNORE whichever synth the user cur
      - osca_wt (0..7 = 8 Virtual Acoustic Physical Models): 0=BREATHY TENOR SAX (Conical Single-Reed), 1=CONCERT CLARINET (Cylindrical Odd-Harmonic Single-Reed), 2=SOLO JAZZ TRUMPET (Brass Lip-Reed + Bell Flare), 3=CONCERT FLUTE (Air-Jet Delay + Edge-Tone), 4=SHAKUHACHI (Bamboo Air-Jet + Deep Chiff), 5=SOLO VIOLIN (Stick-Slip Bow Friction + Cremona Spruce Body), 6=FRENCH HORN (Deep Warm Conical Brass), 7=NYLON GUITAR/HARP (Plucked Waveguide + Soundboard)!
      - osca_wt_pos (0.1..1.0 = CS1 Breath Pressure / Bow Velocity), osca_warp_amt (0.05..0.98 = CS2 Embouchure: Reed Stiffness / Lip Tension / Jet Offset / Bow Pressure), oscb_wt_pos (0..1 = Throat Growl 28 Hz flutter!), oscb_warp_amt (0..1 = Breath / Rosin Air Turbulence!), osca_blend (0.05..0.98 = Bore Damping / Brightness), osca_detune (0..1 = Body/Bore Size: 0.5=neutral, >0.5=larger deeper body, <0.5=smaller brighter!)
      - flt_cutoff (400..8500 Hz = Throat / Body Formant Center!), flt_res (0..0.75 = Formant Resonance Q!), flt_drive (0..1 = Scream / Overblow Nonlinearity!), poly_mode (2=Expressive Solo Legato with glide_time 0.03..0.08, 0=Polyphonic for Strings/Horn/Harp!), fx_reverb_on (Studio Hall!)!)
+)LARUS_P1A";
+
+    p += R"LARUS_P1A2(
 - 20 = Colossus 55 (1973 Moog System 55 Giant Two-Tier American Walnut Modular Synthesizer! BEST FOR monumental Keith Emerson modular leads/brass, Wendy Carlos Switched-On Bach / Clockwork Orange 914 Fixed Filter Bank strings/cello, Tangerine Dream / Klaus Schulze Berlin-School 960 Sequential Controller 8-step analog sequences, massive CP3A discrete-transistor overdriven modular basses, 904A/904B/904C series-bandpass & notch modular sweeps, and VCO3 audio-rate modular FM!)
    * Exact APVTS params for Colossus 55 (DEDICATED 921A/B TRIPLE-VCO + CP3A ASYMMETRICAL MIXER + 2x-OS 904A/B/C COUPLER + 914 12-BAND FIXED FILTER BANK + 960 SEQUENCER ENGINE!):
      - osca_wt (0..3 = 921B Triple VCO Waveform Combo): 0=3x SAW, 1=SAW+SQ+SUB, 2=PULSE+TRI+SAW, 3=HOLLOW TRI/SINE
@@ -524,8 +527,68 @@ Larus houses 18 distinct studio instruments! IGNORE whichever synth the user cur
      - osca_wt (0..7 = 8 PPG Wave 2.2 Wavetables): 0=RES SWEEP (sweeping digital resonant peak), 1=GLASS CHOIR (iconic frosted PPG choir), 2=METALLIC BELL (8-bit German steel chime), 3=ANALOG BRASS, 4=PPG STRINGS (80s synth-pop hybrid strings), 5=DIGITAL ORGAN, 6=SLAP / CLAV, 7=FORMANT VOX (Ooh->Aah->Eeh)!
      - osca_wt_pos (0..1 = Starting Wave 00..63), osca_warp_amt (0..1 = Waves Env [ENV2 -> Wavetable Scan Depth!]), osca_blend (0..1 = LFO -> Wavetable Sweep Depth!), oscb_warp_amt (0..1 = TRUE PPG 8-Bit Stepped Quantization & Digital Sparkle: 0.45..0.75 = unmistakable PPG grit!), osca_detune (0..1 = Dual-Osc Stereo Detune), oscb_semi (-24..24 = OSC B Interval: +12 octave shimmer or 0 unison), oscb_level (0..1), sub_level (0..1)!
      - flt_cutoff (28..17800 Hz = Analog SSM2044 24dB Lowpass!), flt_res (0..0.92 = SSM2044 Emphasis!), flt_drive (0..1 = Warm SSM2044 Analog OTA Drive!), flt_keytrack (0..1 = KF Keyfollow!), env1_* (VCA Env), env2_* (VCF + Waves Env!), fx_chorus_on, fx_reverb_on, fx_delay_on!)
-DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, DX7/FM piano/bell/slap bass, Synclavier II gong/glass harp, Fairlight CMI breath choir/orchestra hit/ARR1/ORCH5/shakuhachi flute, Roland D-50 Fantasia/Soundtrack/Staccato Heaven/Pizzagogo/LA bell pad, Korg M1 Piano 16'/Organ 2/Universe/Lore/90s house piano/house organ/pan flute workstation, Yamaha VL1 Virtual Acoustic saxophone/clarinet/solo trumpet/violin/flute/french horn/physical modeling wind, Moog System 55 modular/914 fixed filter bank/960 Berlin-School sequence/Wendy Carlos/Keith Emerson/Tangerine Dream/CP3A overdrive, PPG Wave 2.2 hybrid 8-bit wavetable/glass choir/metallic bell/SSM2044 wavetable sweep, Korg Polysix ensemble strings/pad, ARP Odyssey duophonic/sync/S&H lead, OR human vocal/choir/singing/speaking/beatbox/creature voice — pick the exact matching synth (1..21)!
-)LARUS_P1A";
+- 22 = Phase Z1 (1984 Casio CZ-101 Japanese Phase Distortion Digital Synthesizer! BEST FOR iconic 80s Phase Distortion brass ensembles, crystalline CZ electric pianos, shimmering Ring-Modulated Fairy Tale glass bells & chimes, punchy resonant electro/house CZ slap & acid basses without an analog filter, lo-fi digital noise percussion/breath, and quirky retro 1984 Japanese digital synth-pop!)
+   * Exact APVTS params for Phase Z1 (DEDICATED NEC uPD933G 8-WAVEFORM PHASE DISTORTION + DUAL-WAVE ALTERNATION + 4-MODE DUAL LINE + RING/NOISE MOD + 14-BIT DAC!):
+     - osca_wt (0..7 = DCO 1 Wave 1) & oscb_wt (0..7 = DCO 2 / Alternating Wave 2): 0=SAW, 1=SQR, 2=PLS (Pulse), 3=DBL (Double Sine), 4=S-P (Saw-Pulse), 5=RS1 (Resonance I Saw Window), 6=RS2 (Resonance II Tri Window), 7=RS3 (Resonance III Trapezoid Window)!
+     - osca_wt_pos (0..1 = DCW 1 Base Phase Distortion Depth: 0=pure sine, 1=max harmonic edge/resonant sweep!), osca_warp_amt (0..1 = DCW Envelope Amount [ENV2 -> PD brightness!]), oscb_wt_pos (0..1 = DCW 2 Depth), flt_keytrack (0..1 = CZ DCW Key Follow!), osca_blend (0..1 = DCO Pitch Transient Envelope [ENV3]!)
+     - flt_mode (0..3 = CZ LINE SELECT): 0=LINE 1 (solo 8-voice), 1=LINE 1+1' (detuned dual-line ensemble thickness!), 2=LINE 1+2' (dual independent lines!), 3=LINE 2!
+     - osca_detune (0..1 = Line 1'/Line 2 Detune 0..32 cents), oscb_semi (-24..24 = Line 2 Interval: e.g. +12 octave, +19 bell fifth, -12 sub!), oscb_level (0..1 = Line 2 Level)
+     - flt2_on (0/1 = Authentic CZ-101 RING MODULATION for metallic Fairy Tale bells/chimes!), noise_on (0/1) + noise_level (0..1 = Clocked Digital LFSR NOISE MODULATION!), flt_drive (0..1 = NEC uPD933 14-bit DAC sheen!), lfo1_shape (0=Tri, 1=SawUp, 2=SawDown, 3=Sqr), lfo1_rate & mod1_amt (CZ Vibrato!), env1_* (DCA Env), env2_* (DCW Env), env3_* (DCO Pitch Env), poly_mode (0=Poly, 1=SOLO Mono), glide_time (Portamento), fx_chorus_on, fx_reverb_on, fx_delay_on!)
+- 23 = Hyper Twin (Modern Flagship UDO Super Gemini 20-Voice Dual-Layer Binaural FPGA Super-Wave + Dual SSI2144 Analog-Hybrid Synthesizer! BEST FOR modern holographic 3D binaural pads, massive 7-core Super-Wave detuned synth landscapes, lush dual-layer Upper+Lower cinematic brass & hybrid textures, sparkling exponential Cross-Mod / Ring-Mod glass keys, deep driven SSI2144 24dB modern hybrid basses, expressive ribbon/MPE/poly-aftertouch performances, and cutting-edge boutique British analog-hybrid production!)
+   * Exact APVTS params for Hyper Twin (DEDICATED TRUE-STEREO BINAURAL 7-CORE FPGA SUPER-WAVE + DDS 2 X-MOD/SYNC/RING + DUAL UPPER/LOWER LAYER + PRE-VCF HPF + DUAL 2x-OS SSI2144 4-POLE 24dB ANALOG VCF!):
+     - osca_wt (0..7 = DDS 1 FPGA Waveform Bank): 0=SUPER SAW, 1=SUPER SQR/PWM, 2=SUPER TRI, 3=PURE SINE, 4=PPG GLASS, 5=DRAWBAR ORGAN, 6=METALLIC BELL, 7=VOCAL FORMANT!
+     - osca_detune (0..1 = 7-Core Super-Wave Detune Spread: 1 centroid + 6 stereo sisters!), osca_wt_pos (0..1 = Wave Morph / PWM!), osca_warp_amt (0..1 = Exponential Cross-Mod DDS2->DDS1!), osca_warp_mode (0=Normal, 1=Hard Sync!)
+     - sub_direct (0/1 = BINAURAL MODE ON: true independent L/R voices & L/R SSI2144 filters!), oscb_detune (0..0.5 = LFO 1 L/R Phase Spread: 0.50 = 180-deg full binaural stereo orbit!), lfo1_rate & mod1_amt (Binaural LFO 1 -> L/R VCF & Wave Morph!)
+     - osca_blend (0..1 = DUAL LAYER Upper+Lower Mix!), oscb_oct (-2..2 = Lower Layer Octave), oscb_wt_pos (0..1 = Lower Layer Timbre!), oscb_wt (0..3 = DDS 2 Wave: 0=Saw, 1=Pulse, 2=Tri, 3=SubSqr), oscb_semi (-24..24 = DDS 2 Tune), oscb_level (0..1 = DDS 2 Mix), sub_on/sub_level (Sub Osc!)
+     - flt_cutoff (28..19500 Hz = Dual 2x-OS SSI2144 24dB LPF), flt_res (0..0.90 = SSI2144 Res), flt_drive (0..1 = SSI2144 Analog Drive!), flt_fat (0..1 = Bass Comp), flt_keytrack (0..1), flt2_cutoff (20..3600 Hz = Pre-VCF Stereo Analog HPF!), flt2_on (0/1 = RING MOD ON/OFF!), mod2_amt (ENV2 -> SSI2144 VCF!), env1_* (Amp Env), env2_* (VCF Env), fx_chorus_on/mix (Chorus I/II!), fx_delay_on/time_l/fb/mix, fx_reverb_on!)
+- 24 = Clav (1971 Hohner Clavinet D6 Physical-Modeling Electro-Mechanical Stringed Keyboard! BEST FOR Stevie Wonder "Superstition" funk clavinet, Bill Withers / Herbie Hancock / Bootsy Collins Mu-Tron III envelope auto-wah funk riffs, Billy Preston / Led Zeppelin driven rock clavinet, Bob Marley Kingston dub-reggae skank clavinet, and sparkling un-muted baroque/prog harpsichord clavinet!)
+   * Exact APVTS params for Clav (DEDICATED DUAL-POLARIZATION BIDIRECTIONAL WAVEGUIDE STEEL STRING + STIFFNESS DISPERSION + SPATIAL DUAL PICKUP A/B/C/D MATRIX + 4 PARALLEL ROCKER EQ FILTERS + MECHANICAL YARN MUTE BAR + KEY-OFF UN-FRETTING TWANG + 1972 MU-TRON III AUTO-WAH + FENDER TWIN TUBE AMP!):
+     - osca_wt (0..3 = Hohner D6 Pickup Matrix): 0=C+A (Lower/Center Pickup: warm woody reggae/soul), 1=C+B (Upper/Bridge Pickup: sharp harpsichord/lead), 2=D+A (Both Pickups IN-PHASE: fat full rock/funk), 3=D+B (Both Pickups OUT-OF-PHASE: iconic hollow nasal "Superstition" funk bite!)
+     - 4 Parallel Hohner D6 Rocker EQ Switches (set at least 1 ON!): sub_on (0/1 = BRILLIANT), oscb_on (0/1 = TREBLE), flt2_on (0/1 = MEDIUM), flt2_parallel (0/1 = SOFT)!
+     - osca_detune (0..1 = Mechanical YARN MUTE BAR: 0.0=open long harpsichord sustain, 0.30..0.45=funky Superstition pocket, 0.75..1.0=tight percussive palm-mute thud!)
+     - osca_wt_pos (0..1 = TANGENT HARDNESS: soft rubber tip -> razor-sharp funky slap!), oscb_wt_pos (0..1 = STRING STIFFNESS / TWANG: metallic steel dispersion!), noise_on (1) + noise_level (0..1 = Anvil snap & iconic D6 Key-Off un-fretting twang!), vintage_drift (0..1 = 1971 Vintage Age!)
+     - 1972 Mu-Tron III Auto-Wah: flt_on (0/1 = WAH ON/OFF!), sub_direct (0=UP classic Stevie funk sweep, 1=DOWN inverted Bootsy sweep!), flt_cutoff (240..3200 Hz = WAH FREQ!), flt_res (0.2..0.85 = WAH PEAK quack!), flt_drive (0..1 = WAH SENS envelope depth!)
+     - Preamp & Amp: sub_level (0..1 = BASS EQ, 0.5=flat), oscb_level (0..1 = TREBLE EQ, 0.5=flat), flt_fat (0..1 = Studio DI -> Cranked Fender Twin Reverb 2x12 Tube Amp!), fx_phaser_on/mix (Small Stone!), fx_delay_on/mix (Dub Tape!), fx_reverb_on/mix!
+)LARUS_P1A2";
+
+    p += R"LARUS_P1A3(
+- 25 = Titan X8 (2022 Oberheim OB-X8 Modern 8-Voice Flagship Analog Poly Synthesizer! Unifies OB-X, OB-Xa & OB-8 in one modern instrument — BEST FOR iconic 1984 OB-X SEM 12dB stadium brass, monumental bi-timbral DOUBLE-layer analog strings & lush pads, Page 2 discrete SEM 12dB Notch/HP/BP sweeps, screaming CEM3320 24dB Hard-Sync + X-Mod leads, thick Unison funk basses, and wide voice-card stereo analog warmth with the famous VINTAGE knob!)
+   * Exact APVTS params for Titan X8 (DEDICATED DUAL DISCRETE VCO + HARD SYNC + VARIABLE OB-X X-MOD + 2x-OS SEM 12dB & CEM3320 12/24dB FILTERS + BI-TIMBRAL DOUBLE/SPLIT + VINTAGE COMPONENT SPREAD + WIDE VOICE-CARD PANNING!):
+     - flt_mode (0..5 = ALL 6 Authentic OB-X8 Analog Filters!): 0=OB-X Discrete SEM 12dB LP (silky open brass/pads, zero bass loss at high res!), 1=OB-Xa/8 CEM3320 24dB LP (punchy steeper bass/leads!), 2=OB-Xa/8 CEM3320 12dB LP (smooth vintage pads!), 3=OB-X SEM 12dB HP, 4=OB-X SEM 12dB BP, 5=OB-X SEM 12dB NOTCH (swirling Page 2 phaser-like pads!)
+     - osca_wt & oscb_wt (0..3 = Discrete VCO Waves): 0=SAW, 1=PULSE/PWM, 2=SAW+PULSE, 3=PURE TRIANGLE!
+     - osca_wt_pos (0.06..0.94 = Shared Pulse Width), osca_detune (0..1 = Iconic OB-X8 OSC 2 DETUNE 0..34 cents!), oscb_semi (-24..24 = OSC 2 Freq), osca_warp_mode (0=Normal, 1=Hard Sync OSC1->OSC2!), osca_warp_amt (0..1 = OB-X Variable Triangle X-MOD!), osca_unison (1=8-Voice Poly, 4=Unison Stack!), vintage_drift (0..1 = Famous OB-X8 VINTAGE knob!), osca_width (0..1 = Wide 8-Voice Programmable Stereo Pan!)
+     - Bi-Timbral Layering: flt2_parallel (0=Single, 1=Bi-Timbral DOUBLE Layer!), osca_blend (0..0.85 = VOL/BALANCE Double Mix!), sub_oct (-1 or +1 = Double Layer Octave!), sub_on (0/1 = SPLIT lower bass!)
+     - Filter & Envelopes: flt_cutoff (24..19800 Hz), flt_res (0..0.92), flt_drive (0..1), flt_keytrack (0..1 KBD), mod1_amt (-1..1 Filter Env -> Cutoff), mod2_amt (0..1 VELO), flt_fat (0..1 TOUCH Aftertouch!), env2_* (Filter Envelope), env1_* (Volume Envelope)
+     - Dual-Dest LFO: lfo1_shape (0=Sine, 1=Square, 2=S&H), lfo1_rate, mod3_dst/mod3_amt (DEPTH 1 -> OSC1/OSC2/FILTER), mod4_dst/mod4_amt (DEPTH 2 -> PWM1/PWM2/VOLUME), fx_chorus_on, fx_delay_on, fx_reverb_on!
+- 26 = Grand M (2018 Moog Grandmother Modern Semi-Modular Analog Synthesizer with Built-In Physical 905 Spring Reverb Tank! BEST FOR thick CP3 discrete-transistor overdriven Moog basses, screaming red-button Hard-Sync leads, experimental audio-rate Modulation Oscillator FM plucks/bells, roaring CP3 mixer feedback acid lines, S&H modular bleeps, and psychedelic splashy metallic Accutronics 3-spring reverb dub & rock synth tones!)
+   * Exact APVTS params for Grand M (DEDICATED MINIMOOG/921B DUAL VCO + HARD SYNC + AUDIO-RATE MOD OSC + CP3 ASYMMETRIC MIXER + UTILITIES -6dB HPF & 6 SEMI-MODULAR PATCHES + 2x-OS 904A 24dB LADDER + 911 ADSR + BUILT-IN 905 3-SPRING REVERB TANK!):
+     - osca_wt & oscb_wt (0..3 = 921B/Minimoog Waves): 0=TRIANGLE, 1=SAWTOOTH, 2=SQUARE, 3=NARROW PULSE!
+     - osca_oct (-2..1: 32'/16'/8'/4'), oscb_oct (-1..2: 16'/8'/4'/2'), oscb_semi (-7..+7 OSC 2 Freq), osca_wt_pos (0.08..0.92 Pulse Width), osca_warp_mode (0=Off, 1=Red-Button HARD SYNC OSC2->OSC1!)
+     - CP3 Discrete-Transistor Mixer: osca_level (0..1 = OSC 1, >0.55 drives warm asymmetric CP3 crunch!), oscb_level (0..1 = OSC 2), noise_level (0..1 = White Noise), flt_drive (0..1 = CP3 Overdrive!)
+     - Audio-Rate MODULATION Osc: lfo1_shape (0=Sine, 1=Tri, 2=SawUp, 3=SawDn, 4=Square, 5=S&H), lfo1_rate (0.05..25; >12 enters true audio-rate FM up to 1.3 kHz!), mod1_amt (0..1 = PITCH AMT), mod2_amt (0..1 = CUTOFF AMT), mod3_amt (0..1 = PULSE WIDTH AMT!)
+     - Utilities & Semi-Modular Quick-Patch: flt2_cutoff (20..1800 Hz = Static -6dB/oct High-Pass Filter!), osca_blend (0..1 = Bipolar Attenuverter -1..+1!), flt_mode (0..5 = Semi-Modular Patchbay): 0=NORMALLED, 1=AUDIO-RATE MOD->OSC2 FM, 2=CP3 FEEDBACK LOOP, 3=S&H->904A CUTOFF, 4=911 ENV->OSC2 PITCH, 5=DARK DUB SPRING!
+     - 904A 24dB Ladder Filter & 911 ADSR & Output: flt_cutoff (22..19600 Hz), flt_res (0..0.96, self-oscillates cleanly!), mod4_amt (-1..+1 = Bipolar 911 ENV AMT!), flt_keytrack (0=OFF, 0.5=1:2, 1.0=1:1), env1_* (Shared 911 ADSR w/ vertical Sustain!), flt2_mode (0=ENV, 1=KB RLS, 2=DRONE!), osca_width (0..1 = BUILT-IN MOOG 905 3-SPRING REVERB TANK MIX!), poly_mode (1=Mono, 2=Legato, 0=Poly), glide_time, arp_on/mode/rate/octaves!
+- 27 = Brute 12 (2024 Arturia PolyBrute 12 Modern 12-Voice Flagship Analog Morphing Synthesizer with FullTouch MPE & 3D Morphee! BEST FOR cinematic morphing A<->B analog pads, aggressive Arturia Metalizer wavefolded brass & leads, liquid Steiner-Parker 12dB Notch/BP/HP keys opposite a fat 24dB Ladder in stereo parallel, roaring Brute Factor internal-feedback basses, expressive FullTouch poly-aftertouch solos, and modern French widescreen sound design!)
+   * Exact APVTS params for Brute 12 (DEDICATED DUAL BRUTE VCO + METALIZER WAVEFOLDER + FM + VARIABLE SYNC + DUAL 2x-OS STEINER-PARKER 12dB & 24dB LADDER + BRUTE FACTOR + CONTINUOUS SERIES/PARALLEL + MORPH A/B + FULLTOUCH MPE!):
+     - VCO 1 & VCO 2: osca_wt_pos (0..1 = VCO 1 Saw<->Tri<->Sqr), osca_warp_amt (0..1 = Signature Arturia METALIZER Triangle Wavefolder!), oscb_warp_amt (0..1 = VCO2->VCO1 Analog FM!), oscb_wt_pos (0..1 = VCO 2 Saw<->Tri<->Sqr), osca_detune (0..1 = Continuous Hard Sync 0..100%!), oscb_semi (-24..24), sub_level (0..1 = VCO 2 -1 Oct Sub!), noise_level & noise_pitch (0=Red <-> 0.5=White <-> 1=Blue Colored Noise!)
+     - Dual Analog Filters:
+       * Filter 1 STEINER-PARKER 12dB: flt_cutoff (24..19600 Hz), flt_res (0..0.90), oscb_blend (0..1 = Continuous Mode Morph: 0.0=LP, 0.33=Notch, 0.67=HP, 1.0=BP!), flt_drive (0..1 = BRUTE FACTOR Internal Feedback!)
+       * Filter 2 LADDER 24dB: flt2_cutoff (24..19600 Hz), flt2_res (0..0.90), flt2_drive (0..1 = Ladder Distortion!)
+       * Routing & Stereo: flt_mix (0.0=Series Steiner->Ladder <-> 1.0=Parallel Stereo!), osca_width (0..1 = Stereo Filter Spread!)
+     - MORPH A<->B & FULLTOUCH: osca_blend (0..1 = Big Silver MORPH A<->B Dial!), flt_fat (0..1 = FullTouch MPE / Poly-Aftertouch Expression!), mpe_enabled (1), env2_* (VCF Env), env1_* (VCA Env), env3_* (MOD Env -> Metalizer/Steiner Mode!), mod1_amt (VCF Env -> Cutoffs), mod2_amt (LFO1 -> Cutoff), mod3_amt (MOD Env -> Metalizer/Mode), lfo1_rate, lfo2_rate, fx_chorus_on/mix, fx_delay_on/time_l/mix, fx_reverb_on/size/mix!
+- 28 = Magne OM-1 (2023 Onde Magnetique OM-1 Aluminum Experimental Varispeed Cassette Tape & Built-In AM/FM Radio Synthesizer! BEST FOR haunted lo-fi cassette tape melodies, Mellotron-like wooden flutes, ghostly baritone choirs, Mellotron strings, worn-out decaying tape drones, Cristal Baschet bowed glass, Ondes Martenot expressive motor-inertia pitch swoops, experimental AM/FM shortwave radio static/heterodyne collages, dusty cinematic ambient, and experimental tape music!)
+   * Exact APVTS params for Magne OM-1 (DEDICATED VARISPEED CASSETTE LOOP ROM + DC CAPSTAN MOTOR INERTIA + WOW/FLUTTER + BUILT-IN AM/FM SUPERHETERODYNE RADIO + 2x-OS FERRIC OXIDE HEAD + FSVC PRESSURE PAD & 8" PITCH RIBBON!):
+     - osca_wt (0..7 = 8 Authentic Onde Magnetique Sound Tapes): 0=01 FLUTE, 1=01 MALE VOX, 2=02 MELLO STRINGS, 3=03 WORN TAPE, 4=04 GRANULAR PIANO, 5=05 STRING 5THS, 6=08 CRISTAL BASCHET, 7=09 CELLO / REED!
+     - DC Capstan Motor & Transport: osca_semi (-12..+12 Tape Speed Transpose), osca_fine (-50..+50c Rear Hole #16 Fine Speed Trim), glide_time (0..1.5s DC Capstan Motor Inertia / Swoop!), osca_detune (0..1 Capstan Wow & Pinch-Roller Flutter!), poly_mode (1=Authentic Mono Cassette Motor, 0=6-Voice Mellotron Tape Poly!)
+     - Built-In AM/FM Radio Receiver: osca_blend (0.0=Pure Cassette Tape <-> 1.0=Built-In AM/FM Radio!), oscb_wt_pos (0..1 = Radio Tuning Dial across 5 phantom broadcast stations & superheterodyne whistles!), flt2_on (0=AM 3.4kHz gritty static, 1=FM 11.5kHz stereo!)
+     - Magnetic Head & FSVC Articulation: flt_drive (0..1 = Ferric Type-I Oxide Saturation, Age & Micro-Dropouts!), flt_cutoff (180..16500 Hz Magnetic Head Tone), flt_res (0..0.90 Head Bump), noise_on/noise_level (0..1 Cassette Hiss!), flt_mode (0=FSVC Staccato Gate, 1=FSVC Sensitive Ondes Martenot Swell!), macro1 (0..1 FSVC FSR Pressure Pad!), macro2 (0..1 = 8" Pitch Ribbon +/-12st, 0.5=center!), osca_level (0..1 Deck Volume Wheel), osca_width (0..1 Head Azimuth Stereo), env1_*, fx_reverb_on/size/mix, fx_delay_on/mix, fx_shimmer_on/mix!
+- 29 = Sub Station II (Novation Bass Station II — Swifty Edition Modern Analog Mono / 2-Voice Paraphonic Synthesizer! BEST FOR chest-rattling UK club sub-bass, 90s rave acid basslines, Legowelt electro/techno, Aphex Twin AFX Mode chromatic per-key kits, snarling audio-rate Osc Filter Mod growls, Hard Sync leads, Ring-Mod electro percussions, and screaming dual-distortion analog mono/paraphonic basses!)
+   * Exact APVTS params for Sub Station II (DUAL ANALOG DCO + SYNC 1-2 + PHASE-LOCKED SUB OSC + RING MOD + DUAL CLASSIC 12/24dB & ACID 24dB DIODE FILTER + PRE-FILTER OVERDRIVE + POST-FILTER DISTORTION + AUDIO-RATE OSC FILTER MOD + AFX MODE!):
+     - Oscillators & Mixer: osca_wt (0=Sine, 1=Tri, 2=Saw, 3=Pulse), osca_oct (-2..+1), osca_semi/fine, osca_wt_pos (0.05..0.95 Pulse Width!), osca_warp_mode (0=Off, 1=Hard Sync SYNC 1-2!), osca_warp_amt (0..1 = MIXER RING MOD!), osca_level, oscb_wt (0..3), oscb_oct/semi/fine, oscb_level, sub_on/sub_level (0..1)/sub_oct (-1 or -2)/sub_shape (0=Sine, 1=Narrow 25% Pulse, 2=Square!), noise_on/noise_level, vintage_drift (0..1 OSC ERROR!)
+     - Dual Analog Filter & Effects: flt_mode (0=Classic LP12, 1=Classic LP24, 2=Classic BP12, 3=Classic BP24, 4=Classic HP12, 5=Classic HP24, 6=ACID 24dB Diode Ladder!), flt_cutoff (24..18500 Hz), flt_res (0..0.95), flt_drive (0..1 Pre-Filter OVERDRIVE!), flt_fat (0..1 Post-Filter Analog DISTORTION!), oscb_warp_amt (0..1 Audio-Rate OSC FILTER MOD: OSC 2 -> Filter Cutoff!), flt_keytrack
+     - Modes, Envelopes & LFOs: poly_mode (0=2-Voice Paraphonic, 1=Mono, 2=Legato Autoglide!), sub_direct (0=Normal, 1=Aphex Twin AFX MODE per-key overlay!), glide_time, env1_* (AMP ENV), env2_* (MOD ENV), lfo1_rate/shape, lfo2_rate/shape, mod1_amt (MOD ENV -> FLT), mod2_amt (LFO 2 -> FLT), mod3_amt (LFO 1 -> PITCH), mod4_amt (MOD ENV -> PITCH), arp_on/rate/mode/octaves!
+DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, Novation Bass Station II / Sub Station II / Swifty Edition / AFX Mode / Osc Filter Mod / UK rave bass / paraphonic bass, Onde Magnetique OM-1 / Magne OM-1 / cassette tape synth / kaset synth / Mellotron flute/strings/choir / AM/FM radio ghost / Cristal Baschet / Ondes Martenot / experimental tape drone, Arturia PolyBrute 12 / Brute 12 / Metalizer / Steiner-Parker / Brute Factor / Morphee / FullTouch analog morphing synth, Moog Grandmother / Grand M / CP3 mixer / 905 spring reverb / semi-modular Moog, Oberheim OB-X8 / Titan X8 / SEM 12dB / CEM3320 / OB-X8 brass/strings/notch pad, Hohner Clavinet D6 / funk clav / Superstition / auto-wah clavinet / reggae clav / harpsichord clav, DX7/FM piano/bell/slap bass, Synclavier II gong/glass harp, Fairlight CMI breath choir/orchestra hit/ARR1/ORCH5/shakuhachi flute, Roland D-50 Fantasia/Soundtrack/Staccato Heaven/Pizzagogo/LA bell pad, Korg M1 Piano 16'/Organ 2/Universe/Lore/90s house piano/house organ/pan flute workstation, Yamaha VL1 Virtual Acoustic saxophone/clarinet/solo trumpet/violin/flute/french horn/physical modeling wind, Moog System 55 modular/914 fixed filter bank/960 Berlin-School sequence/Wendy Carlos/Keith Emerson/Tangerine Dream/CP3A overdrive, PPG Wave 2.2 hybrid 8-bit wavetable/glass choir/metallic bell/SSM2044 wavetable sweep, Casio CZ-101 / CZ-1000 / CZ-5000 Phase Distortion brass/bell/electric piano/slap bass/DCW/ring-mod digital synth, UDO Super Gemini / Super 6 / Hyper Twin binaural super-wave dual-layer SSI2144 modern hybrid pad/brass/keys/bass, Korg Polysix ensemble strings/pad, ARP Odyssey duophonic/sync/S&H lead, OR human vocal/choir/singing/speaking/beatbox/creature voice — pick the exact matching synth (1..29)!
+)LARUS_P1A3";
 
     p += R"LARUS_P1B(
 === 2. PRO COMMERCIAL SOUND DESIGN CRAFT (WHAT SEPARATES PRO PRESETS FROM AMATEUR ONES) ===
@@ -551,7 +614,7 @@ DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, s
     p += R"LARUS_P2(
 === 3. COMPLETE PARAMETER ENCYCLOPEDIA (EXACT IDs, RANGES & DSP MATH) ===
 [VOICING & GLOBAL]
-- master_gain (0..1, ~0.75) | synth_model (0..21, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
+- master_gain (0..1, ~0.75) | synth_model (0..29, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
 - vintage_drift (0..1: per-voice Prophet/Diva organic pitch +/-10ct & filter tolerance — 0.18..0.55 adds instant analog realism!)
 - pb_range (0=+/-2st, 1=+/-7st, 2=+/-12st, 3=+/-24st, 4=+/-48st) | mpe_enabled (0/1)
 
@@ -864,7 +927,12 @@ static int parseAiSynthModelValue(const juce::var& v)
         if (low.contains("helios") || low.contains("jupiter") || low.contains("jp8")) return Model_Helios8;
         if (low.contains("solstice") || low.contains("cs80")) return Model_Solstice80;
         if (low.contains("aurelia") || low.contains("juno") || low.contains("106")) return Model_Aurelia106;
+        if (low.contains("titanx8") || low.contains("obx8") || low.contains("oberheimx8") || low.contains("cem3320")) return Model_TitanX8;
         if (low.contains("titan") || low.contains("obxa") || low.contains("oberheim")) return Model_TitanXa;
+        if (low.contains("grandmother") || low.contains("grandm") || low.contains("grandmodular") || low.contains("905spring")) return Model_GrandM;
+        if (low.contains("polybrute") || low.contains("brute12") || low.contains("morphee") || low.contains("metalizer") || low.contains("steinerparker") || low.contains("fulltouch")) return Model_Brute12;
+        if (low.contains("magneom1") || low.contains("ondemagnetique") || low == "om1" || low.contains("om1cassette") || low.contains("cassettesynth") || low.contains("kasetsynth")) return Model_MagneOM1;
+        if (low.contains("substation") || low.contains("bassstation") || low.contains("novation") || low.contains("swifty") || low.contains("afxstation") || low.contains("afxmode") || low == "bs2" || low == "bsii") return Model_SubStationII;
         if (low.contains("colossus") || low.contains("system55") || low.contains("moogmodular") || low.contains("modular55") || low.contains("914ffb") || low.contains("960seq")) return Model_Colossus55;
         if (low.contains("monolith") || low.contains("minimoog") || low.contains("moog") || low.contains("modeld")) return Model_MonolithD;
         if (low.contains("patchwerk") || low.contains("2600")) return Model_Patchwerk2600;
@@ -872,6 +940,8 @@ static int parseAiSynthModelValue(const juce::var& v)
         if (low.contains("meridian") || low.contains("korgm1") || low == "m1" || low.contains("m1workstation") || low.contains("piano16") || low.contains("organ2")) return Model_MeridianM1;
         if (low.contains("viper") || low.contains("ms20") || low.contains("korg")) return Model_Viper20;
         if (low.contains("acidline") || low.contains("303")) return Model_Acidline303;
+        if (low.contains("hypertwin") || low.contains("supergemini") || low.contains("super6") || low.contains("super8") || low.contains("udo") || low.contains("binaural") || low.contains("ssi2144")) return Model_HyperTwin;
+        if (low.contains("phasez1") || low.contains("cz101") || low.contains("cz1000") || low.contains("cz5000") || low.contains("casio") || low.contains("phasedistortion")) return Model_PhaseZ1;
         if (low.contains("pulse101") || low.contains("sh101") || low.contains("101")) return Model_Pulse101;
         if (low.contains("modelv") || low.contains("chimera") || low.contains("vocal")) return Model_ModelV;
         if (low.contains("nomad") || low.contains("odyssey")) return Model_NomadII;
@@ -881,6 +951,7 @@ static int parseAiSynthModelValue(const juce::var& v)
         if (low.contains("linear50") || low.contains("d50") || low.contains("fantasia") || low.contains("pizzagogo")) return Model_Linear50;
         if (low.contains("virtuoso") || low.contains("vl1") || low.contains("yamahavl") || low.contains("virtualacoustic")) return Model_VirtuosoVL1;
         if (low.contains("cobalt") || low.contains("ppg") || low.contains("wave22") || low.contains("wave2.2") || low.contains("wolfgangpalm")) return Model_Cobalt22;
+        if (low.contains("clavinet") || low.contains("hohner") || low == "clav" || low.contains("clavd6") || low.contains("superstition")) return Model_Clav;
         if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
     }
     return -1;
@@ -892,6 +963,29 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
     const juce::String compact = low.removeCharacters(" _-");
 
     // 1. Direct explicit synth / iconic hardware match in user prompt (always wins!)
+    if (compact.contains("clavinet") || low.contains("klavinet") || low.contains("hohner") || compact.contains("clavd6")
+        || low.contains("clav d6") || low.contains("superstition") || low.contains("funk clav") || low.contains("auto wah clav")
+        || low.contains("autowah clav") || low.contains("mutron clav") || low.contains("mu-tron clav")
+        || low == "clav" || low.startsWith("clav ") || low.endsWith(" clav") || low.contains(" clav "))
+        return Model_Clav;
+    if (compact.contains("hypertwin") || low.contains("hyper twin") || compact.contains("supergemini") || low.contains("super gemini")
+        || compact.contains("super6") || compact.contains("super8") || low.contains("udo ") || low.endsWith(" udo") || low == "udo"
+        || low.contains("binaural") || low.contains("super-wave") || low.contains("superwave") || low.contains("ssi2144")
+        || low.contains("george hearn"))
+        return Model_HyperTwin;
+    if (compact.contains("cz101") || compact.contains("cz1000") || compact.contains("cz3000") || compact.contains("cz5000")
+        || low.contains("casio") || low.contains("phase z1") || compact.contains("phasez1")
+        || low.contains("phase distortion") || low.contains("faz bozma") || low.contains("dcw ")
+        || low.contains("fairy tale bell") || low.contains("cz brass"))
+        return Model_PhaseZ1;
+    if (compact.contains("bassstation") || compact.contains("substation") || low.contains("novation")
+        || low.contains("swifty") || compact.contains("afxstation") || low.contains("afx mode") || low.contains("afx mod")
+        || low.contains("aphex twin bass") || low.contains("osc filter mod") || low.contains("paraphonic bass")
+        || low == "bs2" || low.startsWith("bs2 ") || low.endsWith(" bs2") || low.contains(" bs2 ")
+        || low == "bsii" || low.contains(" bsii"))
+        return Model_SubStationII;
+    if (compact.contains("sh101") || low.contains("pulse 101") || compact.contains("pulse101"))
+        return Model_Pulse101;
     if (compact.contains("tb303") || low.contains("303") || low.contains("acidline") || low.contains("acid") || low.contains("asit") || low.contains("squelch"))
         return Model_Acidline303;
     if (compact.contains("ppgwave") || low.contains("ppg ") || low.endsWith(" ppg") || low == "ppg"
@@ -899,6 +993,23 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
         || low.contains("wolfgang palm") || low.contains("8-bit wavetable") || low.contains("8 bit wavetable")
         || low.contains("glass choir") || low.contains("tears for fears") || low.contains("thomas dolby"))
         return Model_Cobalt22;
+    if (compact.contains("polybrute") || compact.contains("brute12") || low.contains("brute 12")
+        || low.contains("arturia poly") || low.contains("morphee") || low.contains("metalizer")
+        || low.contains("brute factor") || low.contains("steiner parker") || low.contains("steiner-parker")
+        || low.contains("fulltouch") || low.contains("full touch"))
+        return Model_Brute12;
+    if (compact.contains("ondemagnetique") || compact.contains("magneom1") || low.contains("magne om")
+        || low.contains("om-1") || low == "om1" || low.startsWith("om1 ") || low.endsWith(" om1") || low.contains(" om1 ")
+        || low.contains("cassette synth") || low.contains("kaset synth") || low.contains("kasetli") || low.contains("cassette tape")
+        || low.contains("tape loop") || low.contains("kaset") || low.contains("mellotron") || low.contains("ondes martenot")
+        || low.contains("cristal baschet") || low.contains("am radio") || low.contains("am radyo")
+        || low.contains("worn tape") || low.contains("haunted tape") || low.contains("experimental tape") || low.contains("deneysel kaset"))
+        return Model_MagneOM1;
+    if (compact.contains("grandmother") || compact.contains("grandm") || low.contains("grand m")
+        || compact.contains("grandmodular") || low.contains("grand modular") || low.contains("905 spring")
+        || low.contains("spring reverb moog") || low.contains("moog spring") || low.contains("semi-modular moog")
+        || low.contains("semi modular moog") || low.contains("cp3 mixer") || low.contains("cp3 feedback"))
+        return Model_GrandM;
     if (compact.contains("system55") || low.contains("system 55") || low.contains("colossus 55") || compact.contains("colossus55")
         || low.contains("moog modular") || low.contains("modular moog") || low.contains("moduler moog")
         || low.contains("fixed filter bank") || low.contains("914 ") || low.contains("904a") || low.contains("904c")
@@ -917,6 +1028,10 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
         return Model_Helios8;
     if (low.contains("prophet") || low.contains("sequential") || low.contains("oracle"))
         return Model_OracleV;
+    if (compact.contains("obx8") || low.contains("ob-x8") || low.contains("ob x8") || compact.contains("titanx8")
+        || low.contains("titan x8") || low.contains("oberheim x8") || low.contains("sem 12db") || low.contains("sem notch")
+        || low.contains("cem3320") || low.contains("page 2 oberheim"))
+        return Model_TitanX8;
     if (low.contains("oberheim") || compact.contains("obxa") || low.contains("titan") || low.contains("van halen"))
         return Model_TitanXa;
     if (compact.contains("polysix") || low.contains("poly six") || low.contains("poly 6")
@@ -1180,8 +1295,8 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
     if (!wantsDist)
     {
         params->setProperty("fx_dist_on", 0);
-        // Preserve flt_drive on Vektor 7 (Op6 FM Feedback), Clavier II (Air Sheen), Hexa 6 (SSM2044 OTA), Page IIx (8-Bit DAC), Linear 50 (1987 DAC Warmth), Meridian M1 (PCM54HP DAC Punch), Virtuoso VL1 (Scream/Overblow), Colossus 55 (CP3A Discrete Mixer Overdrive), Cobalt 2.2 (SSM2044 OTA Drive), and Model V (Vocal Fry)!
-        if (bestModel != Model_Vektor7 && bestModel != Model_ClavierII && bestModel != Model_Hexa6 && bestModel != Model_PageIIx && bestModel != Model_Linear50 && bestModel != Model_MeridianM1 && bestModel != Model_VirtuosoVL1 && bestModel != Model_Colossus55 && bestModel != Model_Cobalt22 && bestModel != Model_ModelV && getNum("flt_drive", 0.0) > 0.25)
+        // Preserve flt_drive on Vektor 7 (Op6 FM Feedback), Clavier II (Air Sheen), Hexa 6 (SSM2044 OTA), Page IIx (8-Bit DAC), Linear 50 (1987 DAC Warmth), Meridian M1 (PCM54HP DAC Punch), Virtuoso VL1 (Scream/Overblow), Colossus 55 (CP3A Discrete Mixer Overdrive), Cobalt 2.2 (SSM2044 OTA Drive), Phase Z1 (NEC uPD933 14-Bit DAC), Hyper Twin (SSI2144 Analog Drive), Clav (Mu-Tron Wah Sens), and Model V (Vocal Fry)!
+        if (bestModel != Model_Vektor7 && bestModel != Model_ClavierII && bestModel != Model_Hexa6 && bestModel != Model_PageIIx && bestModel != Model_Linear50 && bestModel != Model_MeridianM1 && bestModel != Model_VirtuosoVL1 && bestModel != Model_Colossus55 && bestModel != Model_Cobalt22 && bestModel != Model_PhaseZ1 && bestModel != Model_HyperTwin && bestModel != Model_Clav && bestModel != Model_ModelV && getNum("flt_drive", 0.0) > 0.25)
             params->setProperty("flt_drive", 0.12);
     }
 
@@ -1193,7 +1308,7 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
                          || low.contains("snare") || low.contains("perc") || low.contains("fx")
                          || low.contains("riser") || low.contains("sweep") || low.contains("chime")
                          || low.contains("ocean") || low.contains("rain") || low.contains("dust");
-    if (!wantsNoise)
+    if (!wantsNoise && bestModel != Model_Clav)
         params->setProperty("noise_on", 0);
 
     // Protect bass register without forcing unwanted sub onto acoustic/upright/slap bass
@@ -2289,11 +2404,11 @@ void GeminiClient::generateVariationsAsync(const juce::String& userPrompt,
 {
     juce::String prompt =
         "Generate 4 DRAMATICALLY DIFFERENT, boutique commercial-grade Larus synth variations for this concept: \"" + userPrompt + "\".\n"
-        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..21) AND contrasting synthesis architecture:\n"
+        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..29) AND contrasting synthesis architecture:\n"
         "- Variation 1: Classic Vintage Analog Hardware (choose best classic synth: e.g. Colossus 55 Moog System 55 [synth_model=20], Monolith D, Oracle V, Aurelia 106, Hexa 6 Polysix [synth_model=15], Helios 8, Solstice 80, Nomad II, Acidline 303, Viper 20)\n"
-        "- Variation 2: Digital FM / Hybrid Wavetable / PCM Workstation (choose Cobalt 2.2 PPG Wave 2.2 [21], Vektor 7 DX7 [13], Clavier II Synclavier [14], Page IIx Fairlight CMI [16], Linear 50 Roland D-50 [17], Meridian M1 Korg M1 [18], OR Larus Default [0])\n"
-        "- Variation 3: Deep Cinematic Atmospheric (Clavier II / Solstice 80 / Helios 8 / Titan Xa / Model V Vocal [synth_model=11] / Larus Default Granular + FDN Hall + Shimmer)\n"
-        "- Variation 4: Boutique Virtual Acoustic / Experimental (Virtuoso VL1 Physical Modeling [synth_model=19] / Nomad II S&H/Sync [synth_model=12] / Patchwerk 2600 / Viper 20 / Model V / Larus Default Physical Pluck)\n"
+        "- Variation 2: Digital FM / Phase Distortion / Hybrid Wavetable / PCM Workstation (choose Phase Z1 Casio CZ-101 [22], Cobalt 2.2 PPG Wave 2.2 [21], Vektor 7 DX7 [13], Clavier II Synclavier [14], Page IIx Fairlight CMI [16], Linear 50 Roland D-50 [17], Meridian M1 Korg M1 [18], OR Larus Default [0])\n"
+        "- Variation 3: Modern Flagship Analog/Morphing/Binaural / Deep Cinematic Atmospheric (choose Sub Station II Novation Bass Station II Swifty [synth_model=29], Brute 12 Arturia PolyBrute 12 [synth_model=27], Grand M Moog Grandmother [synth_model=26], Titan X8 Oberheim OB-X8 [synth_model=25], Hyper Twin UDO Super Gemini [synth_model=23], Clavier II / Solstice 80 / Helios 8 / Titan Xa / Model V Vocal [synth_model=11] / Larus Default Granular + FDN Hall + Shimmer)\n"
+        "- Variation 4: Experimental / Physical Modeling / Electro-Mechanical (Magne OM-1 Onde Magnetique Cassette & AM/FM Radio [synth_model=28] / Clav Hohner D6 Funk/Wah [synth_model=24] / Virtuoso VL1 Physical Modeling [synth_model=19] / Nomad II S&H/Sync [synth_model=12] / Patchwerk 2600 / Viper 20 / Model V / Larus Default Physical Pluck)\n"
         "Return ONLY valid JSON with exact root key \"variations\": [ patchObj1, patchObj2, patchObj3, patchObj4 ], "
         "where each patchObj has {\"soundDesignPlan\", \"synth_model\", \"name\", \"description\", \"macroNames\", \"params\": {\"synth_model\": ..., ...}}!";
     generateSynthPatchAsync(prompt, {}, std::move(onStatusUpdate), std::move(onComplete));

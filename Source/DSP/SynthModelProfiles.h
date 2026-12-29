@@ -58,7 +58,7 @@ inline const SynthModelProfile& getSynthModelProfile(int modelIndex) noexcept
         },
         // 2: Helios 8 (Jupiter-8 inspired — iconic gunmetal, silver cheeks & coral/orange/blue Japanese stripes)
         {
-            Model_Helios8, "Helios 8", "POLY-8 COMPUPHONIC", "8-VOICE DUAL-VCO CROSS-MOD POLY",
+            Model_Helios8, "Helios 8", "POLY-8 ANALOG", "8-VOICE DUAL-VCO CROSS-MOD POLY",
             8, 0.14f, 0.08f, 0.18f, 0.42f, 0.15f, 0.0f, 0.12f,
             0xFF2D3036u, 0xFF1E2126u, 0xFF25282Eu, 0xFFB8BDC5u, 0xFF6B717Bu,
             0xFFFF6D2Du, 0xFF47B8E8u, 0xFFF2F4F8u, 0xFFB0B7C4u, true, false
@@ -195,6 +195,62 @@ inline const SynthModelProfile& getSynthModelProfile(int modelIndex) noexcept
             8, 0.10f, 0.12f, 0.22f, 0.32f, 0.24f, 0.0f, 0.14f,
             0xFF1548A8u, 0xFF0A286Eu, 0xFF0F3586u, 0xFF262A32u, 0xFF0E1014u,
             0xFFFFFFFFu, 0xFF68C8FFu, 0xFFF6F9FFu, 0xFFAEC6F0u, true, false
+        },
+        // 22: Phase Z1 (1984 Casio CZ-101 inspired — Slate-Grey Digital Chassis, Powder-Blue PD Flow Diagrams, Khaki Keys & Gold Section Headers!)
+        {
+            Model_PhaseZ1, "Phase Z1", "PD DIGITAL SYNTH", "8-VOICE PHASE DISTORTION SYNTH (8 PD WAVES + DCW + RING/NOISE)",
+            8, 0.02f, 0.0f, 0.10f, 0.28f, 0.18f, 0.0f, 0.16f,
+            0xFF5A626Du, 0xFF3E454Fu, 0xFF242830u, 0xFF22252Bu, 0xFF0E1014u,
+            0xFF6FB3E0u, 0xFFE5C23Eu, 0xFFF2F5F8u, 0xFFC4CCD6u, true, false
+        },
+        // 23: Hyper Twin (UDO Super Gemini inspired — Satin Silver-White Aluminum Chassis, Vermilion-Orange Lower Layer, 20-Voice Binaural FPGA Super-Wave + Dual SSI2144!)
+        {
+            Model_HyperTwin, "Hyper Twin", "BINAURAL 20", "20-VOICE DUAL-LAYER BINAURAL FPGA SUPER-WAVE + SSI2144 HYBRID",
+            10, 0.06f, 0.10f, 0.24f, 0.65f, 0.44f, 0.0f, 0.18f,
+            0xFFDFE2E6u, 0xFFC4C8CEu, 0xFF24272Eu, 0xFFBFC4CCu, 0xFF7D828Bu,
+            0xFFE84E24u, 0xFF2B2F38u, 0xFF1A1D24u, 0xFF525864u, true, true
+        },
+        // 24: Clav (1971 Hohner Clavinet D6 inspired — American Walnut Wood Cabinet, Black Tolex Lid, Ivory/Black Rocker Switches, Mechanical Yarn Mute & Mu-Tron III Auto-Wah!)
+        {
+            Model_Clav, "Clav", "CLAV D6", "1971 ELECTRO-MECHANICAL CLAVINET D6 (WAVEGUIDE STRING + A/B/C/D PICKUPS + YARN MUTE)",
+            12, 0.04f, 0.0f, 0.0f, 0.18f, 0.10f, 0.0f, 0.12f,
+            0xFF241E1Au, 0xFF14110Eu, 0xFF2B241Eu, 0xFF6B3E22u, 0xFF331B0Du,
+            0xFFE69A3Au, 0xFFF2EAD8u, 0xFFF6F0E4u, 0xFFC0B298u, false, true
+        },
+        // 25: Titan X8 (2022 Oberheim OB-X8 — 8-Voice Modern Flagship Analog: Discrete SEM 12dB LP/HP/BP/Notch + CEM3320 12/24dB + Vintage + Bi-Timbral!)
+        {
+            Model_TitanX8, "Titan X8", "MODERN ANALOG X8", "8-VOICE DISCRETE SEM & CEM3320 ANALOG FLAGSHIP (OB-X / OB-Xa / OB-8)",
+            8, 0.18f, 0.10f, 0.24f, 0.78f, 0.12f, 0.0f, 0.06f,
+            0xFF191C21u, 0xFF0E1014u, 0xFF8C97A4u, 0xFF693E23u, 0xFF2C170Bu,
+            0xFFE63936u, 0xFF96A4B4u, 0xFFF2F5FAu, 0xFFA2AEBCu, false, false
+        },
+        // 26: Grand M (2018 Moog Grandmother — Semi-Modular Bauhaus Analog Mono/Paraphonic: 921B Dual VCO + Audio-Rate Mod + CP3 Mixer + 904A 24dB Ladder + 911 ADSR + 905 Spring Reverb!)
+        {
+            Model_GrandM, "Grand M", "SEMI-MODULAR 905", "SEMI-MODULAR ANALOG SYNTH (CP3 MIXER + 904A LADDER + 911 ENV + 905 SPRING REVERB)",
+            1, 0.08f, 0.0f, 0.18f, 0.30f, 0.12f, 0.0f, 0.08f,
+            0xFF181A1Eu, 0xFF0E1014u, 0xFF7EBBE6u, 0xFF1E2228u, 0xFF0B0D10u,
+            0xFF7AD138u, 0xFFDF3E64u, 0xFFF2F6FAu, 0xFF9EA8B6u, false, false
+        },
+        // 27: Brute 12 (2024 Arturia PolyBrute 12 — Champagne-Cream Aluminum & Walnut 12-Voice Analog Morphing Flagship: Metalizer + Steiner-Parker + 24dB Ladder + Brute Factor + 3D Morphee + FullTouch MPE!)
+        {
+            Model_Brute12, "Brute 12", "ANALOG MORPH 12", "12-VOICE ANALOG MORPHING SYNTH (STEINER + LADDER + METALIZER + 3D MORPHEE + FULLTOUCH)",
+            12, 0.10f, 0.12f, 0.22f, 0.72f, 0.14f, 0.0f, 0.10f,
+            0xFFDFD5C3u, 0xFFC8BCA6u, 0xFF2B6E68u, 0xFF6B442Au, 0xFF341E11u,
+            0xFF3BA8A0u, 0xFF8C5338u, 0xFF1D1B18u, 0xFF645C52u, true, true
+        },
+        // 28: Magne OM-1 (2023 Onde Magnetique OM-1 Aluminum — Experimental Cassette Tape Synth + Built-In AM/FM Radio + FSVC FSR Pad + 8" Pitch Ribbon!)
+        {
+            Model_MagneOM1, "Magne OM-1", "CASSETTE OM-1", "EXPERIMENTAL VARISPEED CASSETTE TAPE & AM/FM RADIO SYNTH",
+            6, 0.18f, 0.14f, 0.20f, 0.36f, 0.42f, 0.0f, 0.04f,
+            0xFF282B30u, 0xFF17191Du, 0xFF1B1C1Eu, 0xFF242629u, 0xFF111214u,
+            0xFFE24C4Eu, 0xFFE8EAE8u, 0xFFEAECEBu, 0xFF9EA4AAu, false, false
+        },
+        // 29: Sub Station II (Novation Bass Station II Swifty Edition — Silver/Cyan/Amber-Gold Analog Mono/Paraphonic Synth + Dual Classic/Acid Filter + Overdrive/Distortion + Osc Filter Mod + AFX Mode!)
+        {
+            Model_SubStationII, "Sub Station II", "SWIFTY EDITION", "ANALOG MONO / PARAPHONIC SYNTH (CLASSIC + ACID FILTER + OVERDRIVE + AFX MODE)",
+            2, 0.08f, 0.0f, 0.22f, 0.18f, 0.0f, 0.0f, 0.06f,
+            0xFF1E2228u, 0xFF12151Au, 0xFF1D9AD6u, 0xFF252A32u, 0xFF101318u,
+            0xFF1D9AD6u, 0xFFEE9824u, 0xFFF2F6FAu, 0xFF9EA8B6u, false, false
         }
     }};
 
@@ -336,24 +392,24 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
         case Model_Acidline303: // Roland TB-303 squelchy 18dB diode-ladder acid bassline
             p = {
                 {"synth_model", 9.0f}, {"poly_mode", 2.0f}, {"glide_time", 0.14f}, {"vintage_drift", 0.08f},
-                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_oct", -1.0f}, {"osca_rand_phase", 0.0f}, {"osca_level", 0.80f},
-                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 260.0f}, {"flt_res", 0.68f}, {"flt_drive", 0.34f}, {"flt_fat", 0.30f}, {"flt_keytrack", 0.30f},
-                {"env1_attack", 0.002f}, {"env1_decay", 0.28f}, {"env1_sustain", 0.15f}, {"env1_release", 0.09f},
-                {"env2_attack", 0.002f}, {"env2_decay", 0.22f}, {"env2_sustain", 0.02f}, {"env2_release", 0.08f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_oct", -1.0f}, {"osca_rand_phase", 0.0f}, {"osca_level", 0.90f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 420.0f}, {"flt_res", 0.68f}, {"flt_drive", 0.42f}, {"flt_fat", 0.36f}, {"flt_keytrack", 0.30f},
+                {"env1_attack", 0.002f}, {"env1_decay", 0.32f}, {"env1_sustain", 0.34f}, {"env1_release", 0.10f},
+                {"env2_attack", 0.002f}, {"env2_decay", 0.24f}, {"env2_sustain", 0.04f}, {"env2_release", 0.09f},
                 {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.72f},
                 {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.34f},
-                {"fx_dist_on", 1.0f}, {"fx_dist_type", 2.0f}, {"fx_dist_drive", 0.30f}, {"fx_dist_mix", 0.22f}
+                {"fx_dist_on", 1.0f}, {"fx_dist_type", 2.0f}, {"fx_dist_drive", 0.42f}, {"fx_dist_mix", 0.30f}
             };
             break;
 
         case Model_Pulse101: // Roland SH-101 snappy sub-heavy mono bass & rave lead
             p = {
                 {"synth_model", 10.0f}, {"poly_mode", 1.0f}, {"glide_time", 0.05f}, {"vintage_drift", 0.08f},
-                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.78f}, {"osca_warp_mode", 4.0f}, {"osca_warp_amt", 0.25f}, {"osca_oct", -1.0f}, {"osca_rand_phase", 0.0f}, {"osca_level", 0.76f},
-                {"sub_on", 1.0f}, {"sub_shape", 3.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.48f}, {"sub_direct", 0.0f},
-                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 540.0f}, {"flt_res", 0.32f}, {"flt_drive", 0.14f}, {"flt_fat", 0.34f}, {"flt_keytrack", 0.50f},
-                {"env1_attack", 0.002f}, {"env1_decay", 0.34f}, {"env1_sustain", 0.48f}, {"env1_release", 0.14f},
-                {"env2_attack", 0.002f}, {"env2_decay", 0.24f}, {"env2_sustain", 0.08f}, {"env2_release", 0.12f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.78f}, {"osca_warp_mode", 4.0f}, {"osca_warp_amt", 0.25f}, {"osca_oct", -1.0f}, {"osca_rand_phase", 0.0f}, {"osca_level", 0.88f},
+                {"sub_on", 1.0f}, {"sub_shape", 3.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.62f}, {"sub_direct", 0.0f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 720.0f}, {"flt_res", 0.32f}, {"flt_drive", 0.18f}, {"flt_fat", 0.38f}, {"flt_keytrack", 0.50f},
+                {"env1_attack", 0.002f}, {"env1_decay", 0.34f}, {"env1_sustain", 0.54f}, {"env1_release", 0.14f},
+                {"env2_attack", 0.002f}, {"env2_decay", 0.24f}, {"env2_sustain", 0.10f}, {"env2_release", 0.12f},
                 {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.58f},
                 {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.24f}
             };
@@ -624,6 +680,266 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
                 {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.42f}, {"fx_chorus_depth", 0.46f}, {"fx_chorus_mix", 0.34f},
                 {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_damp", 0.32f}, {"fx_reverb_mix", 0.36f},
                 {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.50f}, {"fx_delay_fb", 0.36f}, {"fx_delay_mix", 0.22f}
+            };
+            break;
+
+        case Model_PhaseZ1: // 1984 Casio CZ-101 — Iconic Patch #01 CZ Brass Ensemble (Phase Distortion SAW + RES I, LINE 1+1' Detune!)
+            p = {
+                {"synth_model", 22.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.0f}, {"vintage_drift", 0.04f},
+                {"osca_on", 1.0f}, {"osca_engine", 1.0f}, {"osca_wt", 0.0f}, // DCO 1 Wave 1 = 0: SAW (0..7 PD Waves!)
+                {"osca_wt_pos", 0.34f},   // DCW 1 Base Phase Distortion Depth (0=pure sine, 1=max harmonic edge!)
+                {"osca_warp_amt", 0.62f}, // DCW 1 Envelope Amount (ENV2 -> PD brightness sweep!)
+                {"osca_detune", 0.26f},   // Line 1'/Line 2 Detune Cents (classic CZ dual-line stereo width!)
+                {"osca_blend", 0.14f},    // DCO Pitch Transient Envelope Depth (ENV3 -> subtle brass lip pitch!)
+                {"osca_level", 0.88f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 1.0f}, {"oscb_wt", 5.0f}, // DCO 2 / Alt Wave = 5: RS1 (Resonance I Saw!)
+                {"oscb_wt_pos", 0.42f},   // DCW 2 Base Depth
+                {"oscb_semi", 0.0f},      // Line 2 Semitone Offset (-24..+24 st)
+                {"oscb_level", 0.62f},    // Line 2 Balance / Dual-Wave Alt Blend
+                {"flt_on", 0.0f}, {"flt_mode", 1.0f}, // flt_mode = LINE SELECT (0=LINE 1, 1=LINE 1+1', 2=LINE 1+2', 3=LINE 2!)
+                {"flt_cutoff", 9500.0f}, {"flt_res", 0.0f},
+                {"flt_drive", 0.18f},     // NEC uPD933 14-Bit Digital Sheen & Warmth
+                {"flt_keytrack", 0.42f},  // Authentic CZ-101 DCW Key Follow!
+                {"flt2_on", 0.0f},        // RING MODULATION (0=OFF, 1=RING MOD ON!)
+                {"noise_on", 0.0f}, {"noise_level", 0.0f}, // NOISE MODULATION (CZ digital LFSR noise!)
+                {"env1_attack", 0.032f}, {"env1_decay", 0.65f}, {"env1_sustain", 0.84f}, {"env1_release", 0.34f}, // DCA Env
+                {"env2_attack", 0.068f}, {"env2_decay", 0.82f}, {"env2_sustain", 0.56f}, {"env2_release", 0.28f}, // DCW Env!
+                {"env3_attack", 0.002f}, {"env3_decay", 0.065f}, {"env3_sustain", 0.0f}, {"env3_release", 0.05f}, // DCO Pitch Env!
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 5.2f}, // 4-Wave CZ Vibrato (0=Tri, 1=SawUp, 2=SawDown, 3=Sqr)
+                {"mod1_src", 4.0f}, {"mod1_dst", 3.0f}, {"mod1_amt", 0.05f}, // Subtle CZ Vibrato depth
+                {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.28f}, // Velocity -> DCW brilliance!
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.48f}, {"fx_chorus_depth", 0.36f}, {"fx_chorus_mix", 0.24f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.72f}, {"fx_reverb_damp", 0.36f}, {"fx_reverb_mix", 0.26f},
+                {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.25f}, {"fx_delay_fb", 0.32f}, {"fx_delay_mix", 0.20f}
+            };
+            break;
+
+        case Model_HyperTwin: // UDO Super Gemini — Signature 20-Voice Dual-Layer Binaural Super-Wave + Dual SSI2144 Hybrid Pad!
+            p = {
+                {"synth_model", 23.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.0f}, {"vintage_drift", 0.08f}, {"mpe_enabled", 1.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 1.0f}, {"osca_wt", 0.0f}, // DDS 1 Wave = 0: SUPER SAW (0..7 FPGA Waves!)
+                {"osca_wt_pos", 0.36f},   // DDS 1 Wave Morph / PWM Position
+                {"osca_detune", 0.48f},   // DDS 1 7-Core Super-Wave Detune Spread (1 centroid + 6 stereo sisters!)
+                {"osca_warp_mode", 0.0f}, // 0 = Normal, 1 = Hard Sync (DDS 1 -> DDS 2!)
+                {"osca_warp_amt", 0.12f}, // Cross-Mod (DDS 2 -> DDS 1 Exponential FM!)
+                {"osca_blend", 0.42f},    // DUAL LAYER MIX (Upper + Lower independent binaural layer blend!)
+                {"osca_level", 0.86f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 1.0f}, {"oscb_wt", 1.0f}, // DDS 2 Wave = 1: Pulse/PWM (0=Saw, 1=Pulse, 2=Tri, 3=SubSqr)
+                {"oscb_wt_pos", 0.44f},   // Lower Layer Timbre / Cutoff Brightness
+                {"oscb_oct", 0.0f},       // Lower Layer Octave (-1, 0, +1)
+                {"oscb_semi", 0.0f},      // DDS 2 Tune Semitones (-24..+24)
+                {"oscb_detune", 0.50f},   // BINAURAL LFO 1 L/R PHASE SPREAD (0.50 = 180 deg true binaural stereo orbit!)
+                {"oscb_level", 0.46f},    // Mixer DDS 2 Level
+                {"sub_on", 1.0f}, {"sub_shape", 3.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.24f}, {"sub_direct", 1.0f}, // sub_direct = BINAURAL MODE ON!
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 2850.0f}, {"flt_res", 0.24f}, // Dual 2x-OS SSI2144 4-Pole 24dB Analog VCF!
+                {"flt_drive", 0.28f},     // Analog SSI2144 Drive (Off / Warm / Hot)
+                {"flt_fat", 0.28f}, {"flt_keytrack", 0.55f},
+                {"flt2_on", 0.0f},        // RING MOD ON/OFF!
+                {"flt2_cutoff", 90.0f},   // Pre-VCF Analog HPF Cutoff (20..2000 Hz!)
+                {"env1_attack", 0.24f}, {"env1_decay", 1.45f}, {"env1_sustain", 0.82f}, {"env1_release", 1.65f}, // Amp Env
+                {"env2_attack", 0.32f}, {"env2_decay", 1.80f}, {"env2_sustain", 0.44f}, {"env2_release", 1.40f}, // VCF + Wave Env!
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 0.55f}, // Binaural LFO 1 (0=Tri, 1=RevSaw, 2=S&H, 3=Sqr)
+                {"mod1_src", 4.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.30f}, // LFO 1 -> Binaural L/R VCF & Wave!
+                {"mod2_src", 2.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.48f}, // ENV 2 -> SSI2144 VCF Contour!
+                {"mod3_src", 7.0f}, {"mod3_dst", 11.0f}, {"mod3_amt", 0.26f}, // Velocity -> VCF/Wave Expression!
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.42f}, {"fx_chorus_depth", 0.52f}, {"fx_chorus_mix", 0.36f}, // Dual-Mode Stereo Chorus I/II!
+                {"fx_delay_on", 1.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.50f}, {"fx_delay_fb", 0.38f}, {"fx_delay_mix", 0.26f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_damp", 0.30f}, {"fx_reverb_mix", 0.30f}
+            };
+            break;
+
+        case Model_Clav: // 1971 Hohner Clavinet D6 — Iconic 1972 Superstition Funk (D+B Out-Of-Phase + Brilliant/Treble + Yarn Mute!)
+            p = {
+                {"synth_model", 24.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.0f}, {"vintage_drift", 0.18f}, {"mpe_enabled", 1.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 3.0f}, {"osca_wt", 3.0f}, // Pickup Matrix: 0=C+A Lower, 1=C+B Upper, 2=D+A Both In-Phase, 3=D+B Both Out-Of-Phase (Superstition!)
+                {"osca_wt_pos", 0.62f},   // TANGENT HARDNESS (snappy funky rubber tip on steel anvil!)
+                {"oscb_wt_pos", 0.48f},   // STRING STIFFNESS / TWANG (authentic steel wire allpass dispersion!)
+                {"osca_detune", 0.36f},   // MECHANICAL YARN MUTE BAR (0=Open harpsichord, 0.36=Funk pocket, 1.0=Dead staccato!)
+                {"osca_level", 0.92f},
+                // 4 Authentic Parallel Hohner D6 Rocker EQ Switches: sub_on=BRILLIANT, oscb_on=TREBLE, flt2_on=MEDIUM, flt2_parallel=SOFT
+                {"sub_on", 1.0f}, {"oscb_on", 1.0f}, {"flt2_on", 0.0f}, {"flt2_parallel", 0.0f},
+                // Built-in 1972 Mu-Tron III Auto-Wah (flt_on=Wah On, sub_direct=0 Up/1 Down, flt_cutoff=Freq, flt_res=Peak, flt_drive=Sens)
+                {"flt_on", 0.0f}, {"flt_mode", 4.0f}, {"flt_cutoff", 560.0f}, {"flt_res", 0.56f}, {"flt_drive", 0.65f}, {"sub_direct", 0.0f},
+                {"flt_fat", 0.34f},       // FENDER TWIN REVERB TUBE AMP & 2x12 JENSEN CABINET (0=DI, 0.34=Warm Funk Twin, 0.85=Rock Overdrive!)
+                {"sub_level", 0.54f},     // PREAMP BASS EQ (0.5=flat)
+                {"oscb_level", 0.56f},    // PREAMP TREBLE EQ (0.5=flat)
+                {"noise_on", 1.0f}, {"noise_level", 0.46f}, // ANVIL SNAP & KEY-OFF RELEASE TWANG!
+                {"env1_attack", 0.001f}, {"env1_decay", 3.50f}, {"env1_sustain", 0.92f}, {"env1_release", 0.14f},
+                {"fx_phaser_on", 0.0f}, {"fx_phaser_rate", 0.38f}, {"fx_phaser_depth", 0.58f}, {"fx_phaser_fb", 0.44f}, {"fx_phaser_mix", 0.34f},
+                {"fx_chorus_on", 0.0f}, {"fx_chorus_rate", 0.45f}, {"fx_chorus_depth", 0.44f}, {"fx_chorus_mix", 0.24f},
+                {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.25f}, {"fx_delay_time_r", 0.375f}, {"fx_delay_fb", 0.34f}, {"fx_delay_mix", 0.22f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.36f}, {"fx_reverb_damp", 0.52f}, {"fx_reverb_mix", 0.12f}
+            };
+            break;
+
+        case Model_TitanX8: // 2022 Oberheim OB-X8 — Iconic 1984 OB-X SEM Brass (Dual Discrete VCOs, SEM 12dB LP, Vintage, Wide Pan!)
+            p = {
+                {"synth_model", 25.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.0f}, {"vintage_drift", 0.34f}, {"mpe_enabled", 1.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt", 0.0f}, // OSC 1 Wave: 0=SAW, 1=PULSE, 2=SAW+PLS, 3=TRIANGLE
+                {"osca_wt_pos", 0.50f},   // Shared OB-X8 PULSE WIDTH (0.05..0.95)
+                {"osca_unison", 1.0f},    // 1=8-Voice Poly, 4..8=Massive Oberheim Unison!
+                {"osca_detune", 0.24f},   // Iconic OB-X8 CONTROL Panel OSC 2 DETUNE!
+                {"osca_warp_mode", 0.0f}, // 0=Normal, 1=Hard Sync (OSC 1 -> OSC 2!)
+                {"osca_warp_amt", 0.0f},  // OB-X Variable Cross-Mod (X-MOD) Depth!
+                {"osca_blend", 0.35f},    // VOL/BALANCE (Bi-Timbral Double Layer Balance!)
+                {"osca_width", 0.78f},    // Programmable Per-Voice Stereo Pan Spread!
+                {"osca_level", 0.88f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt", 0.0f}, // OSC 2 Wave: 0=SAW, 1=PULSE, 2=SAW+PLS, 3=TRIANGLE
+                {"oscb_semi", 0.0f},      // OSC 2 Frequency Semitones (-24..+24)
+                {"oscb_level", 0.84f},
+                {"sub_on", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.45f}, // SPLIT / Lower Layer Octave!
+                {"noise_on", 0.0f}, {"noise_level", 0.24f},
+                // Dual-Architecture OB-X8 Filter: 0=OB-X SEM 12dB LP, 1=CEM3320 24dB LP, 2=CEM3320 12dB LP, 3=SEM HP, 4=SEM BP, 5=SEM NOTCH!
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 1850.0f}, {"flt_res", 0.24f}, {"flt_drive", 0.18f},
+                {"flt_fat", 0.45f},       // TOUCH (Channel Aftertouch -> Filter & Vibrato Depth!)
+                {"flt_keytrack", 0.65f},  // KBD Filter Keytrack (0=Off, 0.5=Half, 1.0=Full)
+                {"flt2_parallel", 0.0f},  // 0=Single, 1=Bi-Timbral DOUBLE Layer!
+                {"env1_attack", 0.012f}, {"env1_decay", 0.85f}, {"env1_sustain", 0.82f}, {"env1_release", 0.52f}, // Volume Envelope
+                {"env2_attack", 0.018f}, {"env2_decay", 0.62f}, {"env2_sustain", 0.34f}, {"env2_release", 0.46f}, // Filter Envelope
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 4.6f}, // LFO (0=Sine, 1=Square, 2=S&H)
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.56f}, // FILTER MODULATION (Filter Env -> Cutoff!)
+                {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.34f}, // VELO (Velocity -> Filter & Amp!)
+                {"mod3_src", 4.0f}, {"mod3_dst", 11.0f}, {"mod3_amt", 0.0f},  // LFO DEPTH 1 (Dest: OSC1 / OSC2 / FILTER)
+                {"mod4_src", 4.0f}, {"mod4_dst", 2.0f},  {"mod4_amt", 0.16f}, // LFO DEPTH 2 (Dest: PWM1 / PWM2 / VOLUME)
+                {"fx_chorus_on", 0.0f}, {"fx_chorus_rate", 0.48f}, {"fx_chorus_depth", 0.42f}, {"fx_chorus_mix", 0.24f},
+                {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.50f}, {"fx_delay_fb", 0.34f}, {"fx_delay_mix", 0.22f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.72f}, {"fx_reverb_damp", 0.32f}, {"fx_reverb_mix", 0.22f}
+            };
+            break;
+
+        case Model_GrandM: // 2018 Moog Grandmother: Warm CP3 Overdriven Bass + 904A 24dB Ladder + 911 Snappy ADSR + Built-In 905 Spring Reverb!
+            p = {
+                {"synth_model", 26.0f}, {"poly_mode", 1.0f}, {"glide_time", 0.04f}, {"vintage_drift", 0.22f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt", 1.0f}, // OSC 1: 0=TRI, 1=SAW, 2=SQR, 3=PULSE
+                {"osca_oct", 0.0f},       // OSC 1 Octave: -2=32', -1=16', 0=8', +1=4'
+                {"osca_wt_pos", 0.36f},   // Shared Pulse Width (0.08..0.92)
+                {"osca_warp_mode", 0.0f}, // 0=Off, 1=Hard Sync (OSC 2 -> OSC 1, iconic Red Square Button!)
+                {"osca_blend", 0.50f},    // UTILITIES Attenuverter (0.0=-100%, 0.5=0%, 1.0=+100%!)
+                {"osca_width", 0.20f},    // Built-In Moog 905 Accutronics 3-Spring Reverb Tank MIX (0..1)!
+                {"osca_level", 0.78f},    // CP3 Mixer OSC 1 (>0.55 drives authentic asymmetric CP3 crunch!)
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt", 2.0f}, // OSC 2: Square/Saw warmth
+                {"oscb_oct", 0.0f},       // OSC 2 Octave: -1=16', 0=8', +1=4', +2=2'
+                {"oscb_semi", 0.0f}, {"oscb_fine", 8.0f}, // OSC 2 Frequency (-7..+7st) + subtle analog beat
+                {"oscb_level", 0.64f},    // CP3 Mixer OSC 2
+                {"noise_on", 0.0f}, {"noise_level", 0.0f}, // CP3 Mixer White Noise
+                // 904A 24dB Ladder Filter + Utilities -6dB/oct High-Pass + Semi-Modular Quick-Patch Selector!
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, // 0=NORMALLED, 1=AUDIO-RATE FM, 2=CP3 FEEDBACK, 3=S&H->CUTOFF, 4=ENV->OSC2, 5=REV PRE-FLT
+                {"flt_cutoff", 1080.0f}, {"flt_res", 0.28f}, {"flt_drive", 0.32f}, {"flt_keytrack", 0.50f}, // KB Track: 0=OFF, 0.5=1:2, 1.0=1:1
+                {"flt2_cutoff", 28.0f},   // UTILITIES -6dB/oct Static High-Pass Filter (20..1800 Hz)!
+                {"flt2_mode", 0.0f},      // OUTPUT VCA MODE: 0=ENV, 1=KB RLS, 2=DRONE!
+                // Shared Moog 911 ADSR Envelope (Attack / Decay / Vertical Sustain Fader / Release!)
+                {"env1_attack", 0.005f}, {"env1_decay", 0.42f}, {"env1_sustain", 0.48f}, {"env1_release", 0.26f},
+                // Audio-Rate MODULATION Oscillator (0.07 Hz LFO .. 900 Hz Audio-Rate FM!)
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 3.2f}, // 0=Sine, 1=Saw, 2=Ramp, 3=Square, 4=S&H
+                {"mod1_src", 4.0f}, {"mod1_dst", 3.0f},  {"mod1_amt", 0.0f},  // MOD PITCH AMT
+                {"mod2_src", 4.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.08f}, // MOD CUTOFF AMT
+                {"mod3_src", 4.0f}, {"mod3_dst", 2.0f},  {"mod3_amt", 0.12f}, // MOD PULSE WIDTH AMT
+                {"mod4_src", 1.0f}, {"mod4_dst", 11.0f}, {"mod4_amt", 0.62f}, // FILTER 911 ENV AMT (bipolar -1..+1!)
+                {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 0.0f}
+            };
+            break;
+
+        case Model_Brute12: // 2024 Arturia PolyBrute 12: Lush Cinematic 12-Voice Morphing Pad/Brass (Steiner-Parker + 24dB Ladder + Metalizer + Brute Factor + FullTouch!)
+            p = {
+                {"synth_model", 27.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.02f}, {"vintage_drift", 0.18f}, {"mpe_enabled", 1.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt", 0.0f},
+                {"osca_wt_pos", 0.28f},   // VCO 1 Continuous Wave: 0=Saw <-> 0.5=Tri <-> 1.0=Square/PWM
+                {"osca_warp_amt", 0.18f}, // Signature Arturia METALIZER Triangle Wavefolder (0..1)!
+                {"osca_detune", 0.0f},    // VCO 2 Continuous Hard-Sync (0=free-running .. 1=locked sync!)
+                {"osca_blend", 0.22f},    // Big Silver MORPH A <-> B Macro Dial (0.0=State A .. 1.0=State B!)
+                {"osca_width", 0.72f},    // Stereo Filter Spread (Steiner L <-> Ladder R + 12-voice card pan!)
+                {"osca_level", 0.84f},    // Mixer VCO 1
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt", 0.0f},
+                {"oscb_wt_pos", 0.18f},   // VCO 2 Continuous Wave: Saw <-> Tri <-> Square
+                {"oscb_warp_amt", 0.06f}, // VCO 2 -> VCO 1 Analog Linear/Expo FM!
+                {"oscb_blend", 0.0f},     // Steiner-Parker Continuous Mode: 0=Pure LP, 0.33=Notch, 0.67=HP, 1.0=BP!
+                {"oscb_semi", 0.0f}, {"oscb_fine", 7.0f},
+                {"oscb_level", 0.76f},    // Mixer VCO 2
+                {"sub_on", 1.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.32f}, // VCO 2 -1 Oct Pure Analog Sub!
+                {"noise_on", 0.0f}, {"noise_level", 0.04f}, {"noise_pitch", 0.52f}, // Continuous Red <-> White <-> Blue Noise!
+                // Dual Analog Filters: Filter 1 = Steiner-Parker 12dB (Brown), Filter 2 = 24dB Ladder (Teal)!
+                {"flt_on", 1.0f}, {"flt_cutoff", 2600.0f}, {"flt_res", 0.24f}, {"flt_drive", 0.22f}, // flt_drive = BRUTE FACTOR!
+                {"flt_fat", 0.62f},       // FullTouch MPE / Poly-Aftertouch Expression Depth!
+                {"flt_keytrack", 0.55f}, {"flt_mix", 0.65f}, // flt_mix: 0.0=Series -> 1.0=Parallel Stereo Routing!
+                {"flt2_on", 0.0f}, {"flt2_cutoff", 1950.0f}, {"flt2_res", 0.22f}, {"flt2_drive", 0.18f}, // 24dB Ladder!
+                // 3 Dedicated Envelopes: ENV1=VCA, ENV2=VCF, ENV3=MOD (Metalizer/Steiner Mode)!
+                {"env1_attack", 0.035f}, {"env1_decay", 0.90f}, {"env1_sustain", 0.80f}, {"env1_release", 0.75f},
+                {"env2_attack", 0.045f}, {"env2_decay", 0.78f}, {"env2_sustain", 0.36f}, {"env2_release", 0.68f},
+                {"env3_attack", 0.080f}, {"env3_decay", 0.65f}, {"env3_sustain", 0.25f}, {"env3_release", 0.50f},
+                // LFOs + Matrix + Morphee Y/Z live axes!
+                {"lfo1_rate", 2.4f}, {"lfo2_rate", 0.42f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.54f}, // VCF ENV -> Dual Cutoff!
+                {"mod2_src", 4.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.12f}, // LFO 1 -> Cutoff / Vibrato!
+                {"mod3_src", 3.0f}, {"mod3_dst", 1.0f},  {"mod3_amt", 0.24f}, // MOD ENV -> Metalizer / Steiner Mode!
+                {"macro2", 0.50f}, {"macro3", 0.0f}, // Morphee Y-axis (0.5=neutral) & Z-axis pressure!
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.38f}, {"fx_chorus_depth", 0.42f}, {"fx_chorus_mix", 0.24f},
+                {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.50f}, {"fx_delay_fb", 0.36f}, {"fx_delay_mix", 0.20f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.76f}, {"fx_reverb_damp", 0.34f}, {"fx_reverb_mix", 0.26f}
+            };
+            break;
+
+        case Model_MagneOM1: // 2023 Onde Magnetique OM-1 (Aluminum): Authentic Sound Tape 01 FLUTE + DC Capstan Motor Inertia + Wow/Flutter + FSVC + Built-In AM/FM Radio!
+            p = {
+                {"synth_model", 28.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.065f}, {"vintage_drift", 0.22f}, {"mpe_enabled", 1.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f},
+                {"osca_wt", 0.0f},        // Sound Tape 0..7 (0 = Sound Tape 01: FLUTE!)
+                {"osca_semi", 0.0f},      // Tape Speed Transpose (-12..+12 st)
+                {"osca_fine", 0.0f},      // Rear Hole #16 Tape Speed Fine Tune (-50..+50c)
+                {"osca_detune", 0.22f},   // Physical Capstan Wow & Pinch-Roller Flutter!
+                {"osca_blend", 0.0f},     // #13 TAPE <-> RADIO Selector / Crossfade (0.0=Pure Cassette Tape .. 1.0=AM/FM Radio!)
+                {"osca_width", 0.72f},    // True Stereo Ribbon-Mic & Room Width!
+                {"osca_level", 0.88f},    // #12 Cassette Deck Volume Wheel
+                {"oscb_wt_pos", 0.28f},   // #14 Radio Tuning Dial (0..1 -> 5 phantom stations + heterodyne whistles!)
+                {"noise_on", 1.0f}, {"noise_level", 0.08f}, // Silky Ferric Cassette Tape Floor Hiss!
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, // #4 FSVC Response Switch: 0=STACCATO, 1=SENSITIVE SWELL!
+                {"flt_cutoff", 9200.0f},  // Magnetic Playback Head Tone / Azimuth Bandwidth
+                {"flt_res", 0.14f},       // Warm Tape Head-Bump Resonance
+                {"flt_drive", 0.24f},     // Creamy IEC 120us Ferric Type-I Oxide Saturation & Tape Age!
+                {"flt2_on", 0.0f},        // #15 Radio Band Switch: 0=AM (3.4kHz gritty), 1=FM (11.5kHz stereo!)
+                {"env1_attack", 0.042f}, {"env1_decay", 0.65f}, {"env1_sustain", 0.88f}, {"env1_release", 0.52f},
+                {"macro1", 0.88f},        // #3 FSVC Force-Sensitive Volume Control (live FSR pad pressure!)
+                {"macro2", 0.50f},        // #5 Optional 8" Pitch Ribbon (0.5=center, 0..1=+/-12 semitones!)
+                {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.78f}, {"fx_reverb_damp", 0.36f}, {"fx_reverb_mix", 0.28f}
+            };
+            break;
+
+        case Model_SubStationII: // Novation Bass Station II (Swifty Edition): Iconic Punchy UK Analog Sub-Bass (Dual DCO + Sub + Classic 24dB LP + Pre-Filter Overdrive + Snappy Mod Env!)
+            p = {
+                {"synth_model", 29.0f}, {"poly_mode", 1.0f}, {"glide_time", 0.032f}, {"vintage_drift", 0.14f}, {"mpe_enabled", 0.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f},
+                {"osca_wt", 2.0f},        // OSC 1 Wave: 0=Sine, 1=Tri, 2=Saw, 3=Pulse!
+                {"osca_oct", -1.0f},      // 16' Bass Range!
+                {"osca_semi", 0.0f}, {"osca_fine", 0.0f},
+                {"osca_wt_pos", 0.50f},   // Manual Pulse Width (0.05..0.95)
+                {"osca_warp_mode", 0.0f}, // 0=Off, 1=Hard Sync (SYNC 1-2!)
+                {"osca_warp_amt", 0.0f},  // MIXER RING MOD Level (OSC 1 x OSC 2!)
+                {"osca_level", 0.88f},    // MIXER OSC 1 Level
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f},
+                {"oscb_wt", 3.0f},        // OSC 2 Wave: 3=Punchy Square/Pulse!
+                {"oscb_oct", -1.0f}, {"oscb_semi", 0.0f}, {"oscb_fine", 9.0f}, // Classic tight bass detune!
+                {"oscb_warp_amt", 0.0f},  // EFFECTS: Audio-Rate OSC FILTER MOD (OSC 2 -> Filter Cutoff!)
+                {"oscb_level", 0.64f},    // MIXER OSC 2 Level
+                {"sub_on", 1.0f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.72f}, // Chest-rattling Sine Sub Osc (-1 Oct)!
+                {"sub_direct", 0.0f},     // Firmware v4.14 AFX MODE (0=Off, 1=Per-Key Aphex Twin Timbre Overlay!)
+                {"noise_on", 0.0f}, {"noise_level", 0.08f},
+                // Dual Analog Filter: 0=Classic LP12, 1=Classic LP24, 2=BP12, 3=BP24, 4=HP12, 5=HP24, 6=ACID 24dB Diode!
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 540.0f}, {"flt_res", 0.28f},
+                {"flt_drive", 0.34f},     // Pre-Filter Analog OVERDRIVE!
+                {"flt_fat", 0.16f},       // EFFECTS: Post-Filter Analog DISTORTION!
+                {"flt_keytrack", 0.45f},
+                // Dual ADSR Envelopes: ENV1 = AMP ENV, ENV2 = MOD ENV!
+                {"env1_attack", 0.002f}, {"env1_decay", 0.42f}, {"env1_sustain", 0.76f}, {"env1_release", 0.14f},
+                {"env2_attack", 0.002f}, {"env2_decay", 0.28f}, {"env2_sustain", 0.14f}, {"env2_release", 0.18f},
+                // Dual LFOs: LFO 1 (Pitch/PW), LFO 2 (Filter/PW)
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 4.8f},
+                {"lfo2_shape", 0.0f}, {"lfo2_rate", 2.4f},
+                // Dedicated BSII Front-Panel Modulation Depths!
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.62f}, // MOD ENV -> FILTER DEPTH!
+                {"mod2_src", 5.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.0f},  // LFO 2 -> FILTER DEPTH!
+                {"mod3_src", 4.0f}, {"mod3_dst", 15.0f}, {"mod3_amt", 0.0f},  // LFO 1 -> PITCH DEPTH!
+                {"mod4_src", 2.0f}, {"mod4_dst", 15.0f}, {"mod4_amt", 0.0f},  // MOD ENV -> PITCH DEPTH!
+                {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 0.0f}
             };
             break;
 

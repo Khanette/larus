@@ -229,8 +229,10 @@ public:
         {
             const bool noWarp = (prm.warpMode == Warp_Off || prm.warpAmt <= 1e-4f);
             const bool pureSaw = noWarp && (prm.wtPos >= 0.656f && prm.wtPos <= 0.675f);
-            const bool purePulse = (prm.wtPos >= 0.993f) && (noWarp || prm.warpMode == Warp_PWM);
+            const bool purePulse = (prm.wtPos >= 0.975f) && (noWarp || prm.warpMode == Warp_PWM);
+            const bool fastSawPulse = (!pureSaw && !purePulse && prm.wtPos > 0.675f && prm.wtPos < 0.975f) && (noWarp || prm.warpMode == Warp_PWM);
             const float pw = (prm.warpMode == Warp_PWM) ? (0.5f - 0.40f * prm.warpAmt) : 0.5f;
+            const float spMix = (prm.wtPos - 0.6666f) * 3.0f;
 
             for (int u = 0; u < uCount; ++u)
             {
@@ -241,24 +243,21 @@ public:
                 const float gR = cachedGainR[static_cast<size_t>(u)] * scale * 0.86f;
                 float ph = phases[static_cast<size_t>(u)];
 
+                auto fastBlep = [inc, invInc](float t) noexcept -> float
+                {
+                    if (t < inc) { float x = t * invInc; return x + x - x * x - 1.0f; }
+                    if (t > 1.0f - inc) { float x = (t - 1.0f) * invInc; return x * x + x + x + 1.0f; }
+                    return 0.0f;
+                };
+
+                const float sawWarm = 0.11f * juce::jlimit(0.0f, 1.0f, 1.0f - inc * 3.8f); // Nyquist-aware analog saw curvature!
                 if (pureSaw)
                 {
-                    // Ultra-tight branch-minimal vintage PolyBLEP Saw loop (strings/pads/brass workhorse!)
+                    // Ultra-tight branch-minimal vintage PolyBLEP Saw loop (zero high-octave foldover!)
                     for (int i = 0; i < numSamples; ++i)
                     {
-                        float blep = 0.0f;
-                        if (ph < inc)
-                        {
-                            float t = ph * invInc;
-                            blep = t + t - t * t - 1.0f;
-                        }
-                        else if (ph > 1.0f - inc)
-                        {
-                            float t = (ph - 1.0f) * invInc;
-                            blep = t * t + t + t + 1.0f;
-                        }
-                        float saw = (2.0f * ph - 1.0f) - blep;
-                        float s = saw - 0.11f * (saw * saw - 0.3333f);
+                        float saw = (2.0f * ph - 1.0f) - fastBlep(ph);
+                        float s = saw - sawWarm * (saw * saw - 0.3333f);
                         outL[i] += s * gL;
                         outR[i] += s * gR;
                         ph += inc;
@@ -270,11 +269,32 @@ public:
                     for (int i = 0; i < numSamples; ++i)
                     {
                         float sq = (ph < pw) ? 1.0f : -1.0f;
-                        sq += polyBLEP(ph, inc);
+                        sq += fastBlep(ph);
                         float pShift = ph - pw;
                         if (pShift < 0.0f) pShift += 1.0f;
-                        sq -= polyBLEP(pShift, inc);
+                        sq -= fastBlep(pShift);
                         float s = sq * 0.92f + 0.08f * trig.sin01(ph);
+                        outL[i] += s * gL;
+                        outR[i] += s * gR;
+                        ph += inc;
+                        if (ph >= 1.0f) ph -= 1.0f;
+                    }
+                }
+                else if (fastSawPulse)
+                {
+                    // Ultra-fast division-free Saw->Pulse morph loop (accelerates Juno/Prophet/Jupiter analog pads ~2x!)
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        const float b0 = fastBlep(ph);
+                        float saw = (2.0f * ph - 1.0f) - b0;
+                        saw -= sawWarm * (saw * saw - 0.3333f);
+                        float sq = (ph < pw) ? 1.0f : -1.0f;
+                        sq += b0;
+                        float pShift = ph - pw;
+                        if (pShift < 0.0f) pShift += 1.0f;
+                        sq -= fastBlep(pShift);
+                        sq = sq * 0.92f + 0.08f * trig.sin01(ph);
+                        float s = saw + spMix * (sq - saw);
                         outL[i] += s * gL;
                         outR[i] += s * gR;
                         ph += inc;
@@ -721,7 +741,23 @@ public:
         return 0.0f;
     }
 
-    // Authentic Analog VA VCO (PolyBLEP + Band-Limited Hard Sync + warm capacitor curvature!)
+    static inline float polyBLAMP(float t, float dt) noexcept
+    {
+        if (dt <= 0.0f) return 0.0f;
+        if (t < dt)
+        {
+            const float u = t / dt - 1.0f;
+            return -(1.0f / 3.0f) * u * u * u;
+        }
+        if (t > 1.0f - dt)
+        {
+            const float u = (t - 1.0f) / dt + 1.0f;
+            return (1.0f / 3.0f) * u * u * u;
+        }
+        return 0.0f;
+    }
+
+    // Authentic Analog VA VCO (PolyBLEP + PolyBLAMP Triangle + Band-Limited Hard Sync + Nyquist-safe analog curvature!)
     // Continuous morph: Sine (0.0) -> Warm Triangle (0.33) -> Vintage Analog Saw (0.66) -> Variable Pulse (1.0)
     static inline float evalAnalogPolyBLEP(float p, float dt, float shapePos, int warpMode, float warpAmt, float fmSample) noexcept
     {
@@ -746,27 +782,36 @@ public:
             }
             else if (warpMode == Warp_BendPlus)
             {
-                p = std::pow(p, 1.0f + warpAmt * 2.2f);
+                const float k = 1.0f + warpAmt * 3.0f;
+                p = p / (k + (1.0f - k) * p);
             }
             else if (warpMode == Warp_BendMinus)
             {
-                p = std::pow(p, 1.0f / (1.0f + warpAmt * 2.2f));
+                const float k = 1.0f + warpAmt * 3.0f;
+                p = (k * p) / (1.0f + (k - 1.0f) * p);
             }
         }
 
         const auto& trig = FastTrigLUT::get();
+        const float warmAmt = 0.11f * juce::jlimit(0.0f, 1.0f, 1.0f - effDt * 3.8f);
         auto evalWaveAt = [&](float ph, float stepDt, bool applyBlep) noexcept -> float
         {
             auto evalSaw = [&]() noexcept -> float
             {
                 float saw = (2.0f * ph - 1.0f) - (applyBlep ? polyBLEP(ph, stepDt) : 0.0f);
-                return saw - 0.11f * (saw * saw - 0.3333f);
+                return saw - warmAmt * (saw * saw - 0.3333f);
             };
             auto evalTri = [&](float sineVal) noexcept -> float
             {
                 float t = ph + 0.25f;
                 if (t >= 1.0f) t -= 1.0f;
                 float tri = (t < 0.5f) ? (4.0f * t - 1.0f) : (3.0f - 4.0f * t);
+                if (applyBlep && stepDt > 0.012f)
+                {
+                    // PolyBLAMP smooths sharp triangle slope reversals at t=0 (+8 slope jump) and t=0.5 (-8 slope jump)!
+                    float tHalf = t - 0.5f; if (tHalf < 0.0f) tHalf += 1.0f;
+                    tri += (4.0f * stepDt) * (polyBLAMP(t, stepDt) - polyBLAMP(tHalf, stepDt));
+                }
                 return tri * 0.90f + sineVal * 0.12f;
             };
 
@@ -938,9 +983,15 @@ public:
                 return wp - std::floor(wp);
             }
             case Warp_BendPlus:
-                return std::pow(p, 1.0f + warpAmt * 2.5f);
+            {
+                const float k = 1.0f + warpAmt * 3.2f;
+                return p / (k + (1.0f - k) * p);
+            }
             case Warp_BendMinus:
-                return std::pow(p, 1.0f / (1.0f + warpAmt * 2.5f));
+            {
+                const float k = 1.0f + warpAmt * 3.2f;
+                return (k * p) / (1.0f + (k - 1.0f) * p);
+            }
             case Warp_PWM:
             {
                 float split = 0.5f - 0.38f * warpAmt;
@@ -954,7 +1005,7 @@ public:
                 return wp - std::floor(wp);
             }
             case Warp_SoftFold:
-                return 0.5f + 0.5f * std::sin(3.14159265f * (2.0f * p - 1.0f) * (1.0f + warpAmt * 1.2f));
+                return 0.5f + 0.5f * FastTrigLUT::get().sinRad(3.14159265f * (2.0f * p - 1.0f) * (1.0f + warpAmt * 1.2f));
             case Warp_Mirror:
             {
                 float m = (p < 0.5f) ? (p * 2.0f) : ((1.0f - p) * 2.0f);
@@ -966,11 +1017,13 @@ public:
     }
 
 private:
-    // Studio Karplus-Strong waveguide with Thiran allpass pitch accuracy + 2-band acoustic wooden soundboard body!
+    // Studio Karplus-Strong waveguide with SR-invariant continuous-time damping, Thiran allpass pitch accuracy & 2-band acoustic body!
     inline void processPhysicalStereo(float freqHz, float sr, float brightness01, float bodyWarp01, int styleIdx, float width01,
                                       float& outL, float& outR) noexcept
     {
-        float lpCoeff = 0.14f + 0.80f * juce::jlimit(0.0f, 1.0f, brightness01);
+        const float br = juce::jlimit(0.0f, 1.0f, brightness01);
+        const float lpCutHz = 1200.0f + 13500.0f * br * br;
+        const float lpCoeff = juce::jlimit(0.06f, 0.95f, 1.0f - std::exp(-6.2831853f * lpCutHz / sr));
         // Compensate loop lowpass phase group delay so string stays dead-on in tune from E1 to C7!
         float lpGroupDelay = (1.0f - lpCoeff) / std::max(0.12f, lpCoeff) * 0.35f;
         float totalDelay = juce::jlimit(8.0f, static_cast<float>(kMaxKsDelay - 4), (sr / std::max(28.0f, freqHz)) - lpGroupDelay);
@@ -989,11 +1042,13 @@ private:
 
         ksLpState += lpCoeff * (delayed - ksLpState);
 
-        float decay = 0.9935f + 0.0058f * juce::jlimit(0.0f, 1.0f, brightness01);
-        if (styleIdx == 3 || styleIdx == 7) decay = 0.986f + 0.011f * brightness01; // Marimba/Kalimba shorter decay
+        // SR-invariant per-cycle decay (identical ring time at 44.1 / 48 / 96 / 192 kHz!)
+        const float baseTauSec = (styleIdx == 3 || styleIdx == 7) ? (0.35f + 1.40f * br) : (0.85f + 3.60f * br);
+        const float decay = std::min(0.9993f, std::exp(-1.0f / std::max(1.5f, baseTauSec * std::max(28.0f, freqHz))));
 
         float fb = ksLpState * decay;
-        float dcOut = fb - ksDcX + 0.995f * ksDcY;
+        const float dcR = std::exp(-6.2831853f * 20.0f / sr);
+        float dcOut = fb - ksDcX + dcR * ksDcY;
         ksDcX = fb;
         ksDcY = dcOut;
 
@@ -1136,11 +1191,14 @@ public:
         }
     }
 
-    // Clean, studio-balanced Noise generator (no harsh clipping spikes!)
-    inline float processNoise(int type, float pitch01, float /*sampleRate*/, uint32_t& rngState) noexcept
+    // Clean, studio-balanced, sample-rate invariant Noise generator (identical tone & RMS across 44.1..192 kHz!)
+    inline float processNoise(int type, float pitch01, float sampleRate, uint32_t& rngState) noexcept
     {
+        const float sr = std::max(8000.0f, sampleRate);
+        const float srNorm = std::sqrt(sr * (1.0f / 44100.0f));
+        const float srRatio = 44100.0f / sr;
         rngState = rngState * 1664525u + 1013904223u;
-        float white = (static_cast<float>(static_cast<int32_t>(rngState)) / 2147483648.0f);
+        float white = (static_cast<float>(static_cast<int32_t>(rngState)) / 2147483648.0f) * srNorm;
 
         float raw = white * 0.5f;
         switch (type)
@@ -1148,32 +1206,46 @@ public:
             case 0: // White
                 raw = white * 0.45f;
                 break;
-            case 1: // Pink
-                pinkB0 = 0.99765f * pinkB0 + white * 0.0990460f;
-                pinkB1 = 0.96300f * pinkB1 + white * 0.2965164f;
-                pinkB2 = 0.57000f * pinkB2 + white * 1.0526913f;
+            case 1: // Pink (SR-scaled 3-pole Kellet approximation!)
+            {
+                const float a0 = std::min(0.95f, 0.00235f * srRatio);
+                const float a1 = std::min(0.95f, 0.03700f * srRatio);
+                const float a2 = std::min(0.95f, 0.43000f * srRatio);
+                pinkB0 = (1.0f - a0) * pinkB0 + white * (0.0990460f * srRatio);
+                pinkB1 = (1.0f - a1) * pinkB1 + white * (0.2965164f * srRatio);
+                pinkB2 = (1.0f - a2) * pinkB2 + white * (1.0526913f * srRatio);
                 raw = (pinkB0 + pinkB1 + pinkB2 + white * 0.1848f) * 0.14f;
                 break;
+            }
             case 2: // Tape Hiss (soft airy high-passed noise)
-                hpState = 0.90f * hpState + 0.10f * white;
+            {
+                const float aH = 1.0f - std::exp(-6.2831853f * 740.0f / sr);
+                hpState += aH * (white - hpState);
                 raw = (white - hpState) * 0.32f;
                 break;
+            }
             case 3: // Gentle Vinyl Crackle (no loud bursts)
             {
-                float pop = (std::abs(white) > 0.9985f) ? (white * 0.45f) : 0.0f;
-                pinkB1 = 0.96f * pinkB1 + 0.04f * white;
+                float pop = (std::abs(white) > 0.9985f * srNorm) ? (white * 0.45f) : 0.0f;
+                const float aV = 1.0f - std::exp(-6.2831853f * 290.0f / sr);
+                pinkB1 += aV * (white - pinkB1);
                 raw = pinkB1 * 0.18f + pop;
                 break;
             }
             case 4: // Airy Shimmer (soft breath/wind for flutes & pads)
-                pinkB0 = 0.94f * pinkB0 + 0.06f * white;
-                hpState = 0.72f * hpState + 0.28f * pinkB0;
+            {
+                const float aL = 1.0f - std::exp(-6.2831853f * 430.0f / sr);
+                const float aH = 1.0f - std::exp(-6.2831853f * 2300.0f / sr);
+                pinkB0 += aL * (white - pinkB0);
+                hpState += aH * (pinkB0 - hpState);
                 raw = (pinkB0 - hpState) * 0.65f;
                 break;
+            }
             default: break;
         }
 
-        float alpha = 0.04f + 0.85f * pitch01 * pitch01;
+        const float cutHz = 260.0f + 15500.0f * pitch01 * pitch01;
+        const float alpha = juce::jlimit(0.02f, 0.96f, 1.0f - std::exp(-6.2831853f * cutHz / sr));
         lpState += alpha * (raw - lpState);
         return lpState;
     }

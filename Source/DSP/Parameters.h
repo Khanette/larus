@@ -207,6 +207,14 @@ enum SynthModelId
     Model_VirtuosoVL1,      // Virtual Acoustic Physical-Modeling Waveguide Synth (Yamaha VL1 inspired)
     Model_Colossus55,       // 1973 Modular System 55: 921A/B VCO Bank, CP3A Mixer, 904A/B/C Coupler, 914 12-Band FFB & 960 Seq (Moog System 55 inspired)
     Model_Cobalt22,         // 1982 German Cobalt-Blue Hybrid 8-Bit 64-Wave Wavetable + Analog SSM2044 24dB LPF Synth (PPG Wave 2.2 inspired)
+    Model_PhaseZ1,          // 1984 Japanese Phase Distortion Digital Synthesizer: 8 PD Waves, Dual-Wave Alt, DCW/DCA/DCO Env, 4-Mode Dual Line, Ring/Noise Mod (Casio CZ-101 inspired)
+    Model_HyperTwin,        // Modern 20-Voice Dual-Layer Binaural FPGA Super-Wave + Dual SSI2144 Analog-Hybrid Synthesizer (UDO Super Gemini inspired)
+    Model_Clav,             // 1971 Electro-Mechanical Clavinet D6 Physical-Modeling Waveguide String + Dual Pickup A/B/C/D + 4-Rocker EQ + Yarn Mute + Mu-Tron III Auto-Wah
+    Model_TitanX8,          // 2022 Modern 8-Voice Flagship Analog Poly: Discrete OB-X SEM 12dB (LP/HP/BP/Notch) + OB-Xa/8 CEM3320 (12/24dB) + X-Mod + Vintage + Bi-Timbral Double/Split (Oberheim OB-X8 inspired)
+    Model_GrandM,           // 2018 Modern Semi-Modular Analog Synthesizer: Minimoog/921B Dual VCO + Audio-Rate Mod + CP3 Asymmetric Mixer + 904A 24dB Ladder + 911 ADSR + 905 Accutronics Spring Reverb (Moog Grandmother inspired)
+    Model_Brute12,          // 2024 Modern 12-Voice Flagship Analog Morphing Synth: Dual Brute VCO + Metalizer + Steiner-Parker 12dB + 24dB Ladder + Brute Factor + Morph A/B + 3D Morphee + FullTouch MPE (Arturia PolyBrute 12 inspired)
+    Model_MagneOM1,         // 2023 Experimental Cassette Tape Synthesizer: 8 Authentic Varispeed Sound Tapes + DC Capstan Motor Inertia + Wow/Flutter + Built-In AM/FM Radio + 2x-OS Ferric Oxide Head + FSVC Pad & 8" Pitch Ribbon (Onde Magnetique OM-1 Aluminum inspired)
+    Model_SubStationII,     // Modern Analog Mono/Paraphonic Synth (Swifty Edition): Dual Analog DCO + Sync + Sub Osc + Ring Mod + Dual Classic (12/24dB LP/BP/HP) & Acid 24dB Diode Filter + Pre-Filter Overdrive + Post-Filter Distortion + Osc Filter Mod + AFX Mode (Novation Bass Station II Swifty Edition inspired)
     Model_Count
 };
 
@@ -234,7 +242,15 @@ inline juce::StringArray getSynthModelNames()
         "Meridian M1",
         "Virtuoso VL1",
         "Colossus 55",
-        "Cobalt 2.2"
+        "Cobalt 2.2",
+        "Phase Z1",
+        "Hyper Twin",
+        "Clav",
+        "Titan X8",
+        "Grand M",
+        "Brute 12",
+        "Magne OM-1",
+        "Sub Station II"
     };
 }
 

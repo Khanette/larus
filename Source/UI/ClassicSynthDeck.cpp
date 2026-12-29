@@ -102,7 +102,8 @@ void VintageHardwareControl::paint(juce::Graphics& g)
     }
 
     const bool topLbl = (style == KnobAcid303 || style == KnobAcid303Bar || style == KnobSH101);
-    const bool compactLbl = (style == KnobProphetBlack || style == KnobProphetWhite
+    const bool compactLbl = (style == KnobProphetBlack || style == KnobProphetWhite || style == KnobUdoOrange
+                             || style == KnobOm1White || style == KnobSwiftyBig
                              || style == KnobAcid303 || style == KnobAcid303Bar || style == KnobSH101
                              || style == KnobPolysixCream || style == KnobSynclavierSilver
                              || (style == KnobKorgPointed && b.getHeight() < 115.0f));
@@ -158,16 +159,102 @@ void VintageHardwareControl::paint(juce::Graphics& g)
         return;
     }
 
+    if (style == KnobOm1White)
+    {
+        // Authentic Onde Magnetique OM-1 All-White 10-Flute Cylindrical Davies-Style Pointer Knob!
+        const float omDiam = std::min(50.0f, std::min(b.getWidth(), b.getHeight()) - 4.0f);
+        const float r = std::max(12.0f, omDiam * 0.5f);
+        const float kcx = b.getCentreX();
+        const float kcy = b.getCentreY();
+        const float kStart = juce::MathConstants<float>::pi * 1.25f;
+        const float kEnd   = juce::MathConstants<float>::pi * 2.75f;
+        const float kAng   = kStart + norm * (kEnd - kStart);
+
+        // 1. Soft directional studio cast shadow onto brushed aluminum (down-right offset like studio top-left key light!)
+        for (int s = 3; s >= 1; --s)
+        {
+            const float sf = static_cast<float>(s);
+            g.setColour(juce::Colours::black.withAlpha(0.11f * (4.0f - sf) * 0.55f));
+            g.fillEllipse(kcx - r + sf * 1.7f, kcy - r + sf * 2.2f, r * 2.0f + sf * 0.6f, r * 2.0f + sf * 0.6f);
+        }
+
+        // 2. Subtle metallic pot-shaft collar shadow directly beneath base skirt
+        g.setColour(juce::Colour(0xFF424648).withAlpha(0.55f));
+        g.fillEllipse(kcx - r * 1.03f, kcy - r * 1.01f, r * 2.06f, r * 2.06f);
+
+        // 3. Sculpted 10-Flute Scalloped White ABS Cylinder Body (rotates smoothly with kAng!)
+        constexpr int kFlutes = 10;
+        constexpr int kPts = 80;
+        juce::Path fluted;
+        for (int i = 0; i <= kPts; ++i)
+        {
+            const float t = static_cast<float>(i) / static_cast<float>(kPts);
+            const float a = kAng + t * juce::MathConstants<float>::twoPi;
+            // Crisp concave scallop between 10 rounded white ribs
+            const float fluteWave = std::cos(static_cast<float>(kFlutes) * (a - kAng));
+            const float rr = r * (0.945f + 0.068f * fluteWave);
+            const float px = kcx + std::sin(a) * rr;
+            const float py = kcy - std::cos(a) * rr;
+            if (i == 0) fluted.startNewSubPath(px, py);
+            else        fluted.lineTo(px, py);
+        }
+        fluted.closeSubPath();
+
+        juce::ColourGradient bodyG(juce::Colour(0xFFFDFEFE), kcx - r * 0.55f, kcy - r * 0.65f,
+                                   juce::Colour(0xFFC4C8CA), kcx + r * 0.65f, kcy + r * 0.72f, false);
+        bodyG.addColour(0.52, juce::Colour(0xFFEBECEE));
+        g.setGradientFill(bodyG);
+        g.fillPath(fluted);
+
+        // Subtle rib-valley directional shading around the 10 flutes
+        for (int f = 0; f < kFlutes; ++f)
+        {
+            const float valleyA = kAng + (static_cast<float>(f) + 0.5f) * (juce::MathConstants<float>::twoPi / static_cast<float>(kFlutes));
+            const float vx0 = kcx + std::sin(valleyA) * (r * 0.73f);
+            const float vy0 = kcy - std::cos(valleyA) * (r * 0.73f);
+            const float vx1 = kcx + std::sin(valleyA) * (r * 0.90f);
+            const float vy1 = kcy - std::cos(valleyA) * (r * 0.90f);
+            const float shade = 0.5f + 0.5f * std::sin(valleyA + 0.75f);
+            g.setColour(juce::Colour(0xFF6B7074).withAlpha(0.14f + 0.16f * shade));
+            g.drawLine(vx0, vy0, vx1, vy1, 1.35f);
+        }
+
+        g.setColour(juce::Colour(0xFF8B9092).withAlpha(0.65f));
+        g.strokePath(fluted, juce::PathStrokeType(0.85f));
+
+        // 4. Flat Satin-White Beveled Top Crown (slightly offset up-left for 3D perspective height!)
+        const float topR = r * 0.74f;
+        const float tcx = kcx - 0.55f;
+        const float tcy = kcy - 0.75f;
+        juce::ColourGradient topG(juce::Colour(0xFFFFFFFF), tcx - topR * 0.5f, tcy - topR * 0.6f,
+                                  juce::Colour(0xFFDADEE0), tcx + topR * 0.6f, tcy + topR * 0.7f, false);
+        g.setGradientFill(topG);
+        g.fillEllipse(tcx - topR, tcy - topR, topR * 2.0f, topR * 2.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.85f));
+        g.drawEllipse(tcx - topR + 0.5f, tcy - topR + 0.5f, (topR - 0.5f) * 2.0f, (topR - 0.5f) * 2.0f, 0.85f);
+        g.setColour(juce::Colour(0xFF9EA4A8).withAlpha(0.55f));
+        g.drawEllipse(tcx - topR, tcy - topR, topR * 2.0f, topR * 2.0f, 0.75f);
+
+        // 5. Iconic Crisp Matte-Black Recessed Pointer Bar on the White Top Cap!
+        const float ps = std::sin(kAng), pc = -std::cos(kAng);
+        const float p0 = topR * 0.16f;
+        const float p1 = topR * 0.90f;
+        g.setColour(juce::Colour(0xFF17191C));
+        g.drawLine(tcx + ps * p0, tcy + pc * p0, tcx + ps * p1, tcy + pc * p1, std::max(2.1f, r * 0.115f));
+        return;
+    }
+
     // Photorealistic 3D Vintage Hardware Rotary Knobs!
     // Harmonious studio proportions: cap diameter cleanly so oversized slots (like Minimoog Glide) match panel scale!
-    const float pad = (style == KnobProphetBlack || style == KnobProphetWhite || style == KnobKorgPointed
+    const float pad = (style == KnobProphetBlack || style == KnobProphetWhite || style == KnobUdoOrange || style == KnobSwiftyBig || style == KnobKorgPointed
                        || style == KnobAcid303 || style == KnobAcid303Bar || style == KnobSH101 || style == KnobPolysixCream) ? 9.5f : 12.0f;
-    const float maxDiam = (style == KnobProphetBlack || style == KnobProphetWhite || style == KnobPolysixCream) ? 48.0f
+    const float maxDiam = (style == KnobProphetBlack || style == KnobProphetWhite || style == KnobUdoOrange || style == KnobPolysixCream) ? 48.0f
+                        : (style == KnobSwiftyBig ? 94.0f
                         : (style == KnobSynclavierSilver ? 104.0f
                         : (style == KnobAcid303Bar ? 74.0f
                         : (style == KnobAcid303 ? 70.0f
                         : (style == KnobSH101 ? 46.0f
-                        : (style == KnobKorgPointed ? 56.0f : 68.0f)))));
+                        : (style == KnobKorgPointed ? 56.0f : 68.0f))))));
     const float diam = std::min(maxDiam, std::min(b.getWidth(), b.getHeight()) - pad);
     const float rad  = std::max(10.5f, diam * 0.5f);
     const float cx   = b.getCentreX();
@@ -188,10 +275,15 @@ void VintageHardwareControl::paint(juce::Graphics& g)
         g.drawLine(cx + s * r0, cy + c * r0, cx + s * r1, cy + c * r1, major ? 1.45f : 0.9f);
         if (major && rad >= 24.0f)
         {
-            float rn = rad + 11.2f;
-            g.setColour(labelCol.withAlpha(0.68f));
-            g.setFont(juce::FontOptions(7.2f, juce::Font::bold));
-            g.drawText(juce::String(t), juce::Rectangle<float>(cx + s * rn - 7.0f, cy + c * rn - 5.0f, 14.0f, 10.0f), juce::Justification::centred);
+            const float rn = rad + 11.2f;
+            const float ny = cy + c * rn;
+            // Prevent 12-o'clock "5" numeral from overlapping top-positioned silkscreen labels (e.g. TB-303 top row / Fairlight CMI)
+            if (!(topLbl && t == 5 && (ny - 5.0f) < b.getY()))
+            {
+                g.setColour(labelCol.withAlpha(0.68f));
+                g.setFont(juce::FontOptions(7.2f, juce::Font::bold));
+                g.drawText(juce::String(t), juce::Rectangle<float>(cx + s * rn - 7.0f, ny - 5.0f, 14.0f, 10.0f), juce::Justification::centred);
+            }
         }
     }
 
@@ -220,7 +312,10 @@ void VintageHardwareControl::paint(juce::Graphics& g)
         g.drawEllipse(cx - rad - 1.4f, cy - rad - 1.4f, (rad + 1.4f) * 2.0f, (rad + 1.4f) * 2.0f, 1.3f);
     }
 
-    Hw::drawKnob(g, cx, cy, diam, kid, norm, (style == KnobSynclavierSilver) ? 1.16f : 1.24f);
+    if (style == KnobUdoOrange || style == KnobSwiftyBig)
+        Hw::drawTintedKnob(g, cx, cy, diam, Hw::KnobProphetWhite, capAccent, norm, (style == KnobSwiftyBig) ? 1.18f : 1.24f);
+    else
+        Hw::drawKnob(g, cx, cy, diam, kid, norm, (style == KnobSynclavierSilver) ? 1.16f : 1.24f);
 }
 
 // ============================================================================
@@ -503,13 +598,13 @@ void ExpressiveRibbonStrip::paint(juce::Graphics& g)
         bool center = (i == 12);
         bool oct    = (i == 6 || i == 18);
         float hh    = center ? track.getHeight() : (oct ? track.getHeight() * 0.65f : track.getHeight() * 0.30f);
-        g.setColour(center ? juce::Colour(0xFFF2A42E).withAlpha(0.75f) : juce::Colours::white.withAlpha(oct ? 0.32f : 0.16f));
+        g.setColour(center ? accentCol.withAlpha(0.75f) : juce::Colours::white.withAlpha(oct ? 0.32f : 0.16f));
         g.drawVerticalLine(static_cast<int>(x), track.getCentreY() - hh * 0.5f, track.getCentreY() + hh * 0.5f);
     }
 
-    // Glowing amber position beam
+    // Glowing position beam
     float indX = track.getX() + touchNorm * track.getWidth();
-    juce::Colour glow = touching ? juce::Colour(0xFFFFC14D) : juce::Colour(0xFFF2A42E).withAlpha(0.55f);
+    juce::Colour glow = touching ? accentCol.brighter(0.28f) : accentCol.withAlpha(0.65f);
     juce::ColourGradient beam(glow.withAlpha(touching ? 0.55f : 0.22f), indX, track.getCentreY(),
                               glow.withAlpha(0.0f), indX + 26.0f, track.getCentreY(), true);
     g.setGradientFill(beam);
@@ -1075,8 +1170,9 @@ void ChimeraAnatomyCRT::paint(juce::Graphics& g)
 // ============================================================================
 // ClassicSynthDeck (All 10 Museum-Grade Photorealistic Desktop Synths!)
 // ============================================================================
-ClassicSynthDeck::ClassicSynthDeck(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef)
-    : apvts(apvtsRef), engine(engineRef)
+ClassicSynthDeck::ClassicSynthDeck(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef,
+                                   juce::MidiKeyboardState* kbStateIn)
+    : apvts(apvtsRef), engine(engineRef), keyboardState(kbStateIn)
 {
     setOpaque(true);
     setSynthModel(Model_OracleV);
@@ -1151,6 +1247,11 @@ void ClassicSynthDeck::rebuildControlsForModel()
     linear50Joy.reset();
     meridianM1Joy.reset();
     virtuosoVL1Wheels.reset();
+    morpheePad.reset();
+    om1Cassette.reset();
+    om1FsvcPad.reset();
+    om1KeyPad.reset();
+    om1PitchRibbon.reset();
     lyricsEdit.reset();
     beatPresetBox.reset();
     lastModelVMode = -1;
@@ -4167,6 +4268,1518 @@ void ClassicSynthDeck::rebuildControlsForModel()
                 [this]() { setParamRaw(ParamID::oscABlend, getParamRaw(ParamID::oscABlend) > 0.20f ? 0.0f : 0.52f); repaint(); });
             break;
         }
+
+        case Model_PhaseZ1: // 1984 Casio CZ-101 — Slate-Grey Digital Chassis, Powder-Blue PD Blocks, Khaki Keys & Live PD LCD!
+        {
+            const juce::Colour czBlue  (0xFF6FB3E0);
+            const juce::Colour czGold  (0xFFE5C23E);
+            const juce::Colour czKhaki (0xFFD8C698); // Warm khaki/sand-tan CZ-101 buttons (maps to Blender WideCream!)
+            const juce::Colour czDark  (0xFF22262E); // Matte charcoal CZ-101 buttons (maps to Blender WideDark!)
+            const juce::Colour czRed   (0xFFFF3A30);
+            const juce::Colour czInk   (0xFFF2F5F8);
+
+            // Far-Left Iconic CZ-101 Volume Fader & Portamento Glide Knob (x = 0.018..0.082)
+            addCtrl(ParamID::masterGain, "VOLUME", St::VerticalFader,   czDark, 0.018f, 0.220f, 0.064f, 0.455f);
+            addCtrl(ParamID::glideTime,  "PORTA",  St::KnobKorgPointed, czBlue, 0.018f, 0.700f, 0.064f, 0.220f);
+
+            // =========================================================================
+            // SECTION 1: EFFECT & PROGRAMMER (x = 0.095 .. 0.402)
+            // =========================================================================
+            auto loadCzSigPreset = [this](int idx)
+            {
+                auto p = getClassicInitParams(Model_PhaseZ1);
+                if (idx == 1) // Electric Piano
+                {
+                    p["osca_wt"] = 3.0f; p["oscb_wt"] = 4.0f; p["flt_mode"] = 2.0f;
+                    p["osca_wt_pos"] = 0.14f; p["oscb_wt_pos"] = 0.24f; p["osca_warp_amt"] = 0.72f;
+                    p["osca_blend"] = 0.0f; p["oscb_semi"] = 12.0f; p["oscb_level"] = 0.42f;
+                    p["env1_attack"] = 0.002f; p["env1_decay"] = 2.20f; p["env1_sustain"] = 0.16f; p["env1_release"] = 0.65f;
+                    p["env2_attack"] = 0.002f; p["env2_decay"] = 0.48f; p["env2_sustain"] = 0.08f;
+                }
+                else if (idx == 2) // Fairy Tale Bell (Ring Mod!)
+                {
+                    p["osca_wt"] = 6.0f; p["oscb_wt"] = 3.0f; p["flt_mode"] = 2.0f; p["flt2_on"] = 1.0f;
+                    p["osca_wt_pos"] = 0.26f; p["oscb_wt_pos"] = 0.48f; p["osca_warp_amt"] = 0.76f;
+                    p["oscb_semi"] = 19.0f; p["oscb_level"] = 0.74f;
+                    p["env1_attack"] = 0.002f; p["env1_decay"] = 1.85f; p["env1_sustain"] = 0.26f; p["env1_release"] = 1.60f;
+                    p["fx_delay_on"] = 1.0f; p["fx_reverb_mix"] = 0.40f;
+                }
+                else if (idx == 3) // Synth Slap Bass
+                {
+                    p["poly_mode"] = 1.0f; p["osca_wt"] = 5.0f; p["oscb_wt"] = 1.0f; p["flt_mode"] = 2.0f;
+                    p["osca_oct"] = -1.0f; p["osca_wt_pos"] = 0.16f; p["oscb_wt_pos"] = 0.46f;
+                    p["osca_warp_amt"] = 0.84f; p["osca_blend"] = 0.22f; p["oscb_semi"] = -12.0f; p["oscb_level"] = 0.54f;
+                    p["env1_attack"] = 0.002f; p["env1_decay"] = 0.36f; p["env1_sustain"] = 0.34f; p["env1_release"] = 0.12f;
+                    p["env2_attack"] = 0.002f; p["env2_decay"] = 0.18f; p["env2_sustain"] = 0.06f;
+                    p["fx_chorus_on"] = 0.0f; p["fx_reverb_mix"] = 0.12f;
+                }
+                for (const auto& kv : p)
+                    if (kv.first != ParamID::synthModel) setParamRaw(kv.first, kv.second);
+                repaint();
+            };
+
+            // Row 1: 4 Signature CZ Quick-Patch Buttons + SOLO + CHOR (matte charcoal CZ switches!)
+            const float r1y = 0.218f, r1h = 0.095f;
+            addSwitch("BRASS", Sw::ChicletRoland, czDark, czGold, 0.098f, r1y, 0.049f, r1h,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == 0 && static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) == 1; },
+                [loadCzSigPreset]() { loadCzSigPreset(0); });
+            addSwitch("E.PNO", Sw::ChicletRoland, czDark, czGold, 0.149f, r1y, 0.049f, r1h,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == 3 && getParamRaw(ParamID::flt2On) < 0.5f; },
+                [loadCzSigPreset]() { loadCzSigPreset(1); });
+            addSwitch("FAIRY", Sw::ChicletRoland, czDark, czGold, 0.200f, r1y, 0.049f, r1h,
+                [this]() { return getParamRaw(ParamID::flt2On) >= 0.5f; },
+                [loadCzSigPreset]() { loadCzSigPreset(2); });
+            addSwitch("SLAP",  Sw::ChicletRoland, czDark, czGold, 0.251f, r1y, 0.049f, r1h,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == 5 && static_cast<int>(std::round(getParamRaw(ParamID::polyMode))) != 0; },
+                [loadCzSigPreset]() { loadCzSigPreset(3); });
+            addSwitch("SOLO",  Sw::ChicletRoland, czDark, czBlue, 0.304f, r1y, 0.047f, r1h,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::polyMode))) != 0; },
+                [this]() { setParamRaw(ParamID::polyMode, static_cast<int>(std::round(getParamRaw(ParamID::polyMode))) == 0 ? 1.0f : 0.0f); repaint(); });
+            addSwitch("CHOR",  Sw::ChicletRoland, czDark, czBlue, 0.353f, r1y, 0.047f, r1h,
+                [this]() { return getParamRaw(ParamID::fxChorusOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxChorusOn, getParamRaw(ParamID::fxChorusOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+
+            // Row 2: ICONIC 8 WARM KHAKI CZ-101 PROGRAMMER / WAVE 1 BUTTONS (1..8: SAW, SQR, PLS, DBL, S-P, RS1, RS2, RS3!)
+            static const char* kCzW1[8] = { "SAW", "SQR", "PLS", "DBL", "S-P", "RS1", "RS2", "RS3" };
+            for (int i = 0; i < 8; ++i)
+            {
+                const float bx = 0.098f + static_cast<float>(i) * 0.0378f;
+                addSwitch(kCzW1[i], Sw::ChicletRoland, czKhaki, czRed, bx, 0.350f, 0.0365f, 0.106f,
+                    [this, i]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == i; },
+                    [this, i]() { setParamRaw(ParamID::oscAWt, static_cast<float>(i)); repaint(); });
+            }
+
+            // Rows 3 & 4: DCO 1 / DCW 1 / DCA 1 Tactile 3D Knobs (2 rows x 4 knobs)
+            const float kwL = 0.075f, khL = 0.210f;
+            addCtrl(ParamID::oscAWtPos,     "DCW 1",   St::KnobKorgPointed, czBlue, 0.098f + 0 * kwL, 0.515f, kwL, khL);
+            addCtrl(ParamID::oscAWarpAmt,   "DCW ENV", St::KnobKorgPointed, czBlue, 0.098f + 1 * kwL, 0.515f, kwL, khL);
+            addCtrl(ParamID::fltKeytrack,   "KEY FLW", St::KnobKorgPointed, czInk,  0.098f + 2 * kwL, 0.515f, kwL, khL);
+            addCtrl(ParamID::oscABlend,     "DCO ENV", St::KnobKorgPointed, czGold, 0.098f + 3 * kwL, 0.515f, kwL, khL);
+
+            addCtrl(ParamID::envAttack(2),  "DCW ATK", St::KnobKorgPointed, czInk,  0.098f + 0 * kwL, 0.735f, kwL, khL);
+            addCtrl(ParamID::envDecay(2),   "DCW DEC", St::KnobKorgPointed, czInk,  0.098f + 1 * kwL, 0.735f, kwL, khL);
+            addCtrl(ParamID::envAttack(1),  "DCA ATK", St::KnobKorgPointed, czInk,  0.098f + 2 * kwL, 0.735f, kwL, khL);
+            addCtrl(ParamID::envRelease(1), "DCA REL", St::KnobKorgPointed, czInk,  0.098f + 3 * kwL, 0.735f, kwL, khL);
+
+            // =========================================================================
+            // SECTION 2: CENTER LCD + LINE SELECT + RING / NOISE MOD (x = 0.412 .. 0.608)
+            // =========================================================================
+            static const char* kLineLbls[4] = { "L 1", "1+1'", "1+2'", "L 2" };
+            for (int lm = 0; lm < 4; ++lm)
+            {
+                addSwitch(kLineLbls[lm], Sw::ChicletRoland, czDark, czBlue,
+                    0.418f + static_cast<float>(lm) * 0.0470f, 0.650f, 0.0450f, 0.100f,
+                    [this, lm]() { return static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) == lm; },
+                    [this, lm]() { setParamRaw(ParamID::fltMode, static_cast<float>(lm)); repaint(); });
+            }
+
+            addSwitch("RING",  Sw::ChicletRoland, czDark, czRed,  0.418f, 0.778f, 0.0450f, 0.105f,
+                [this]() { return getParamRaw(ParamID::flt2On) >= 0.5f; },
+                [this]() {
+                    bool next = getParamRaw(ParamID::flt2On) < 0.5f;
+                    setParamRaw(ParamID::flt2On, next ? 1.0f : 0.0f);
+                    if (next) setParamRaw(ParamID::noiseOn, 0.0f);
+                    repaint();
+                });
+            addSwitch("NOISE", Sw::ChicletRoland, czDark, czGold, 0.465f, 0.778f, 0.0450f, 0.105f,
+                [this]() { return getParamRaw(ParamID::noiseOn) >= 0.5f && getParamRaw(ParamID::noiseLevel) > 0.05f; },
+                [this]() {
+                    bool next = !(getParamRaw(ParamID::noiseOn) >= 0.5f && getParamRaw(ParamID::noiseLevel) > 0.05f);
+                    setParamRaw(ParamID::noiseOn, next ? 1.0f : 0.0f);
+                    setParamRaw(ParamID::noiseLevel, next ? 0.55f : 0.0f);
+                    if (next) setParamRaw(ParamID::flt2On, 0.0f);
+                    repaint();
+                });
+            addSwitch("HALL",  Sw::ChicletRoland, czDark, czBlue, 0.512f, 0.778f, 0.0450f, 0.105f,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addSwitch("DLY",   Sw::ChicletRoland, czDark, czBlue, 0.559f, 0.778f, 0.0450f, 0.105f,
+                [this]() { return getParamRaw(ParamID::fxDelayOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxDelayOn, getParamRaw(ParamID::fxDelayOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+
+            // =========================================================================
+            // SECTION 3: PARAMETER — POWDER-BLUE DCO/DCW/DCA FLOW + LINE 2 / VIBRATO (x = 0.618 .. 0.984)
+            // =========================================================================
+            static const struct { const char* lbl; int wIdx; } kW2Btns[5] = {
+                { "W2 SAW", 0 }, { "W2 SQR", 1 }, { "W2 DBL", 3 }, { "W2 RS1", 5 }, { "W2 RS2", 6 }
+            };
+            for (int i = 0; i < 5; ++i)
+            {
+                addSwitch(kW2Btns[i].lbl, Sw::ChicletRoland, czKhaki, czRed,
+                    0.624f + static_cast<float>(i) * 0.056f, 0.285f, 0.0535f, 0.102f,
+                    [this, w = kW2Btns[i].wIdx]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))) == w; },
+                    [this, w = kW2Btns[i].wIdx]() { setParamRaw(ParamID::oscBWt, static_cast<float>(w)); repaint(); });
+            }
+            {
+                static const char* kVibN[4] = { "VB TRI", "VB SW+", "VB SW-", "VB SQR" };
+                const int curVib = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::lfoShape(1)))));
+                addSwitch(kVibN[curVib], Sw::ChicletRoland, czKhaki, czBlue, 0.904f, 0.285f, 0.068f, 0.102f,
+                    [this]() { return std::abs(getParamRaw(ParamID::modAmt(1))) > 0.02f; },
+                    [this]() {
+                        static const char* kVN[4] = { "VB TRI", "VB SW+", "VB SW-", "VB SQR" };
+                        int next = (static_cast<int>(std::round(getParamRaw(ParamID::lfoShape(1)))) + 1) & 3;
+                        setParamRaw(ParamID::lfoShape(1), static_cast<float>(next));
+                        for (auto& sw : switches)
+                            if (sw.relBounds.getX() > 0.900f && sw.relBounds.getY() < 0.30f)
+                                sw.sw->setLabelText(kVN[next]);
+                        repaint();
+                    });
+            }
+
+            // Line 2 / Detune / Vibrato / DAC 3D Knobs (2 clean rows x 4 knobs, leaving right strip for iconic CZ Power rocker!)
+            const float kwR = 0.075f, khR = 0.210f;
+            addCtrl(ParamID::oscBWtPos,     "DCW 2",   St::KnobKorgPointed, czBlue, 0.624f + 0 * kwR, 0.495f, kwR, khR);
+            addCtrl(ParamID::oscADetune,    "DETUNE",  St::KnobKorgPointed, czGold, 0.624f + 1 * kwR, 0.495f, kwR, khR);
+            addCtrl(ParamID::oscBSemi,      "L2 SEMI", St::KnobKorgPointed, czBlue, 0.624f + 2 * kwR, 0.495f, kwR, khR);
+            addCtrl(ParamID::oscBLevel,     "L2 LVL",  St::KnobKorgPointed, czInk,  0.624f + 3 * kwR, 0.495f, kwR, khR);
+
+            addCtrl(ParamID::lfoRate(1),    "VIB SPD", St::KnobKorgPointed, czGold, 0.624f + 0 * kwR, 0.725f, kwR, khR);
+            addCtrl(ParamID::modAmt(1),     "VIB DPT", St::KnobKorgPointed, czGold, 0.624f + 1 * kwR, 0.725f, kwR, khR);
+            addCtrl(ParamID::envSustain(1), "DCA SUS", St::KnobKorgPointed, czInk,  0.624f + 2 * kwR, 0.725f, kwR, khR);
+            addCtrl(ParamID::fltDrive,      "14B DAC", St::KnobKorgPointed, czBlue, 0.624f + 3 * kwR, 0.725f, kwR, khR);
+            break;
+        }
+
+        case Model_HyperTwin: // Modern UDO Super Gemini — Dual-Tier Satin Silver-White & Vermilion-Orange Binaural Hybrid!
+        {
+            const juce::Colour udoWht (0xFFF4F6F8); // Cool matte white Upper Layer faders & knobs
+            const juce::Colour udoOrg (0xFFFF5E24); // Iconic UDO Super Gemini vibrant vermilion-orange Lower Layer (knobs & faders exact match!)
+            const juce::Colour udoInk (0xFF1A1D24); // Architectural charcoal silkscreen text on silver deck
+            const juce::Colour udoDark(0xFF24272E); // Dark anodized oscillator/envelope sub-plate
+            const juce::Colour udoRed (0xFFFF3626); // Glowing red/vermilion status LEDs
+
+            auto addDarkBayCtrl = [&](const juce::String& id, const char* lbl, St st, juce::Colour acc,
+                                      float rx, float ry, float rw, float rh)
+            {
+                addCtrl(id, lbl, st, acc, rx, ry, rw, rh);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(udoWht);
+            };
+
+            // =========================================================================
+            // TIER 1: UPPER LAYER (Cool White/Silver Faders & White Knobs, y = 0.058..0.322)
+            // =========================================================================
+            const float uFy = 0.068f, uFh = 0.252f;
+            const float uKy = 0.088f, uKh = 0.214f;
+
+            addCtrl(ParamID::masterGain,  "VOLUME",  St::KnobProphetWhite, udoWht, 0.022f, uKy, 0.060f, uKh);
+
+            // LFO 1 (RATE + BINAURAL LR PHASE SPREAD!)
+            addCtrl(ParamID::lfoRate(1),  "RATE",    St::VerticalFader, udoWht, 0.098f, uFy, 0.044f, uFh);
+            addCtrl(ParamID::oscBDetune,  "LR PHS",  St::VerticalFader, udoWht, 0.146f, uFy, 0.044f, uFh);
+
+            // DDS MODULATOR (7-CORE SUPER-WAVE DETUNE + WAVE MORPH + X-MOD!)
+            addCtrl(ParamID::oscADetune,  "SUPER",   St::VerticalFader, udoWht, 0.206f, uFy, 0.046f, uFh);
+            addCtrl(ParamID::oscAWtPos,   "WAVE",    St::VerticalFader, udoWht, 0.256f, uFy, 0.046f, uFh);
+            addCtrl(ParamID::oscAWarpAmt, "X-MOD",   St::VerticalFader, udoWht, 0.306f, uFy, 0.046f, uFh);
+
+            // DARK CHARCOAL OSCILLATORS [1][2] BAY (White Fluted Knobs + Crisp White Labels!)
+            addDarkBayCtrl(ParamID::oscBSemi,  "D2 TUNE", St::KnobProphetWhite, udoWht, 0.368f, uKy, 0.056f, uKh);
+            addDarkBayCtrl(ParamID::oscBLevel, "D2 LVL",  St::KnobProphetWhite, udoWht, 0.428f, uKy, 0.056f, uKh);
+
+            // MIXER / ANALOG DRIVE
+            addCtrl(ParamID::fltDrive,    "DRIVE",   St::KnobProphetWhite, udoWht, 0.498f, uKy, 0.056f, uKh);
+
+            // VCF (PRE-VCF HPF + DUAL 2x-OS SSI2144 LPF + RES + ENV + LFO!)
+            addCtrl(ParamID::flt2Cutoff,  "HPF",     St::VerticalFader, udoWht, 0.566f, uFy, 0.040f, uFh);
+            addCtrl(ParamID::fltCutoff,   "LPF",     St::VerticalFader, udoWht, 0.608f, uFy, 0.040f, uFh);
+            addCtrl(ParamID::fltRes,      "RES",     St::VerticalFader, udoWht, 0.650f, uFy, 0.040f, uFh);
+            addCtrl(ParamID::modAmt(2),   "ENV",     St::VerticalFader, udoWht, 0.692f, uFy, 0.040f, uFh);
+            addCtrl(ParamID::modAmt(1),   "LFO 1",   St::VerticalFader, udoWht, 0.734f, uFy, 0.040f, uFh);
+
+            // DARK CHARCOAL ENVELOPES [1] AMP BAY (White Faders!)
+            addDarkBayCtrl(ParamID::envAttack(1),  "A", St::VerticalFader, udoWht, 0.788f, uFy, 0.034f, uFh);
+            addDarkBayCtrl(ParamID::envDecay(1),   "D", St::VerticalFader, udoWht, 0.824f, uFy, 0.034f, uFh);
+            addDarkBayCtrl(ParamID::envSustain(1), "S", St::VerticalFader, udoWht, 0.860f, uFy, 0.034f, uFh);
+            addDarkBayCtrl(ParamID::envRelease(1), "R", St::VerticalFader, udoWht, 0.896f, uFy, 0.034f, uFh);
+
+            // DLY SEND (Far-Right White Fader)
+            addCtrl(ParamID::fxDelayMix,  "DLY",     St::VerticalFader, udoWht, 0.942f, uFy, 0.038f, uFh);
+
+            // =========================================================================
+            // TIER 2: LOWER LAYER (Vibrant Vermilion-Orange Faders & Orange Knobs, y = 0.368..0.632)
+            // =========================================================================
+            const float lFy = 0.378f, lFh = 0.252f;
+            const float lKy = 0.398f, lKh = 0.214f;
+
+            addCtrl(ParamID::vintageDrift, "DRIFT",  St::KnobUdoOrange, udoOrg, 0.022f, lKy, 0.060f, lKh);
+
+            // EXPRESSIVE BINAURAL DYNAMICS (VEL + GLIDE Orange Faders!)
+            addCtrl(ParamID::modAmt(3),    "VEL",    St::VerticalFader, udoOrg, 0.098f, lFy, 0.044f, lFh);
+            addCtrl(ParamID::glideTime,    "GLIDE",  St::VerticalFader, udoOrg, 0.146f, lFy, 0.044f, lFh);
+
+            // DUAL LAYER MIX / LOWER TIMBRE / SUB OSC (Orange Faders!)
+            addCtrl(ParamID::oscABlend,    "LYR MIX",St::VerticalFader, udoOrg, 0.206f, lFy, 0.046f, lFh);
+            addCtrl(ParamID::oscBWtPos,    "LWR TMB",St::VerticalFader, udoOrg, 0.256f, lFy, 0.046f, lFh);
+            addCtrl(ParamID::subLevel,     "SUB OSC",St::VerticalFader, udoOrg, 0.306f, lFy, 0.046f, lFh);
+
+            // DARK CHARCOAL LOWER OSC BAY (Vermilion-Orange Fluted Knobs!)
+            addDarkBayCtrl(ParamID::oscBOct, "LWR OCT", St::KnobUdoOrange, udoOrg, 0.368f, lKy, 0.056f, lKh);
+            addDarkBayCtrl(ParamID::fltFat,  "FAT",     St::KnobUdoOrange, udoOrg, 0.428f, lKy, 0.056f, lKh);
+
+            // KEYTRACK (Orange Knob!)
+            addCtrl(ParamID::fltKeytrack,  "KEYTRK", St::KnobUdoOrange, udoOrg, 0.498f, lKy, 0.056f, lKh);
+
+            // STEREO CHORUS / DELAY / REVERB MOD STRIP (5 Vermilion-Orange Faders!)
+            addCtrl(ParamID::fxChorusRate, "CHR RT", St::VerticalFader, udoOrg, 0.566f, lFy, 0.040f, lFh);
+            addCtrl(ParamID::fxChorusMix,  "CHR MX", St::VerticalFader, udoOrg, 0.608f, lFy, 0.040f, lFh);
+            addCtrl(ParamID::fxDelayTimeL, "DLY TM", St::VerticalFader, udoOrg, 0.650f, lFy, 0.040f, lFh);
+            addCtrl(ParamID::fxDelayFb,    "DLY FB", St::VerticalFader, udoOrg, 0.692f, lFy, 0.040f, lFh);
+            addCtrl(ParamID::fxReverbSize, "REV SZ", St::VerticalFader, udoOrg, 0.734f, lFy, 0.040f, lFh);
+
+            // DARK CHARCOAL ENVELOPES [2] VCF BAY (Vermilion-Orange Faders!)
+            addDarkBayCtrl(ParamID::envAttack(2),  "A", St::VerticalFader, udoOrg, 0.788f, lFy, 0.034f, lFh);
+            addDarkBayCtrl(ParamID::envDecay(2),   "D", St::VerticalFader, udoOrg, 0.824f, lFy, 0.034f, lFh);
+            addDarkBayCtrl(ParamID::envSustain(2), "S", St::VerticalFader, udoOrg, 0.860f, lFy, 0.034f, lFh);
+            addDarkBayCtrl(ParamID::envRelease(2), "R", St::VerticalFader, udoOrg, 0.896f, lFy, 0.034f, lFh);
+
+            // VERB MIX (Far-Right Vermilion-Orange Fader)
+            addCtrl(ParamID::fxReverbMix,  "VERB",   St::VerticalFader, udoOrg, 0.942f, lFy, 0.038f, lFh);
+
+            // =========================================================================
+            // TIER 3: MIDDLE PERFORMANCE, VOICE ASSIGN, 8-WAVE BANK & STEREO FX STRIP!
+            // =========================================================================
+            auto loadUdoSigPreset = [this](int idx)
+            {
+                auto p = getClassicInitParams(Model_HyperTwin);
+                if (idx == 1) // Celestial Brass
+                {
+                    p["osca_wt"] = 0.0f; p["osca_detune"] = 0.36f; p["osca_wt_pos"] = 0.48f; p["osca_blend"] = 0.65f;
+                    p["oscb_oct"] = -1.0f; p["oscb_wt_pos"] = 0.72f; p["flt_cutoff"] = 1450.0f; p["flt_res"] = 0.28f;
+                    p["flt_drive"] = 0.42f; p["mod2_amt"] = 0.66f;
+                    p["env1_attack"] = 0.035f; p["env1_decay"] = 0.90f; p["env1_sustain"] = 0.86f; p["env1_release"] = 0.65f;
+                    p["env2_attack"] = 0.065f; p["env2_decay"] = 0.85f; p["env2_sustain"] = 0.34f; p["fx_delay_mix"] = 0.18f;
+                }
+                else if (idx == 2) // Glass Cross-Mod
+                {
+                    p["osca_wt"] = 4.0f; p["osca_detune"] = 0.28f; p["osca_wt_pos"] = 0.58f; p["osca_warp_amt"] = 0.46f;
+                    p["oscb_semi"] = 12.0f; p["oscb_level"] = 0.62f; p["oscb_detune"] = 0.50f; p["flt_cutoff"] = 4800.0f;
+                    p["env1_attack"] = 0.008f; p["env1_decay"] = 1.95f; p["env1_sustain"] = 0.34f; p["env1_release"] = 1.80f;
+                    p["fx_delay_on"] = 1.0f; p["fx_delay_mix"] = 0.34f; p["fx_reverb_mix"] = 0.42f;
+                }
+                else if (idx == 3) // Deep Dual Bass
+                {
+                    p["poly_mode"] = 1.0f; p["osca_wt"] = 1.0f; p["osca_oct"] = -1.0f; p["osca_detune"] = 0.22f;
+                    p["osca_blend"] = 0.58f; p["sub_on"] = 1.0f; p["sub_level"] = 0.54f; p["flt_cutoff"] = 780.0f;
+                    p["flt_res"] = 0.38f; p["flt_drive"] = 0.52f; p["flt_fat"] = 0.58f; p["mod2_amt"] = 0.64f;
+                    p["env1_attack"] = 0.004f; p["env1_decay"] = 0.45f; p["env1_sustain"] = 0.56f; p["env1_release"] = 0.16f;
+                    p["env2_attack"] = 0.003f; p["env2_decay"] = 0.26f; p["env2_sustain"] = 0.12f;
+                    p["fx_chorus_on"] = 0.0f; p["fx_delay_on"] = 0.0f; p["fx_reverb_mix"] = 0.10f;
+                }
+                for (const auto& kv : p)
+                    if (kv.first != ParamID::synthModel) setParamRaw(kv.first, kv.second);
+                repaint();
+            };
+
+            const float by = 0.706f, bh = 0.098f;
+            // 4 Signature Patches (White UDO Buttons)
+            addSwitch("SPAD", Sw::ButtonPpgWhite, udoWht, udoRed, 0.020f, by, 0.042f, bh,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == 0 && getParamRaw(ParamID::envAttack(1)) > 0.12f; },
+                [loadUdoSigPreset]() { loadUdoSigPreset(0); });
+            addSwitch("BRAS", Sw::ButtonPpgWhite, udoWht, udoRed, 0.064f, by, 0.042f, bh,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == 0 && getParamRaw(ParamID::envAttack(1)) <= 0.12f; },
+                [loadUdoSigPreset]() { loadUdoSigPreset(1); });
+            addSwitch("GLAS", Sw::ButtonPpgWhite, udoWht, udoRed, 0.108f, by, 0.042f, bh,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == 4; },
+                [loadUdoSigPreset]() { loadUdoSigPreset(2); });
+            addSwitch("BASS", Sw::ButtonPpgWhite, udoWht, udoRed, 0.152f, by, 0.042f, bh,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::polyMode))) != 0; },
+                [loadUdoSigPreset]() { loadUdoSigPreset(3); });
+
+            // VOICE ASSIGN & MOD (Dark Charcoal + White UDO Switches)
+            addSwitch("BINAUR", Sw::ChicletRoland, udoDark, udoOrg, 0.204f, by, 0.047f, bh,
+                [this]() { return getParamRaw(ParamID::subDirect) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::subDirect, getParamRaw(ParamID::subDirect) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addSwitch("DUAL",   Sw::ChicletRoland, udoDark, udoOrg, 0.253f, by, 0.042f, bh,
+                [this]() { return getParamRaw(ParamID::oscABlend) > 0.15f; },
+                [this]() { setParamRaw(ParamID::oscABlend, getParamRaw(ParamID::oscABlend) > 0.15f ? 0.0f : 0.48f); repaint(); });
+            addSwitch("RING",   Sw::ChicletRoland, udoDark, udoRed, 0.297f, by, 0.040f, bh,
+                [this]() { return getParamRaw(ParamID::flt2On) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::flt2On, getParamRaw(ParamID::flt2On) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addSwitch("SYNC",   Sw::ChicletRoland, udoDark, udoRed, 0.339f, by, 0.040f, bh,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == 1; },
+                [this]() { setParamRaw(ParamID::oscAWarpMode, static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == 1 ? 0.0f : 1.0f); repaint(); });
+            {
+                static const char* kD2N[4] = { "D2 SAW", "D2 PLS", "D2 TRI", "D2 SUB" };
+                const int curD2 = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))));
+                addSwitch(kD2N[curD2], Sw::ChicletRoland, udoDark, udoOrg, 0.381f, by, 0.042f, bh,
+                    [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))) > 0; },
+                    [this]() {
+                        static const char* kDN[4] = { "D2 SAW", "D2 PLS", "D2 TRI", "D2 SUB" };
+                        int next = (static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))) + 1) & 3;
+                        setParamRaw(ParamID::oscBWt, static_cast<float>(next));
+                        for (auto& sw : switches)
+                            if (std::abs(sw.relBounds.getX() - 0.381f) < 0.002f)
+                                sw.sw->setLabelText(kDN[next]);
+                        repaint();
+                    });
+            }
+
+            // ICONIC 8-KEY WHITE TACTILE DDS 1 WAVEFORM BANK (SAW, SQR, TRI, SIN, GLS, ORG, BEL, VOX!)
+            static const char* kUdoW1[8] = { "SAW", "SQR", "TRI", "SIN", "GLS", "ORG", "BEL", "VOX" };
+            for (int i = 0; i < 8; ++i)
+            {
+                const float wx = 0.432f + static_cast<float>(i) * 0.0450f;
+                addSwitch(kUdoW1[i], Sw::ButtonPpgWhite, udoWht, udoRed, wx, by, 0.0432f, bh,
+                    [this, i]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == i; },
+                    [this, i]() { setParamRaw(ParamID::oscAWt, static_cast<float>(i)); repaint(); });
+            }
+
+            // STEREO CHORUS I / II, DELAY & HALL (White UDO Buttons!)
+            addSwitch("CHR I",  Sw::ButtonPpgWhite, udoWht, udoRed, 0.802f, by, 0.043f, bh,
+                [this]() { return getParamRaw(ParamID::fxChorusOn) >= 0.5f && getParamRaw(ParamID::fxChorusMix) < 0.48f; },
+                [this]() {
+                    bool on = getParamRaw(ParamID::fxChorusOn) >= 0.5f && getParamRaw(ParamID::fxChorusMix) < 0.48f;
+                    setParamRaw(ParamID::fxChorusOn, on ? 0.0f : 1.0f);
+                    if (!on) { setParamRaw(ParamID::fxChorusRate, 0.38f); setParamRaw(ParamID::fxChorusMix, 0.34f); }
+                    repaint();
+                });
+            addSwitch("CHR II", Sw::ButtonPpgWhite, udoWht, udoRed, 0.847f, by, 0.045f, bh,
+                [this]() { return getParamRaw(ParamID::fxChorusOn) >= 0.5f && getParamRaw(ParamID::fxChorusMix) >= 0.48f; },
+                [this]() {
+                    bool on = getParamRaw(ParamID::fxChorusOn) >= 0.5f && getParamRaw(ParamID::fxChorusMix) >= 0.48f;
+                    setParamRaw(ParamID::fxChorusOn, on ? 0.0f : 1.0f);
+                    if (!on) { setParamRaw(ParamID::fxChorusRate, 0.68f); setParamRaw(ParamID::fxChorusMix, 0.58f); }
+                    repaint();
+                });
+            addSwitch("DLY",    Sw::ButtonPpgWhite, udoWht, udoRed, 0.894f, by, 0.042f, bh,
+                [this]() { return getParamRaw(ParamID::fxDelayOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxDelayOn, getParamRaw(ParamID::fxDelayOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addSwitch("HALL",   Sw::ButtonPpgWhite, udoWht, udoRed, 0.938f, by, 0.042f, bh,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+
+            // TIER 4: ICONIC FULL-WIDTH INTERACTIVE TOUCH RIBBON CONTROLLER!
+            ribbonStrip = std::make_unique<ExpressiveRibbonStrip>(engine);
+            ribbonStrip->setAccentColour(udoOrg, true);
+            addAndMakeVisible(*ribbonStrip);
+            break;
+        }
+
+        case Model_Clav: // 1971 Hohner Clavinet D6 — American Walnut, Black Tolex, 6 Iconic Rocker Switches, Yarn Mute Bar & Mu-Tron III!
+        {
+            const juce::Colour clCream (0xFFF5EEDC); // Warm ivory silkscreen ink on dark anodized upper bay
+            const juce::Colour clInk   (0xFF181512); // Crisp charcoal ink on brushed aluminum preamp rail
+            const juce::Colour clAmber (0xFFE69A3A); // Vintage amber pilot LED & accent
+            const juce::Colour clRed   (0xFFFF4C2E); // Funk Mu-Tron / Out-Of-Phase hot LED
+            const juce::Colour clDark  (0xFF1D1A17); // Matte black Hohner rocker paddle
+            const juce::Colour clIvory (0xFFF0E6CF); // Authentic Hohner D6 cream-ivory EQ rocker paddle!
+
+            auto addDarkKnob = [&](const juce::String& id, const char* lbl, St st, juce::Colour acc,
+                                   float rx, float ry, float rw, float rh)
+            {
+                addCtrl(id, lbl, st, acc, rx, ry, rw, rh);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(clCream);
+            };
+            auto addSilverKnob = [&](const juce::String& id, const char* lbl, St st, juce::Colour acc,
+                                     float rx, float ry, float rw, float rh)
+            {
+                addCtrl(id, lbl, st, acc, rx, ry, rw, rh);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(clInk);
+            };
+
+            // =========================================================================
+            // TOP TOLEX LID: 4 INSTANT 1970s CLAVINET D6 VOICING MACROS (y = 0.044..0.140)
+            // =========================================================================
+            auto selectClavVoice = [this](int idx)
+            {
+                if (idx == 0) // SUPERSTITION: D+B Out-Of-Phase + Brilliant & Treble + 0.36 Mute!
+                {
+                    setParamRaw(ParamID::oscAWt, 3.0f);
+                    setParamRaw(ParamID::subOn, 1.0f); setParamRaw(ParamID::oscBOn, 1.0f);
+                    setParamRaw(ParamID::flt2On, 0.0f); setParamRaw(ParamID::flt2Parallel, 0.0f);
+                    setParamRaw(ParamID::oscADetune, 0.36f); setParamRaw(ParamID::fltOn, 0.0f);
+                    setParamRaw(ParamID::fltFat, 0.34f); setParamRaw(ParamID::fxPhaserOn, 0.0f);
+                }
+                else if (idx == 1) // MU-TRON FUNK: D+B Out-Of-Phase + Juicy Mu-Tron III Envelope Auto-Wah!
+                {
+                    setParamRaw(ParamID::oscAWt, 3.0f);
+                    setParamRaw(ParamID::subOn, 1.0f); setParamRaw(ParamID::oscBOn, 1.0f);
+                    setParamRaw(ParamID::flt2On, 1.0f); setParamRaw(ParamID::flt2Parallel, 0.0f);
+                    setParamRaw(ParamID::oscADetune, 0.30f); setParamRaw(ParamID::fltOn, 1.0f);
+                    setParamRaw(ParamID::fltCutoff, 420.0f); setParamRaw(ParamID::fltRes, 0.64f);
+                    setParamRaw(ParamID::fltDrive, 0.78f); setParamRaw(ParamID::subDirect, 0.0f);
+                    setParamRaw(ParamID::fltFat, 0.32f);
+                }
+                else if (idx == 2) // TWIN ROCK: D+A In-Phase + Driven Fender Twin Reverb Tube Overdrive!
+                {
+                    setParamRaw(ParamID::oscAWt, 2.0f);
+                    setParamRaw(ParamID::subOn, 0.0f); setParamRaw(ParamID::oscBOn, 1.0f);
+                    setParamRaw(ParamID::flt2On, 1.0f); setParamRaw(ParamID::flt2Parallel, 0.0f);
+                    setParamRaw(ParamID::oscADetune, 0.22f); setParamRaw(ParamID::fltOn, 0.0f);
+                    setParamRaw(ParamID::fltFat, 0.82f);
+                }
+                else // HARPSICHORD: C+B Bridge Pickup + Open 0.0 Mute + Brilliant!
+                {
+                    setParamRaw(ParamID::oscAWt, 1.0f);
+                    setParamRaw(ParamID::subOn, 1.0f); setParamRaw(ParamID::oscBOn, 0.0f);
+                    setParamRaw(ParamID::flt2On, 0.0f); setParamRaw(ParamID::flt2Parallel, 0.0f);
+                    setParamRaw(ParamID::oscADetune, 0.0f); setParamRaw(ParamID::fltOn, 0.0f);
+                    setParamRaw(ParamID::fltFat, 0.14f);
+                }
+                repaint();
+            };
+
+            static const char* kClavQuick[4] = { "SUPERSTITION", "MU-TRON FUNK", "TWIN ROCK", "HARPSICHORD" };
+            for (int i = 0; i < 4; ++i)
+            {
+                const float mx = 0.456f + static_cast<float>(i) * 0.125f;
+                addSwitch(kClavQuick[i], Sw::ProphetButton, clDark, clAmber, mx, 0.044f, 0.116f, 0.096f,
+                    [this, i]() {
+                        const int pm = static_cast<int>(std::round(getParamRaw(ParamID::oscAWt)));
+                        const bool wah = getParamRaw(ParamID::fltOn) >= 0.5f;
+                        const float amp = getParamRaw(ParamID::fltFat);
+                        const float mt  = getParamRaw(ParamID::oscADetune);
+                        if (i == 0) return pm == 3 && !wah && mt > 0.15f;
+                        if (i == 1) return wah;
+                        if (i == 2) return pm == 2 && amp > 0.60f && !wah;
+                        return pm == 1 && mt < 0.08f && !wah;
+                    },
+                    [selectClavVoice, i]() { selectClavVoice(i); });
+                if (!switches.empty())
+                    switches.back().sw->setLabelColour(clCream);
+            }
+
+            // =========================================================================
+            // UPPER ANODIZED BAY (y = 0.214..0.544):
+            //   LEFT (0.044..0.468): 6 ICONIC HOHNER D6 ROCKER SWITCHES (D/C, B/A + BRILLIANT, TREBLE, MEDIUM, SOFT)
+            //   CENTER (0.474..0.816): LIVE 3D STRING, ANVIL, DUAL PICKUP & MUTE MONITOR (clavMonitorBounds)
+            //   RIGHT (0.826..0.958): ICONIC VERTICAL SLIDING MECHANICAL MUTE BAR & MASTER VOLUME!
+            // =========================================================================
+            const float rkY = 0.268f, rkH = 0.238f, rkW = 0.058f;
+            addSwitch("D / C", Sw::RockerMoog, clDark, clRed, 0.052f, rkY, rkW, rkH,
+                [this]() { return (static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) & 2) != 0; },
+                [this]() {
+                    const int cur = static_cast<int>(std::round(getParamRaw(ParamID::oscAWt)));
+                    setParamRaw(ParamID::oscAWt, static_cast<float>(cur ^ 2));
+                    repaint();
+                });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clCream);
+
+            addSwitch("B / A", Sw::RockerMoog, clDark, clAmber, 0.116f, rkY, rkW, rkH,
+                [this]() { return (static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) & 1) != 0; },
+                [this]() {
+                    const int cur = static_cast<int>(std::round(getParamRaw(ParamID::oscAWt)));
+                    setParamRaw(ParamID::oscAWt, static_cast<float>(cur ^ 1));
+                    repaint();
+                });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clCream);
+
+            addSwitch("BRILL", Sw::RockerMoog, clIvory, clAmber, 0.198f, rkY, rkW, rkH,
+                [this]() { return getParamRaw(ParamID::subOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::subOn, getParamRaw(ParamID::subOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clCream);
+
+            addSwitch("TREB", Sw::RockerMoog, clIvory, clAmber, 0.264f, rkY, rkW, rkH,
+                [this]() { return getParamRaw(ParamID::oscBOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::oscBOn, getParamRaw(ParamID::oscBOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clCream);
+
+            addSwitch("MED", Sw::RockerMoog, clIvory, clAmber, 0.330f, rkY, rkW, rkH,
+                [this]() { return getParamRaw(ParamID::flt2On) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::flt2On, getParamRaw(ParamID::flt2On) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clCream);
+
+            addSwitch("SOFT", Sw::RockerMoog, clIvory, clAmber, 0.396f, rkY, rkW, rkH,
+                [this]() { return getParamRaw(ParamID::flt2Parallel) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::flt2Parallel, getParamRaw(ParamID::flt2Parallel) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clCream);
+
+            addDarkKnob(ParamID::oscADetune, "MUTE",   St::VerticalFader, clAmber, 0.834f, 0.246f, 0.056f, 0.280f);
+            addDarkKnob(ParamID::masterGain, "VOLUME", St::VerticalFader, clCream, 0.896f, 0.246f, 0.056f, 0.280f);
+
+            // =========================================================================
+            // LOWER BRUSHED SILVER-ALUMINUM STUDIO RAIL (y = 0.585..0.950):
+            // =========================================================================
+            const float lY = 0.644f, lH = 0.260f;
+            addSilverKnob(ParamID::oscAWtPos,    "TANGENT", St::KnobMoogSkirt, clInk, 0.052f, lY, 0.064f, lH);
+            addSilverKnob(ParamID::oscBWtPos,    "TWANG",   St::KnobMoogSkirt, clInk, 0.118f, lY, 0.064f, lH);
+            addSilverKnob(ParamID::noiseLevel,   "CLICK",   St::KnobMoogSkirt, clInk, 0.184f, lY, 0.064f, lH);
+            addSilverKnob(ParamID::vintageDrift, "AGE",     St::KnobMoogSkirt, clInk, 0.250f, lY, 0.064f, lH);
+
+            addSwitch("WAH", Sw::ProphetButton, clDark, clRed, 0.344f, 0.626f, 0.058f, 0.086f,
+                [this]() { return getParamRaw(ParamID::fltOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fltOn, getParamRaw(ParamID::fltOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clInk);
+            {
+                const bool isDn = getParamRaw(ParamID::subDirect) >= 0.5f;
+                addSwitch(isDn ? "DOWN" : "UP", Sw::ToggleMetal, clDark, clAmber, 0.344f, 0.728f, 0.058f, 0.188f,
+                    [this]() { return getParamRaw(ParamID::subDirect) >= 0.5f; },
+                    [this]() {
+                        const bool next = (getParamRaw(ParamID::subDirect) < 0.5f);
+                        setParamRaw(ParamID::subDirect, next ? 1.0f : 0.0f);
+                        for (auto& sw : switches)
+                            if (std::abs(sw.relBounds.getX() - 0.344f) < 0.002f && sw.relBounds.getY() > 0.70f)
+                                sw.sw->setLabelText(next ? "DOWN" : "UP");
+                        repaint();
+                    });
+                if (!switches.empty()) switches.back().sw->setLabelColour(clInk);
+            }
+            addSilverKnob(ParamID::fltCutoff, "FREQ", St::KnobMoogSkirt, clInk, 0.410f, lY, 0.068f, lH);
+            addSilverKnob(ParamID::fltRes,    "PEAK", St::KnobMoogSkirt, clInk, 0.482f, lY, 0.068f, lH);
+            addSilverKnob(ParamID::fltDrive,  "SENS", St::KnobMoogSkirt, clInk, 0.554f, lY, 0.068f, lH);
+
+            addSilverKnob(ParamID::subLevel, "BASS",     St::KnobMoogSkirt, clInk, 0.646f, lY, 0.062f, lH);
+            addSilverKnob(ParamID::fltFat,   "TWIN AMP", St::KnobMoogSkirt, clInk, 0.710f, lY, 0.062f, lH);
+
+            const float stY = 0.622f, stH = 0.082f, stW = 0.056f;
+            const float fxY = 0.734f, fxH = 0.204f, fxW = 0.058f;
+            addSwitch("PHASER", Sw::ProphetButton, clDark, clAmber, 0.776f, stY, stW, stH,
+                [this]() { return getParamRaw(ParamID::fxPhaserOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxPhaserOn, getParamRaw(ParamID::fxPhaserOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clInk);
+            addSilverKnob(ParamID::fxPhaserMix, "PHS MIX", St::KnobSynclavierSilver, clInk, 0.776f, fxY, fxW, fxH);
+
+            addSwitch("DELAY", Sw::ProphetButton, clDark, clAmber, 0.836f, stY, stW, stH,
+                [this]() { return getParamRaw(ParamID::fxDelayOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxDelayOn, getParamRaw(ParamID::fxDelayOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clInk);
+            addSilverKnob(ParamID::fxDelayMix, "DLY MIX", St::KnobSynclavierSilver, clInk, 0.836f, fxY, fxW, fxH);
+
+            addSwitch("REVERB", Sw::ProphetButton, clDark, clAmber, 0.896f, stY, stW, stH,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            if (!switches.empty()) switches.back().sw->setLabelColour(clInk);
+            addSilverKnob(ParamID::fxReverbMix, "REV MIX", St::KnobSynclavierSilver, clInk, 0.896f, fxY, fxW, fxH);
+            break;
+        }
+
+        case Model_TitanX8: // 2022 Oberheim OB-X8 — Matte Obsidian Steel, 8 Slate-Blue-Grey Module Plates, Walnut Cheeks, Fluted Knobs & Crisp OLED!
+        {
+            const juce::Colour obInk (0xFF14181E); // Crisp charcoal ink on slate-blue-grey module plates
+            const juce::Colour obDark(0xFF181B20); // Matte black rectangular OB-X8 pushbutton
+            const juce::Colour obRed (0xFFFF342E); // Iconic Oberheim crimson red LED!
+            const juce::Colour obAmb (0xFFFFA82E); // Secondary amber LED accent
+
+            auto addObKnob = [&](const juce::String& id, const char* lbl, float rx, float ry, float rw, float rh)
+            {
+                addCtrl(id, lbl, St::KnobOberheimFluted, obInk, rx, ry, rw, rh);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(obInk);
+            };
+            auto addObBtn = [&](const char* lbl, juce::Colour ledCol, float rx, float ry, float rw, float rh,
+                                std::function<bool()> getter, std::function<void()> onClick)
+            {
+                addSwitch(lbl, Sw::ProphetButton, obDark, ledCol, rx, ry, rw, rh, std::move(getter), std::move(onClick));
+                if (!switches.empty())
+                    switches.back().sw->setLabelColour(obInk);
+            };
+
+            // =========================================================================
+            // PLATE 1: MASTER (x = 0.034..0.132, y = 0.055..0.815)
+            // =========================================================================
+            addObKnob(ParamID::masterGain, "MASTER",  0.038f, 0.115f, 0.044f, 0.170f);
+            addObKnob(ParamID::oscABlend,  "BALANCE", 0.084f, 0.115f, 0.044f, 0.170f);
+            addObBtn("TUNE",  obRed, 0.038f, 0.315f, 0.029f, 0.115f,
+                [this]() { return std::abs(getParamRaw(ParamID::oscAFine)) < 0.5f; },
+                [this]() { setParamRaw(ParamID::oscAFine, 0.0f); setParamRaw(ParamID::oscBFine, 0.0f); repaint(); });
+            addObBtn("HOLD",  obRed, 0.068f, 0.315f, 0.029f, 0.115f,
+                [this]() { return getParamRaw(ParamID::polyMode) >= 1.5f; },
+                [this]() { setParamRaw(ParamID::polyMode, getParamRaw(ParamID::polyMode) >= 1.5f ? 0.0f : 2.0f); repaint(); });
+            addObBtn("CHORD", obRed, 0.098f, 0.315f, 0.029f, 0.115f,
+                [this]() { return getParamRaw(ParamID::chordMode) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::chordMode, getParamRaw(ParamID::chordMode) < 0.5f ? 2.0f : 0.0f); repaint(); });
+            addObKnob(ParamID::oscAFine,   "M.TUNE",  0.057f, 0.515f, 0.052f, 0.180f);
+
+            // =========================================================================
+            // PLATE 2: CONTROL (x = 0.140..0.238, y = 0.055..0.815)
+            // =========================================================================
+            addObKnob(ParamID::vintageDrift, "VINTAGE",  0.144f, 0.115f, 0.044f, 0.170f);
+            addObKnob(ParamID::glideTime,    "PORTA",    0.190f, 0.115f, 0.044f, 0.170f);
+            addObBtn("VELO",   obRed, 0.144f, 0.315f, 0.029f, 0.115f,
+                [this]() { return getParamRaw(ParamID::modAmt(2)) > 0.05f; },
+                [this]() { setParamRaw(ParamID::modAmt(2), getParamRaw(ParamID::modAmt(2)) > 0.05f ? 0.0f : 0.42f); repaint(); });
+            addObBtn("TOUCH",  obRed, 0.174f, 0.315f, 0.029f, 0.115f,
+                [this]() { return getParamRaw(ParamID::fltFat) > 0.05f; },
+                [this]() { setParamRaw(ParamID::fltFat, getParamRaw(ParamID::fltFat) > 0.05f ? 0.0f : 0.55f); repaint(); });
+            addObBtn("UNISON", obRed, 0.204f, 0.315f, 0.029f, 0.115f,
+                [this]() { return getParamRaw(ParamID::oscAUnison) >= 2.0f; },
+                [this]() { setParamRaw(ParamID::oscAUnison, getParamRaw(ParamID::oscAUnison) >= 2.0f ? 1.0f : 4.0f); repaint(); });
+            addObKnob(ParamID::oscADetune,   "OSC2 DET", 0.163f, 0.515f, 0.052f, 0.180f);
+
+            // =========================================================================
+            // PLATE 3: MODULATION (x = 0.246..0.402, y = 0.055..0.815)
+            // =========================================================================
+            addObKnob(ParamID::lfoRate(1), "RATE",    0.251f, 0.115f, 0.048f, 0.170f);
+            addObKnob(ParamID::modAmt(3),  "DEPTH 1", 0.300f, 0.115f, 0.048f, 0.170f);
+            addObKnob(ParamID::modAmt(4),  "DEPTH 2", 0.349f, 0.115f, 0.048f, 0.170f);
+
+            static const char* kLfoShp[3] = { "SINE", "SQUARE", "S&H" };
+            for (int r = 0; r < 3; ++r)
+            {
+                addObBtn(kLfoShp[r], obRed, 0.254f, 0.315f + static_cast<float>(r) * 0.140f, 0.042f, 0.115f,
+                    [this, r]() { return static_cast<int>(std::round(getParamRaw(ParamID::lfoShape(1)))) == r; },
+                    [this, r]() { setParamRaw(ParamID::lfoShape(1), static_cast<float>(r)); repaint(); });
+            }
+            static const char* kDst1Lbl[3] = { "OSC 1", "OSC 2", "FILTER" };
+            static const int   kDst1Val[3] = { ModDst_OscAPitch, ModDst_OscBPitch, ModDst_FltCutoff };
+            for (int r = 0; r < 3; ++r)
+            {
+                addObBtn(kDst1Lbl[r], obRed, 0.303f, 0.315f + static_cast<float>(r) * 0.140f, 0.042f, 0.115f,
+                    [this, r]() { return static_cast<int>(std::round(getParamRaw(ParamID::modDst(3)))) == kDst1Val[r]; },
+                    [this, r]() {
+                        setParamRaw(ParamID::modDst(3), static_cast<float>(kDst1Val[r]));
+                        if (std::abs(getParamRaw(ParamID::modAmt(3))) < 0.04f) setParamRaw(ParamID::modAmt(3), 0.22f);
+                        repaint();
+                    });
+            }
+            static const char* kDst2Lbl[3] = { "PWM 1", "PWM 2", "VOLUME" };
+            static const int   kDst2Val[3] = { ModDst_OscAWtPos, ModDst_OscBWtPos, ModDst_OscALevel };
+            for (int r = 0; r < 3; ++r)
+            {
+                addObBtn(kDst2Lbl[r], obRed, 0.352f, 0.315f + static_cast<float>(r) * 0.140f, 0.042f, 0.115f,
+                    [this, r]() { return static_cast<int>(std::round(getParamRaw(ParamID::modDst(4)))) == kDst2Val[r]; },
+                    [this, r]() {
+                        setParamRaw(ParamID::modDst(4), static_cast<float>(kDst2Val[r]));
+                        if (std::abs(getParamRaw(ParamID::modAmt(4))) < 0.04f) setParamRaw(ParamID::modAmt(4), 0.24f);
+                        repaint();
+                    });
+            }
+
+            // =========================================================================
+            // PLATE 4: OSCILLATORS (x = 0.410..0.590, y = 0.055..0.525)
+            // =========================================================================
+            addObKnob(ParamID::oscASemi,  "FREQ 1",  0.416f, 0.115f, 0.054f, 0.170f);
+            addObKnob(ParamID::oscAWtPos, "PULSE W", 0.473f, 0.115f, 0.054f, 0.170f);
+            addObKnob(ParamID::oscBSemi,  "FREQ 2",  0.530f, 0.115f, 0.054f, 0.170f);
+
+            // SAW + PULSE toggle buttons (clicking SAW/PLS cycles Saw / Pulse / Saw+Pulse / Triangle!)
+            addObBtn("SAW", obRed, 0.413f, 0.320f, 0.027f, 0.115f,
+                [this]() { int w = static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))); return w == 0 || w == 2 || w == 3; },
+                [this]() {
+                    int w = static_cast<int>(std::round(getParamRaw(ParamID::oscAWt)));
+                    setParamRaw(ParamID::oscAWt, static_cast<float>(w == 0 ? 3 : (w == 1 ? 2 : 0)));
+                    repaint();
+                });
+            addObBtn("PLS", obRed, 0.442f, 0.320f, 0.027f, 0.115f,
+                [this]() { int w = static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))); return w == 1 || w == 2 || w == 3; },
+                [this]() {
+                    int w = static_cast<int>(std::round(getParamRaw(ParamID::oscAWt)));
+                    setParamRaw(ParamID::oscAWt, static_cast<float>(w == 0 ? 2 : (w == 2 ? 1 : (w == 1 ? 3 : 0))));
+                    repaint();
+                });
+            addObBtn("X-MOD", obAmb, 0.471f, 0.320f, 0.027f, 0.115f,
+                [this]() { return getParamRaw(ParamID::oscAWarpAmt) > 0.04f; },
+                [this]() {
+                    float v = getParamRaw(ParamID::oscAWarpAmt);
+                    setParamRaw(ParamID::oscAWarpAmt, v < 0.05f ? 0.32f : (v < 0.55f ? 0.72f : 0.0f));
+                    repaint();
+                });
+            addObBtn("SYNC", obRed, 0.500f, 0.320f, 0.027f, 0.115f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == Warp_Sync; },
+                [this]() {
+                    bool on = (static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == Warp_Sync);
+                    setParamRaw(ParamID::oscAWarpMode, on ? 0.0f : static_cast<float>(Warp_Sync));
+                    repaint();
+                });
+            addObBtn("SAW", obRed, 0.529f, 0.320f, 0.027f, 0.115f,
+                [this]() { int w = static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))); return w == 0 || w == 2 || w == 3; },
+                [this]() {
+                    int w = static_cast<int>(std::round(getParamRaw(ParamID::oscBWt)));
+                    setParamRaw(ParamID::oscBWt, static_cast<float>(w == 0 ? 3 : (w == 1 ? 2 : 0)));
+                    repaint();
+                });
+            addObBtn("PLS", obRed, 0.558f, 0.320f, 0.027f, 0.115f,
+                [this]() { int w = static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))); return w == 1 || w == 2 || w == 3; },
+                [this]() {
+                    int w = static_cast<int>(std::round(getParamRaw(ParamID::oscBWt)));
+                    setParamRaw(ParamID::oscBWt, static_cast<float>(w == 0 ? 2 : (w == 2 ? 1 : (w == 1 ? 3 : 0))));
+                    repaint();
+                });
+
+            // =========================================================================
+            // PLATE 5: FILTER (x = 0.598..0.774, y = 0.055..0.525)
+            // =========================================================================
+            addObKnob(ParamID::fltCutoff, "FREQ", 0.604f, 0.115f, 0.054f, 0.170f);
+            addObKnob(ParamID::fltRes,    "RES",  0.660f, 0.115f, 0.054f, 0.170f);
+            addObKnob(ParamID::modAmt(1), "MOD",  0.716f, 0.115f, 0.054f, 0.170f);
+
+            addObBtn("TYPE", obAmb, 0.604f, 0.320f, 0.031f, 0.115f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) > 0; },
+                [this]() {
+                    int cur = static_cast<int>(std::round(getParamRaw(ParamID::fltMode)));
+                    setParamRaw(ParamID::fltMode, static_cast<float>((cur + 1) % 6));
+                    repaint();
+                });
+            addObBtn("OSC 1", obRed, 0.638f, 0.320f, 0.031f, 0.115f,
+                [this]() { return getParamRaw(ParamID::oscAOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::oscAOn, getParamRaw(ParamID::oscAOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addObBtn("OSC 2", obRed, 0.672f, 0.320f, 0.031f, 0.115f,
+                [this]() { return getParamRaw(ParamID::oscBOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::oscBOn, getParamRaw(ParamID::oscBOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addObBtn("NOISE", obRed, 0.706f, 0.320f, 0.031f, 0.115f,
+                [this]() { return getParamRaw(ParamID::noiseOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::noiseOn, getParamRaw(ParamID::noiseOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addObBtn("KBD", obRed, 0.740f, 0.320f, 0.031f, 0.115f,
+                [this]() { return getParamRaw(ParamID::fltKeytrack) > 0.2f; },
+                [this]() {
+                    float k = getParamRaw(ParamID::fltKeytrack);
+                    setParamRaw(ParamID::fltKeytrack, k < 0.2f ? 0.5f : (k < 0.8f ? 1.0f : 0.0f));
+                    repaint();
+                });
+
+            // =========================================================================
+            // PLATE 6: FILTER & VOLUME ENVELOPES (x = 0.782..0.966, y = 0.055..0.525)
+            // =========================================================================
+            addObKnob(ParamID::envAttack(2),  "ATK", 0.786f, 0.105f, 0.043f, 0.170f);
+            addObKnob(ParamID::envDecay(2),   "DEC", 0.831f, 0.105f, 0.043f, 0.170f);
+            addObKnob(ParamID::envSustain(2), "SUS", 0.876f, 0.105f, 0.043f, 0.170f);
+            addObKnob(ParamID::envRelease(2), "REL", 0.921f, 0.105f, 0.043f, 0.170f);
+
+            addObKnob(ParamID::envAttack(1),  "ATK", 0.786f, 0.300f, 0.043f, 0.170f);
+            addObKnob(ParamID::envDecay(1),   "DEC", 0.831f, 0.300f, 0.043f, 0.170f);
+            addObKnob(ParamID::envSustain(1), "SUS", 0.876f, 0.300f, 0.043f, 0.170f);
+            addObKnob(ParamID::envRelease(1), "REL", 0.921f, 0.300f, 0.043f, 0.170f);
+
+            // =========================================================================
+            // PLATE 7: KEYBOARD (x = 0.410..0.530, y = 0.545..0.815)
+            // =========================================================================
+            addObBtn("SPLIT", obRed, 0.414f, 0.585f, 0.026f, 0.135f,
+                [this]() { return getParamRaw(ParamID::subOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::subOn, getParamRaw(ParamID::subOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addObBtn("DBL",   obRed, 0.443f, 0.585f, 0.026f, 0.135f,
+                [this]() { return getParamRaw(ParamID::flt2Parallel) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::flt2Parallel, getParamRaw(ParamID::flt2Parallel) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addObBtn("ARP",   obRed, 0.472f, 0.585f, 0.026f, 0.135f,
+                [this]() { return getParamRaw(ParamID::arpOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::arpOn, getParamRaw(ParamID::arpOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addObBtn("PAN",   obRed, 0.501f, 0.585f, 0.026f, 0.135f,
+                [this]() { return getParamRaw(ParamID::oscAWidth) > 0.25f; },
+                [this]() {
+                    float w = getParamRaw(ParamID::oscAWidth);
+                    setParamRaw(ParamID::oscAWidth, w > 0.65f ? 0.0f : (w > 0.25f ? 0.90f : 0.55f));
+                    repaint();
+                });
+
+            // =========================================================================
+            // PLATE 8: PROGRAMMER + LIVE OB-X8 OLED DISPLAY (x = 0.538..0.966, y = 0.545..0.815)
+            // =========================================================================
+            addObBtn("MAN", obRed, 0.543f, 0.585f, 0.027f, 0.135f,
+                [this]() { return titanX8Page2Mode == 0; },
+                [this]() { titanX8Page2Mode = 0; repaint(); });
+            addObBtn("PG 2", obAmb, 0.573f, 0.585f, 0.027f, 0.135f,
+                [this]() { return titanX8Page2Mode > 0; },
+                [this]() { titanX8Page2Mode = (titanX8Page2Mode + 1) % 3; repaint(); });
+
+            auto applyObX8Quick = [this](int idx)
+            {
+                titanX8ProgIdx = idx;
+                if (idx == 0) // 1: 1984 OB-X SEM Brass
+                {
+                    setParamRaw(ParamID::fltMode, 0.0f); setParamRaw(ParamID::oscAWt, 0.0f); setParamRaw(ParamID::oscBWt, 0.0f);
+                    setParamRaw(ParamID::oscADetune, 0.24f); setParamRaw(ParamID::oscAWarpMode, 0.0f); setParamRaw(ParamID::oscAWarpAmt, 0.0f);
+                    setParamRaw(ParamID::fltCutoff, 1850.0f); setParamRaw(ParamID::fltRes, 0.24f); setParamRaw(ParamID::flt2Parallel, 0.0f);
+                    setParamRaw(ParamID::oscAUnison, 1.0f); setParamRaw(ParamID::envAttack(1), 0.012f); setParamRaw(ParamID::envRelease(1), 0.52f);
+                }
+                else if (idx == 1) // 2: Lush Double SEM Strings
+                {
+                    setParamRaw(ParamID::fltMode, 0.0f); setParamRaw(ParamID::oscAWt, 2.0f); setParamRaw(ParamID::oscBWt, 0.0f);
+                    setParamRaw(ParamID::oscADetune, 0.34f); setParamRaw(ParamID::oscAWarpAmt, 0.0f); setParamRaw(ParamID::flt2Parallel, 1.0f);
+                    setParamRaw(ParamID::oscABlend, 0.60f); setParamRaw(ParamID::fltCutoff, 2600.0f); setParamRaw(ParamID::fltRes, 0.18f);
+                    setParamRaw(ParamID::envAttack(1), 0.38f); setParamRaw(ParamID::envRelease(1), 1.60f); setParamRaw(ParamID::fxReverbOn, 1.0f);
+                }
+                else if (idx == 2) // 3: CEM3320 24dB Sync Lead
+                {
+                    setParamRaw(ParamID::fltMode, 1.0f); setParamRaw(ParamID::oscAWt, 0.0f); setParamRaw(ParamID::oscBWt, 0.0f);
+                    setParamRaw(ParamID::oscAWarpMode, static_cast<float>(Warp_Sync)); setParamRaw(ParamID::oscBSemi, 7.0f);
+                    setParamRaw(ParamID::oscAWarpAmt, 0.18f); setParamRaw(ParamID::oscAUnison, 4.0f); setParamRaw(ParamID::flt2Parallel, 0.0f);
+                    setParamRaw(ParamID::fltCutoff, 1450.0f); setParamRaw(ParamID::fltRes, 0.42f); setParamRaw(ParamID::envAttack(1), 0.004f);
+                }
+                else if (idx == 3) // 4: Page 2 SEM Notch Pad
+                {
+                    setParamRaw(ParamID::fltMode, 5.0f); setParamRaw(ParamID::oscAWt, 2.0f); setParamRaw(ParamID::oscBWt, 1.0f);
+                    setParamRaw(ParamID::oscAWarpMode, 0.0f); setParamRaw(ParamID::oscAWarpAmt, 0.0f); setParamRaw(ParamID::flt2Parallel, 1.0f);
+                    setParamRaw(ParamID::fltCutoff, 1150.0f); setParamRaw(ParamID::fltRes, 0.58f); setParamRaw(ParamID::modAmt(3), 0.35f);
+                    setParamRaw(ParamID::modDst(3), static_cast<float>(ModDst_FltCutoff)); setParamRaw(ParamID::envAttack(1), 0.45f);
+                }
+                else if (idx == 4) // 5: OB-X Triangle X-Mod Bell
+                {
+                    setParamRaw(ParamID::fltMode, 0.0f); setParamRaw(ParamID::oscAWt, 3.0f); setParamRaw(ParamID::oscBWt, 3.0f);
+                    setParamRaw(ParamID::oscBSemi, 12.0f); setParamRaw(ParamID::oscAWarpMode, 0.0f); setParamRaw(ParamID::oscAWarpAmt, 0.58f);
+                    setParamRaw(ParamID::fltCutoff, 3600.0f); setParamRaw(ParamID::fltRes, 0.28f); setParamRaw(ParamID::envAttack(1), 0.004f);
+                }
+                else // 6: CEM3320 24dB Fat Bass
+                {
+                    setParamRaw(ParamID::fltMode, 1.0f); setParamRaw(ParamID::oscAWt, 0.0f); setParamRaw(ParamID::oscBWt, 1.0f);
+                    setParamRaw(ParamID::oscAOct, -1.0f); setParamRaw(ParamID::oscBSemi, 0.0f); setParamRaw(ParamID::oscAUnison, 4.0f);
+                    setParamRaw(ParamID::oscAWarpMode, 0.0f); setParamRaw(ParamID::oscAWarpAmt, 0.14f); setParamRaw(ParamID::fltCutoff, 680.0f);
+                    setParamRaw(ParamID::fltRes, 0.38f); setParamRaw(ParamID::envAttack(1), 0.003f); setParamRaw(ParamID::envRelease(1), 0.24f);
+                }
+                repaint();
+            };
+
+            static const char* kProgLbl[6] = { "1", "2", "3", "4", "5", "6" };
+            for (int i = 0; i < 6; ++i)
+            {
+                addObBtn(kProgLbl[i], obRed, 0.730f + static_cast<float>(i) * 0.0285f, 0.585f, 0.026f, 0.135f,
+                    [this, i]() { return titanX8ProgIdx == i; },
+                    [applyObX8Quick, i]() { applyObX8Quick(i); });
+            }
+            addObBtn("CHOR", obAmb, 0.903f, 0.585f, 0.026f, 0.135f,
+                [this]() { return getParamRaw(ParamID::fxChorusOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxChorusOn, getParamRaw(ParamID::fxChorusOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addObBtn("HALL", obAmb, 0.933f, 0.585f, 0.026f, 0.135f,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            break;
+        }
+
+        case Model_GrandM: // 2018 Moog Grandmother — Bauhaus Color-Blocked Semi-Modular Analog + 905 Spring Reverb!
+        {
+            const juce::Colour gmDarkInk(0xFF14161A);
+            const juce::Colour gmLightInk(0xFFECEFF4);
+            const juce::Colour gmRed(0xFFE84638);
+            const juce::Colour gmGreen(0xFF36C846); // Crisp emerald-lime so matchJupiter picks JupGreen sprite!
+            const juce::Colour gmBlue(0xFF429CE6);  // True sky-blue for HOLD key!
+            const juce::Colour gmYellow(0xFFE5D228);
+
+            auto addGmKnob = [&](const juce::String& pid, const juce::String& lbl,
+                                 float rx, float ry, float rw, float rh, bool onBrightPlate, bool /*bigKnob*/ = false)
+            {
+                addCtrl(pid, lbl, St::KnobMoogSkirt, onBrightPlate ? gmDarkInk : gmLightInk, rx, ry, rw, rh);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(onBrightPlate ? gmDarkInk : gmLightInk);
+            };
+            auto addGmToggle = [&](const juce::String& lbl, juce::Colour ledCol,
+                                   float rx, float ry, float rw, float rh, bool onBrightPlate,
+                                   std::function<bool()> getSt, std::function<void()> onTap)
+            {
+                addSwitch(lbl, Sw::ToggleMetal, juce::Colour(0xFF282C34), ledCol, rx, ry, rw, rh,
+                          std::move(getSt), std::move(onTap));
+                if (!switches.empty())
+                    switches.back().sw->setLabelColour(onBrightPlate ? gmDarkInk : gmLightInk);
+            };
+            auto addGmBtn = [&](const juce::String& lbl, juce::Colour bodyCol, juce::Colour ledCol,
+                                float rx, float ry, float rw, float rh, bool darkText,
+                                std::function<bool()> getSt, std::function<void()> onTap)
+            {
+                addSwitch(lbl, Sw::JupiterChiclet, bodyCol, ledCol, rx, ry, rw, rh,
+                          std::move(getSt), std::move(onTap));
+                if (!switches.empty())
+                    switches.back().sw->setLabelColour(darkText ? gmDarkInk : gmLightInk);
+            };
+
+            // =========================================================================
+            // PLATE 1: ARP / SEQ (Bauhaus Yellow, x = 0.020..0.112)
+            // =========================================================================
+            addGmKnob(ParamID::arpRate, "RATE", 0.034f, 0.165f, 0.064f, 0.190f, true);
+            addGmToggle("ARP ON", gmRed, 0.034f, 0.380f, 0.064f, 0.110f, true,
+                [this]() { return getParamRaw(ParamID::arpOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::arpOn, getParamRaw(ParamID::arpOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addGmToggle("DIR", gmRed, 0.034f, 0.515f, 0.064f, 0.110f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::arpMode))) > 0; },
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::arpMode)));
+                    setParamRaw(ParamID::arpMode, static_cast<float>((m + 1) % 4));
+                    repaint();
+                });
+            addGmToggle("OCT", gmRed, 0.034f, 0.650f, 0.064f, 0.110f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::arpOctaves))) > 1; },
+                [this]() {
+                    int o = static_cast<int>(std::round(getParamRaw(ParamID::arpOctaves)));
+                    setParamRaw(ParamID::arpOctaves, static_cast<float>((o % 3) + 1));
+                    repaint();
+                });
+
+            // =========================================================================
+            // PLATE 2: MODULATION (Matte Jet Black, x = 0.116..0.252)
+            // =========================================================================
+            addGmKnob(ParamID::lfoRate(1),  "RATE",   0.152f, 0.155f, 0.064f, 0.190f, false);
+            addGmKnob(ParamID::modAmt(1),   "PITCH",  0.122f, 0.365f, 0.060f, 0.190f, false);
+            addGmKnob(ParamID::modAmt(2),   "CUTOFF", 0.186f, 0.365f, 0.060f, 0.190f, false);
+            addGmKnob(ParamID::modAmt(3),   "PW AMT", 0.122f, 0.575f, 0.060f, 0.190f, false);
+            addGmKnob(ParamID::lfoShape(1), "WAVE",   0.186f, 0.575f, 0.060f, 0.190f, false);
+
+            // =========================================================================
+            // PLATE 3: OSCILLATORS (Powder Sky Blue, x = 0.256..0.422)
+            // =========================================================================
+            addGmKnob(ParamID::oscAOct,  "OCT 1",  0.264f, 0.160f, 0.064f, 0.190f, true);
+            addGmBtn("SYNC", gmRed, juce::Colour(0xFFFF7A6E), 0.273f, 0.390f, 0.046f, 0.115f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == Warp_Sync; },
+                [this]() {
+                    bool on = static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == Warp_Sync;
+                    setParamRaw(ParamID::oscAWarpMode, on ? 0.0f : static_cast<float>(Warp_Sync));
+                    repaint();
+                });
+            addGmKnob(ParamID::oscAWt,   "WAVE 1", 0.264f, 0.570f, 0.064f, 0.190f, true);
+
+            addGmKnob(ParamID::oscBOct,  "OCT 2",  0.344f, 0.160f, 0.064f, 0.190f, true);
+            addGmKnob(ParamID::oscBSemi, "FREQ 2", 0.344f, 0.365f, 0.064f, 0.190f, true);
+            addGmKnob(ParamID::oscBWt,   "WAVE 2", 0.344f, 0.570f, 0.064f, 0.190f, true);
+
+            // =========================================================================
+            // PLATE 4: MIXER — CP3 Asymmetric Discrete Transistor Mixer (Black, x = 0.426..0.506)
+            // =========================================================================
+            addGmKnob(ParamID::oscALevel,  "OSC 1", 0.434f, 0.160f, 0.064f, 0.190f, false);
+            addGmKnob(ParamID::oscBLevel,  "OSC 2", 0.434f, 0.365f, 0.064f, 0.190f, false);
+            addGmKnob(ParamID::noiseLevel, "NOISE", 0.434f, 0.570f, 0.064f, 0.190f, false);
+
+            // =========================================================================
+            // PLATE 5: UTILITIES — -6dB HPF + Bipolar Attenuverter + Semi-Modular Quick-Patch (Black, x = 0.510..0.594)
+            // =========================================================================
+            addGmKnob(ParamID::flt2Cutoff, "HPF",   0.520f, 0.160f, 0.064f, 0.190f, false);
+            addGmKnob(ParamID::oscABlend,  "ATTEN", 0.520f, 0.365f, 0.064f, 0.190f, false);
+            addGmBtn("PATCH", juce::Colour(0xFF2A313C), gmGreen, 0.520f, 0.585f, 0.064f, 0.115f, false,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) > 0; },
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::fltMode)));
+                    setParamRaw(ParamID::fltMode, static_cast<float>((m + 1) % 6));
+                    repaint();
+                });
+
+            // =========================================================================
+            // PLATE 6: FILTER — Moog 904A 24dB Ladder Filter (Acid Lime Green, x = 0.598..0.742)
+            // =========================================================================
+            addGmKnob(ParamID::fltCutoff, "CUTOFF",  0.628f, 0.145f, 0.084f, 0.250f, true, true);
+            addGmToggle("KB TRK", gmRed, 0.642f, 0.415f, 0.056f, 0.115f, true,
+                [this]() { return getParamRaw(ParamID::fltKeytrack) > 0.2f; },
+                [this]() {
+                    float k = getParamRaw(ParamID::fltKeytrack);
+                    setParamRaw(ParamID::fltKeytrack, k < 0.2f ? 0.5f : (k < 0.8f ? 1.0f : 0.0f));
+                    repaint();
+                });
+            addGmKnob(ParamID::modAmt(4), "ENV AMT", 0.604f, 0.565f, 0.064f, 0.195f, true);
+            addGmKnob(ParamID::fltRes,    "RES",     0.672f, 0.565f, 0.064f, 0.195f, true);
+
+            // =========================================================================
+            // PLATE 7: ENVELOPE (911 ADSR w/ Vertical Sustain Fader) + OUTPUT + SPRING REVERB (Hot Pink!)
+            // =========================================================================
+            addGmKnob(ParamID::envAttack(1),  "ATTACK",  0.752f, 0.160f, 0.060f, 0.190f, false);
+            addGmKnob(ParamID::envDecay(1),   "DECAY",   0.752f, 0.365f, 0.060f, 0.190f, false);
+            addGmKnob(ParamID::envRelease(1), "RELEASE", 0.752f, 0.570f, 0.060f, 0.190f, false);
+            addCtrl(ParamID::envSustain(1), "SUSTAIN", St::VerticalFader, gmLightInk, 0.824f, 0.200f, 0.056f, 0.535f);
+            if (!controls.empty())
+                controls.back().ctrl->setLabelColour(gmLightInk);
+
+            addGmKnob(ParamID::masterGain, "VOLUME", 0.904f, 0.155f, 0.064f, 0.190f, false);
+            addGmToggle("VCA", gmRed, 0.904f, 0.375f, 0.064f, 0.120f, false,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::flt2Mode))) > 0; },
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::flt2Mode)));
+                    setParamRaw(ParamID::flt2Mode, static_cast<float>((m + 1) % 3));
+                    repaint();
+                });
+            // Hot Coral-Pink SPRING REVERB Corner Plate!
+            addGmKnob(ParamID::oscAWidth, "MIX", 0.904f, 0.585f, 0.064f, 0.195f, true);
+
+            // =========================================================================
+            // SIGNATURE 3 COLORED PERFORMANCE BUTTONS ON BOTTOM POWDER-BLUE RIBBON (Green / Blue / Yellow!)
+            // =========================================================================
+            addGmBtn("PLAY", gmGreen, juce::Colour(0xFFCCFF88), 0.575f, 0.855f, 0.050f, 0.088f, true,
+                [this]() { return getParamRaw(ParamID::arpOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::arpOn, getParamRaw(ParamID::arpOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addGmBtn("HOLD", gmBlue, juce::Colour(0xFFD8F0FF), 0.635f, 0.855f, 0.050f, 0.088f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::flt2Mode))) == 2; },
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::flt2Mode)));
+                    setParamRaw(ParamID::flt2Mode, m == 2 ? 0.0f : 2.0f);
+                    repaint();
+                });
+            addGmBtn("CP3+", gmYellow, juce::Colour(0xFFFFFA9C), 0.695f, 0.855f, 0.050f, 0.088f, true,
+                [this]() { return getParamRaw(ParamID::fltDrive) >= 0.55f; },
+                [this]() {
+                    float d = getParamRaw(ParamID::fltDrive);
+                    setParamRaw(ParamID::fltDrive, d >= 0.55f ? 0.25f : 0.78f);
+                    repaint();
+                });
+            break;
+        }
+
+        case Model_Brute12: // 2024 Arturia PolyBrute 12 — Champagne-Cream Aluminum, Walnut Cheeks, 3D Morphee, Brown Steiner & Teal Ladder!
+        {
+            const juce::Colour pbInk   (0xFF23201C); // Crisp dark charcoal silkscreen on warm champagne-cream aluminum!
+            const juce::Colour pbBrown (0xFF7B4A34); // Signature Steiner-Parker chocolate-brown filter knobs!
+            const juce::Colour pbTeal  (0xFF2B7A72); // Signature 24dB Ladder deep teal-green filter knobs!
+            const juce::Colour pbDark  (0xFF242220); // Matte black PolyBrute switches & faders
+            const juce::Colour pbCyan  (0xFF4AD4CC); // Illuminated Matrix turquoise-cyan LED
+            const juce::Colour pbViol  (0xFFC07AFF); // Signature PolyBrute Morph violet LED
+
+            morpheePad = std::make_unique<PolyBruteMorpheePad>(apvts);
+            addAndMakeVisible(*morpheePad);
+            ribbonStrip = std::make_unique<ExpressiveRibbonStrip>(engine);
+            ribbonStrip->setAccentColour(pbCyan, true);
+            addAndMakeVisible(*ribbonStrip);
+
+            auto addPbKnob = [&](const juce::String& pid, const char* lbl, float rx, float ry, float rw, float rh,
+                                 VintageHardwareControl::Style st = VintageHardwareControl::KnobProphetBlack,
+                                 juce::Colour capCol = juce::Colour(0xFF23201C))
+            {
+                addCtrl(pid, lbl, st, capCol, rx, ry, rw, rh);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(pbInk);
+            };
+            auto addPbFader = [&](const juce::String& pid, const char* lbl, float rx, float ry, float rw, float rh)
+            {
+                addCtrl(pid, lbl, St::VerticalFader, pbInk, rx, ry, rw, rh);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(pbInk);
+            };
+            auto addPbBtn = [&](const char* lbl, juce::Colour ledCol, float rx, float ry, float rw, float rh,
+                                std::function<bool()> getSt, std::function<void()> onTap)
+            {
+                addSwitch(lbl, Sw::ProphetButton, pbDark, ledCol, rx, ry, rw, rh, std::move(getSt), std::move(onTap));
+                if (!switches.empty())
+                    switches.back().sw->setLabelColour(pbInk);
+            };
+
+            // =========================================================================
+            // COL 1: MORPHEE 3D TOUCHPAD + FULLTOUCH / MPE / GLIDE / DRIFT (x = 0.034..0.138)
+            // =========================================================================
+            addPbBtn("F.TOUCH", pbCyan, 0.036f, 0.602f, 0.048f, 0.102f,
+                [this]() { return getParamRaw(ParamID::fltFat) > 0.10f; },
+                [this]() { setParamRaw(ParamID::fltFat, getParamRaw(ParamID::fltFat) > 0.10f ? 0.0f : 0.72f); repaint(); });
+            addPbBtn("MPE", pbViol, 0.088f, 0.602f, 0.048f, 0.102f,
+                [this]() { return getParamRaw(ParamID::mpeEnabled) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::mpeEnabled, getParamRaw(ParamID::mpeEnabled) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addPbKnob(ParamID::glideTime,    "GLIDE", 0.036f, 0.715f, 0.048f, 0.150f);
+            addPbKnob(ParamID::vintageDrift, "DRIFT", 0.088f, 0.715f, 0.048f, 0.150f);
+
+            // =========================================================================
+            // COL 2: VCO 1, VCO 2 & MIXER (x = 0.148..0.340)
+            // =========================================================================
+            addPbKnob(ParamID::oscASemi,    "TUNE 1",  0.152f, 0.160f, 0.043f, 0.180f);
+            addPbKnob(ParamID::oscAWtPos,   "WAVE 1",  0.199f, 0.160f, 0.043f, 0.180f);
+            addPbKnob(ParamID::oscAWarpAmt, "METALZR", 0.246f, 0.160f, 0.043f, 0.180f);
+            addPbKnob(ParamID::oscBWarpAmt, "FM",      0.293f, 0.160f, 0.043f, 0.180f);
+
+            addPbKnob(ParamID::oscBSemi,    "TUNE 2",  0.152f, 0.405f, 0.043f, 0.180f);
+            addPbKnob(ParamID::oscBWtPos,   "WAVE 2",  0.199f, 0.405f, 0.043f, 0.180f);
+            addPbKnob(ParamID::oscADetune,  "SYNC",    0.246f, 0.405f, 0.043f, 0.180f);
+            addPbKnob(ParamID::subLevel,    "SUB",     0.293f, 0.405f, 0.043f, 0.180f);
+
+            addPbKnob(ParamID::oscALevel,   "VCO 1",   0.152f, 0.650f, 0.043f, 0.180f);
+            addPbKnob(ParamID::oscBLevel,   "VCO 2",   0.199f, 0.650f, 0.043f, 0.180f);
+            addPbKnob(ParamID::noiseLevel,  "NOISE",   0.246f, 0.650f, 0.043f, 0.180f);
+            addPbKnob(ParamID::noisePitch,  "COLOR",   0.293f, 0.650f, 0.043f, 0.180f);
+
+            // =========================================================================
+            // COL 3: DUAL FILTERS — BROWN STEINER 12dB + BIG SILVER MORPH + TEAL LADDER 24dB (x = 0.348..0.520)
+            // =========================================================================
+            addPbKnob(ParamID::fltCutoff,  "CUTOFF", 0.352f, 0.155f, 0.040f, 0.165f, St::KnobUdoOrange, pbBrown);
+            addPbKnob(ParamID::fltRes,     "RES",    0.394f, 0.155f, 0.040f, 0.165f, St::KnobUdoOrange, pbBrown);
+            addPbKnob(ParamID::oscBBlend,  "MODE",   0.436f, 0.155f, 0.040f, 0.165f, St::KnobUdoOrange, pbBrown);
+            addPbKnob(ParamID::fltDrive,   "BRUTE",  0.478f, 0.155f, 0.040f, 0.165f, St::KnobUdoOrange, pbBrown);
+
+            addPbKnob(ParamID::modAmt(1),  "ENV",    0.352f, 0.388f, 0.044f, 0.175f);
+            addPbKnob(ParamID::oscABlend,  "MORPH",  0.402f, 0.365f, 0.062f, 0.215f, St::KnobSynclavierSilver, pbInk);
+            addPbKnob(ParamID::fltMix,     "S/PAR",  0.470f, 0.388f, 0.044f, 0.175f);
+
+            addPbKnob(ParamID::flt2Cutoff, "CUTOFF", 0.352f, 0.650f, 0.040f, 0.165f, St::KnobUdoOrange, pbTeal);
+            addPbKnob(ParamID::flt2Res,    "RES",    0.394f, 0.650f, 0.040f, 0.165f, St::KnobUdoOrange, pbTeal);
+            addPbKnob(ParamID::flt2Drive,  "DRIVE",  0.436f, 0.650f, 0.040f, 0.165f, St::KnobUdoOrange, pbTeal);
+            addPbKnob(ParamID::oscAWidth,  "SPREAD", 0.478f, 0.650f, 0.040f, 0.165f, St::KnobUdoOrange, pbTeal);
+
+            // =========================================================================
+            // COL 4: 3 DEDICATED 4-FADER ENVELOPES — VCF / VCA / MOD (x = 0.526..0.642)
+            // =========================================================================
+            static const char* kAdsr[4] = { "A", "D", "S", "R" };
+            const float envX[4] = { 0.531f, 0.558f, 0.585f, 0.612f };
+            addPbFader(ParamID::envAttack(2),  kAdsr[0], envX[0], 0.145f, 0.025f, 0.205f);
+            addPbFader(ParamID::envDecay(2),   kAdsr[1], envX[1], 0.145f, 0.025f, 0.205f);
+            addPbFader(ParamID::envSustain(2), kAdsr[2], envX[2], 0.145f, 0.025f, 0.205f);
+            addPbFader(ParamID::envRelease(2), kAdsr[3], envX[3], 0.145f, 0.025f, 0.205f);
+
+            addPbFader(ParamID::envAttack(1),  kAdsr[0], envX[0], 0.395f, 0.025f, 0.205f);
+            addPbFader(ParamID::envDecay(1),   kAdsr[1], envX[1], 0.395f, 0.025f, 0.205f);
+            addPbFader(ParamID::envSustain(1), kAdsr[2], envX[2], 0.395f, 0.025f, 0.205f);
+            addPbFader(ParamID::envRelease(1), kAdsr[3], envX[3], 0.395f, 0.025f, 0.205f);
+
+            addPbFader(ParamID::envAttack(3),  kAdsr[0], envX[0], 0.645f, 0.025f, 0.205f);
+            addPbFader(ParamID::envDecay(3),   kAdsr[1], envX[1], 0.645f, 0.025f, 0.205f);
+            addPbFader(ParamID::envSustain(3), kAdsr[2], envX[2], 0.645f, 0.025f, 0.205f);
+            addPbFader(ParamID::envRelease(3), kAdsr[3], envX[3], 0.645f, 0.025f, 0.205f);
+
+            // =========================================================================
+            // COL 5: LFOs BELOW OLED & 12x8 MATRIX HUB (x = 0.648..0.832)
+            // =========================================================================
+            addPbKnob(ParamID::lfoRate(1), "LFO 1",  0.652f, 0.665f, 0.042f, 0.175f);
+            addPbKnob(ParamID::modAmt(2),  "L1 AMT", 0.696f, 0.665f, 0.042f, 0.175f);
+            addPbKnob(ParamID::lfoRate(2), "LFO 2",  0.740f, 0.665f, 0.042f, 0.175f);
+            addPbKnob(ParamID::modAmt(3),  "MOD EG", 0.784f, 0.665f, 0.042f, 0.175f);
+
+            // =========================================================================
+            // COL 6: STEREO FX, MASTER & QUICK MORPH A/B SWITCHES (x = 0.838..0.968)
+            // =========================================================================
+            addPbKnob(ParamID::fxChorusMix,  "CHOR",   0.842f, 0.155f, 0.040f, 0.170f);
+            addPbKnob(ParamID::fxDelayTimeL, "DLY TM", 0.884f, 0.155f, 0.040f, 0.170f);
+            addPbKnob(ParamID::fxDelayMix,   "DLY MX", 0.926f, 0.155f, 0.040f, 0.170f);
+
+            addPbKnob(ParamID::fxReverbSize, "REV SZ", 0.842f, 0.395f, 0.040f, 0.170f);
+            addPbKnob(ParamID::fxReverbMix,  "REV MX", 0.884f, 0.395f, 0.040f, 0.170f);
+            addPbKnob(ParamID::masterGain,   "MASTER", 0.926f, 0.395f, 0.040f, 0.170f);
+
+            addPbBtn("CHOR", pbCyan, 0.842f, 0.605f, 0.040f, 0.105f,
+                [this]() { return getParamRaw(ParamID::fxChorusOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxChorusOn, getParamRaw(ParamID::fxChorusOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addPbBtn("DLY",  pbCyan, 0.884f, 0.605f, 0.040f, 0.105f,
+                [this]() { return getParamRaw(ParamID::fxDelayOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxDelayOn, getParamRaw(ParamID::fxDelayOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addPbBtn("REV",  pbCyan, 0.926f, 0.605f, 0.040f, 0.105f,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+
+            addPbBtn("STATE A", pbCyan, 0.842f, 0.735f, 0.040f, 0.105f,
+                [this]() { return getParamRaw(ParamID::oscABlend) < 0.35f; },
+                [this]() { setParamRaw(ParamID::oscABlend, 0.0f); repaint(); });
+            addPbBtn("STATE B", pbViol, 0.884f, 0.735f, 0.040f, 0.105f,
+                [this]() { return getParamRaw(ParamID::oscABlend) > 0.65f; },
+                [this]() { setParamRaw(ParamID::oscABlend, 1.0f); repaint(); });
+            addPbBtn("ARP", pbCyan, 0.926f, 0.735f, 0.040f, 0.105f,
+                [this]() { return getParamRaw(ParamID::arpOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::arpOn, getParamRaw(ParamID::arpOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            break;
+        }
+
+        case Model_MagneOM1: // Onde Magnetique OM-1 Cassette Synthesizer (Aluminum) — Doorless Cassette Deck, Brushed Aluminum, 8 White Knobs & Keys, FSR Pad, 8" Pitch Ribbon!
+        {
+            const juce::Colour omInk  (0xFF232628); // Dark charcoal micro-silkscreen on brushed silver aluminum
+            const juce::Colour omCoral(0xFFE24C4E); // Iconic Onde Magnetique coral-red accent & ruby LED
+            const juce::Colour omDark (0xFF1E2024); // Matte black cassette deck housing buttons
+            const juce::Colour omLbl  (0xFFD8DCDF); // Light label ink on dark studio dock strip
+
+            om1Cassette = std::make_unique<Om1CassetteDeckDisplay>(apvts, engine);
+            addAndMakeVisible(*om1Cassette);
+
+            om1FsvcPad = std::make_unique<Om1FsvcPressurePad>(apvts);
+            addAndMakeVisible(*om1FsvcPad);
+
+            om1KeyPad = std::make_unique<Om1PerformanceKeyPad>(keyboardState);
+            addAndMakeVisible(*om1KeyPad);
+
+            om1PitchRibbon = std::make_unique<Om1PitchRibbon>(apvts);
+            addAndMakeVisible(*om1PitchRibbon);
+
+            auto addOmKnob = [&](const juce::String& pid, const char* lbl, float rx, float ry)
+            {
+                addCtrl(pid, lbl, St::KnobOm1White, juce::Colours::white, rx, ry, 0.092f, 0.156f);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(omInk);
+            };
+
+            // #4: FSVC Response Chrome Metal Toggle Switch (STACCATO <-> SWELL, left column above FSR pad!)
+            addSwitch("SWELL", Sw::ToggleMetal, omDark, omCoral, 0.390f, 0.388f, 0.072f, 0.132f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) >= 1; },
+                [this]() {
+                    bool swell = static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) >= 1;
+                    setParamRaw(ParamID::fltMode, swell ? 0.0f : 1.0f);
+                    repaint();
+                });
+            if (!switches.empty())
+                switches.back().sw->setLabelColour(omInk);
+
+            // #1: Staggered 2x4 Tall White 10-Flute Pointer Knobs (Exact Photo Geometry!)
+            // Upper Row (shifted half-step right)
+            addOmKnob(ParamID::oscAWt,     "TAPE",      0.540f, 0.196f);
+            addOmKnob(ParamID::glideTime,  "MOTOR LAG", 0.644f, 0.196f);
+            addOmKnob(ParamID::oscADetune, "WOW/FLUT",  0.748f, 0.196f);
+            addOmKnob(ParamID::fltDrive,   "OXIDE AGE", 0.852f, 0.196f);
+
+            // Lower Row (shifted half-step left)
+            addOmKnob(ParamID::oscASemi,   "SPEED",     0.488f, 0.366f);
+            addOmKnob(ParamID::oscABlend,  "TAPE/RAD",  0.592f, 0.366f);
+            addOmKnob(ParamID::oscBWtPos,  "RADIO",     0.696f, 0.366f);
+            addOmKnob(ParamID::fltCutoff,  "HEAD TONE", 0.800f, 0.366f);
+
+            // Bottom-Left Compact Hardware Mode Switches (AM/FM Band, Poly/Mono Cassette, Tape Hiss, Space Hall!)
+            auto addDockSw = [&](const char* lbl, float rx, float rw,
+                                 std::function<bool()> getSt, std::function<void()> onTap)
+            {
+                addSwitch(lbl, Sw::ChicletRoland, omDark, omCoral, rx, 0.880f, rw, 0.090f,
+                          std::move(getSt), std::move(onTap));
+                if (!switches.empty())
+                    switches.back().sw->setLabelColour(omLbl);
+            };
+            addDockSw("FM",   0.044f, 0.070f,
+                [this]() { return getParamRaw(ParamID::flt2On) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::flt2On, getParamRaw(ParamID::flt2On) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addDockSw("MONO", 0.120f, 0.074f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::polyMode))) >= 1; },
+                [this]() { setParamRaw(ParamID::polyMode, static_cast<int>(std::round(getParamRaw(ParamID::polyMode))) >= 1 ? 0.0f : 1.0f); repaint(); });
+            addDockSw("HISS", 0.200f, 0.068f,
+                [this]() { return getParamRaw(ParamID::noiseOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::noiseOn, getParamRaw(ParamID::noiseOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addDockSw("HALL", 0.274f, 0.074f,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            break;
+        }
+
+        case Model_SubStationII: // Novation Bass Station II — Swifty Edition (Silver / Vivid Cyan-Blue / Matte-Black & Amber-Gold!)
+        {
+            const juce::Colour swAmber (0xFFEE9824); // Iconic Swifty Edition amber-gold knob caps & fader stripes!
+            const juce::Colour swDark  (0xFF1A1D22); // Matte charcoal tactile switches & faders
+            const juce::Colour swInk   (0xFF14181E); // Crisp dark charcoal text on silver chassis
+            const juce::Colour swWhite (0xFFF4F7FA); // Crisp white silkscreen text on vivid cyan-blue Swifty blocks
+            const juce::Colour swRed   (0xFFFF362C); // Glowing red status LEDs
+
+            auto addSwKnob = [&](const juce::String& pid, const char* lbl, float rx, float ry, float rw, float rh,
+                                 bool onCyan = true, bool bigFreq = false)
+            {
+                addCtrl(pid, lbl, bigFreq ? St::KnobSwiftyBig : St::KnobUdoOrange, swAmber, rx, ry, rw, rh);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(onCyan ? swWhite : swInk);
+            };
+            auto addSwBtn = [&](const char* lbl, juce::Colour ledCol, float rx, float ry, float rw, float rh,
+                                bool onCyan, std::function<bool()> getSt, std::function<void()> onTap)
+            {
+                addSwitch(lbl, Sw::ProphetButton, swDark, ledCol, rx, ry, rw, rh, std::move(getSt), std::move(onTap));
+                if (!switches.empty())
+                    switches.back().sw->setLabelColour(onCyan ? swWhite : swInk);
+            };
+
+            // Quick Swifty Patch Loader (for the iconic top-left '<' / '>' / 'INIT' buttons & '23' crimson 7-seg display!)
+            auto loadSwiftySlot = [this](int slot)
+            {
+                swiftyPatchNum = 23 + (slot % 5);
+                auto p = getClassicInitParams(Model_SubStationII);
+                if (slot == 1) // 24: Acid Rave
+                {
+                    p["poly_mode"] = 2.0f; p["glide_time"] = 0.085f; p["flt_mode"] = 6.0f; p["flt_cutoff"] = 360.0f;
+                    p["flt_res"] = 0.78f; p["flt_drive"] = 0.58f; p["flt_fat"] = 0.48f; p["mod1_amt"] = 0.78f;
+                }
+                else if (slot == 2) // 25: AFX Key Kit
+                {
+                    p["sub_direct"] = 1.0f; p["osca_oct"] = 0.0f; p["oscb_semi"] = 7.0f; p["osca_warp_amt"] = 0.28f;
+                    p["oscb_warp_amt"] = 0.24f; p["flt_mode"] = 6.0f; p["flt_cutoff"] = 620.0f; p["flt_res"] = 0.52f;
+                    p["mod4_amt"] = 0.18f;
+                }
+                else if (slot == 3) // 26: Osc-FM Growl
+                {
+                    p["oscb_semi"] = 12.0f; p["osca_warp_mode"] = 1.0f; p["oscb_warp_amt"] = 0.68f; p["flt_mode"] = 0.0f;
+                    p["flt_cutoff"] = 980.0f; p["flt_res"] = 0.54f; p["flt_drive"] = 0.62f; p["flt_fat"] = 0.66f;
+                    p["mod2_amt"] = 0.24f;
+                }
+                else if (slot == 4) // 27: Paraphonic Duo
+                {
+                    p["poly_mode"] = 0.0f; p["osca_oct"] = 0.0f; p["oscb_oct"] = 0.0f; p["osca_wt"] = 3.0f;
+                    p["osca_wt_pos"] = 0.34f; p["flt_mode"] = 0.0f; p["flt_cutoff"] = 1250.0f; p["flt_res"] = 0.36f;
+                    p["fx_delay_on"] = 1.0f; p["fx_delay_mix"] = 0.24f; p["fx_reverb_on"] = 1.0f; p["fx_reverb_mix"] = 0.22f;
+                }
+                for (const auto& kv : p)
+                    if (kv.first != ParamID::synthModel) setParamRaw(kv.first, kv.second);
+                repaint();
+            };
+
+            // =========================================================================
+            // TOP-LEFT: VOLUME + CRIMSON '23' PATCH DISPLAY CONTROLS (x = 0.014..0.228)
+            // =========================================================================
+            addSwKnob(ParamID::masterGain, "VOLUME", 0.022f, 0.105f, 0.068f, 0.215f, true);
+            addSwBtn("<",    swRed, 0.102f, 0.258f, 0.034f, 0.104f, true, []() { return false; },
+                [this, loadSwiftySlot]() { loadSwiftySlot(((swiftyPatchNum - 23) + 4) % 5); });
+            addSwBtn(">",    swRed, 0.140f, 0.258f, 0.034f, 0.104f, true, []() { return false; },
+                [this, loadSwiftySlot]() { loadSwiftySlot(((swiftyPatchNum - 23) + 1) % 5); });
+            addSwBtn("INIT", swAmber, 0.178f, 0.258f, 0.036f, 0.104f, true, [this]() { return swiftyPatchNum == 23; },
+                [loadSwiftySlot]() { loadSwiftySlot(0); });
+
+            // =========================================================================
+            // TOP-CENTER: OSCILLATORS (OSC 1/2 + SYNC 1-2) & SUB OSC (x = 0.236..0.556)
+            // =========================================================================
+            addSwKnob(ParamID::oscBSemi,   "COARSE", 0.242f, 0.105f, 0.048f, 0.200f, true);
+            addSwKnob(ParamID::oscBFine,   "FINE",   0.292f, 0.105f, 0.048f, 0.200f, true);
+            addSwKnob(ParamID::modAmt(4),  "MOD>P",  0.342f, 0.105f, 0.048f, 0.200f, true);
+            addSwKnob(ParamID::modAmt(3),  "LFO1>P", 0.392f, 0.105f, 0.048f, 0.200f, true);
+            addSwKnob(ParamID::oscAWtPos,  "PW",     0.442f, 0.105f, 0.048f, 0.200f, true);
+
+            static const char* kBsWav[4] = { "O1 SIN", "O1 TRI", "O1 SAW", "O1 PLS" };
+            static const char* kB2Wav[4] = { "O2 SIN", "O2 TRI", "O2 SAW", "O2 PLS" };
+            const int curW1 = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+            const int curW2 = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))));
+            addSwBtn(kBsWav[curW1], swAmber, 0.242f, 0.328f, 0.047f, 0.114f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) >= 2; },
+                [this]() {
+                    int n = (static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) + 1) & 3;
+                    setParamRaw(ParamID::oscAWt, static_cast<float>(n));
+                    repaint();
+                });
+            addSwBtn("16'/8'", swRed, 0.292f, 0.328f, 0.047f, 0.114f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAOct))) < 0; },
+                [this]() {
+                    int o = static_cast<int>(std::round(getParamRaw(ParamID::oscAOct)));
+                    int next = (o < 0) ? 0 : ((o == 0) ? 1 : -1);
+                    setParamRaw(ParamID::oscAOct, static_cast<float>(next));
+                    setParamRaw(ParamID::oscBOct, static_cast<float>(next));
+                    repaint();
+                });
+            addSwBtn(kB2Wav[curW2], swAmber, 0.342f, 0.328f, 0.047f, 0.114f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))) >= 2; },
+                [this]() {
+                    int n = (static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))) + 1) & 3;
+                    setParamRaw(ParamID::oscBWt, static_cast<float>(n));
+                    repaint();
+                });
+            addSwBtn("SYNC", swRed, 0.392f, 0.328f, 0.047f, 0.114f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == Warp_Sync; },
+                [this]() {
+                    bool on = static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == Warp_Sync;
+                    setParamRaw(ParamID::oscAWarpMode, on ? 0.0f : static_cast<float>(Warp_Sync));
+                    repaint();
+                });
+            addSwBtn("DRIFT", swAmber, 0.442f, 0.328f, 0.047f, 0.114f, true,
+                [this]() { return getParamRaw(ParamID::vintageDrift) >= 0.35f; },
+                [this]() {
+                    setParamRaw(ParamID::vintageDrift, getParamRaw(ParamID::vintageDrift) >= 0.35f ? 0.10f : 0.65f);
+                    repaint();
+                });
+
+            // SUB OSC Silver Column (OCTAVE -1/-2 + SUB WAVE Sine/Narrow/Square!)
+            addSwBtn("OCT -2", swRed, 0.502f, 0.115f, 0.050f, 0.150f, false,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::subOct))) <= -2; },
+                [this]() {
+                    bool two = static_cast<int>(std::round(getParamRaw(ParamID::subOct))) <= -2;
+                    setParamRaw(ParamID::subOct, two ? -1.0f : -2.0f);
+                    repaint();
+                });
+            addSwBtn("SUB SIN", swAmber, 0.502f, 0.285f, 0.050f, 0.155f, false,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::subShape))) > 0; },
+                [this]() {
+                    int next = (static_cast<int>(std::round(getParamRaw(ParamID::subShape))) + 1) % 3;
+                    setParamRaw(ParamID::subShape, static_cast<float>(next));
+                    repaint();
+                });
+
+            // =========================================================================
+            // TOP-RIGHT-CENTER: MIXER (OSC 1, OSC 2, SUB, RING MOD, NOISE) (x = 0.562..0.692)
+            // =========================================================================
+            addSwKnob(ParamID::oscALevel,   "OSC 1", 0.566f, 0.105f, 0.059f, 0.170f, true);
+            addSwKnob(ParamID::oscBLevel,   "OSC 2", 0.629f, 0.105f, 0.059f, 0.170f, true);
+            addSwKnob(ParamID::subLevel,    "SUB",   0.566f, 0.285f, 0.040f, 0.165f, true);
+            addSwKnob(ParamID::oscAWarpAmt, "RING",  0.608f, 0.285f, 0.040f, 0.165f, true);
+            addSwKnob(ParamID::noiseLevel,  "NOISE", 0.650f, 0.285f, 0.040f, 0.165f, true);
+
+            // =========================================================================
+            // TOP-RIGHT: FILTERS (CLASSIC / ACID + 12/24dB + LP/BP/HP + OVERSIZED FREQUENCY!)
+            // =========================================================================
+            addSwBtn("ACID",  swRed,   0.702f, 0.095f, 0.050f, 0.110f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) == 6; },
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::fltMode)));
+                    setParamRaw(ParamID::fltMode, (m == 6) ? 1.0f : 6.0f);
+                    repaint();
+                });
+            addSwBtn("24dB",  swAmber, 0.702f, 0.215f, 0.050f, 0.110f, true,
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::fltMode)));
+                    return m == 1 || m == 3 || m == 5 || m == 6;
+                },
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::fltMode)));
+                    if (m == 6) setParamRaw(ParamID::fltMode, 0.0f);
+                    else        setParamRaw(ParamID::fltMode, static_cast<float>(m ^ 1));
+                    repaint();
+                });
+            addSwBtn("LP",    swAmber, 0.702f, 0.335f, 0.050f, 0.110f, true,
+                [this]() { int m = static_cast<int>(std::round(getParamRaw(ParamID::fltMode))); return m >= 2 && m <= 5; },
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::fltMode)));
+                    int slope = (m == 6) ? 1 : (m & 1);
+                    int shape = (m == 6) ? 0 : ((m / 2 + 1) % 3);
+                    setParamRaw(ParamID::fltMode, static_cast<float>(shape * 2 + slope));
+                    repaint();
+                });
+
+            addSwKnob(ParamID::fltDrive,  "OVERDRV",   0.756f, 0.095f, 0.054f, 0.175f, true);
+            addSwKnob(ParamID::fltRes,    "RESO",      0.812f, 0.095f, 0.054f, 0.175f, true);
+            addSwKnob(ParamID::modAmt(1), "MOD ENV",   0.756f, 0.280f, 0.054f, 0.172f, true);
+            addSwKnob(ParamID::modAmt(2), "LFO 2",     0.812f, 0.280f, 0.054f, 0.172f, true);
+
+            // ICONIC OVERSIZED SWIFTY AMBER-GOLD FILTER FREQUENCY KNOB!
+            addSwKnob(ParamID::fltCutoff, "FREQUENCY", 0.872f, 0.115f, 0.110f, 0.320f, true, true);
+
+            // =========================================================================
+            // BOTTOM-LEFT: ARPEGGIATOR + AFX MODE + PARAPHONIC + PORTA (x = 0.014..0.296)
+            // =========================================================================
+            addSwKnob(ParamID::arpRate,    "TEMPO", 0.022f, 0.515f, 0.066f, 0.200f, true);
+            addSwKnob(ParamID::arpMode,    "MODE",  0.092f, 0.515f, 0.064f, 0.200f, true);
+            addSwKnob(ParamID::arpOctaves, "OCT",   0.160f, 0.515f, 0.062f, 0.200f, true);
+
+            addSwBtn("ARP ON", swRed,   0.024f, 0.742f, 0.066f, 0.120f, true,
+                [this]() { return getParamRaw(ParamID::arpOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::arpOn, getParamRaw(ParamID::arpOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addSwBtn("AFX",    swAmber, 0.096f, 0.742f, 0.062f, 0.120f, true,
+                [this]() { return getParamRaw(ParamID::subDirect) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::subDirect, getParamRaw(ParamID::subDirect) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addSwBtn("PARA",   swRed,   0.164f, 0.742f, 0.058f, 0.120f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::polyMode))) == 0; },
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::polyMode)));
+                    setParamRaw(ParamID::polyMode, (m == 0) ? 1.0f : 0.0f);
+                    repaint();
+                });
+
+            // PORTA Silver Column
+            addSwKnob(ParamID::glideTime, "GLIDE", 0.238f, 0.515f, 0.054f, 0.210f, false);
+
+            // =========================================================================
+            // BOTTOM-CENTER: LFOS (LFO 1 & LFO 2 + WAVEFORMS + DLY/REV/NOISE) (x = 0.302..0.516)
+            // =========================================================================
+            addSwBtn("L1 WAV", swAmber, 0.306f, 0.545f, 0.039f, 0.190f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::lfoShape(1)))) > 0; },
+                [this]() {
+                    int n = (static_cast<int>(std::round(getParamRaw(ParamID::lfoShape(1)))) + 1) & 3;
+                    setParamRaw(ParamID::lfoShape(1), static_cast<float>(n));
+                    repaint();
+                });
+            addSwKnob(ParamID::lfoRate(1), "LFO 1", 0.348f, 0.525f, 0.060f, 0.230f, true);
+            addSwKnob(ParamID::lfoRate(2), "LFO 2", 0.412f, 0.525f, 0.060f, 0.230f, true);
+            addSwBtn("L2 WAV", swAmber, 0.474f, 0.545f, 0.039f, 0.190f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::lfoShape(2)))) > 0; },
+                [this]() {
+                    int n = (static_cast<int>(std::round(getParamRaw(ParamID::lfoShape(2)))) + 1) & 3;
+                    setParamRaw(ParamID::lfoShape(2), static_cast<float>(n));
+                    repaint();
+                });
+
+            addSwBtn("DLY",   swAmber, 0.312f, 0.775f, 0.064f, 0.117f, true,
+                [this]() { return getParamRaw(ParamID::fxDelayOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxDelayOn, getParamRaw(ParamID::fxDelayOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addSwBtn("REV",   swAmber, 0.382f, 0.775f, 0.064f, 0.117f, true,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addSwBtn("NOISE", swRed,   0.452f, 0.775f, 0.060f, 0.117f, true,
+                [this]() { return getParamRaw(ParamID::noiseOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::noiseOn, getParamRaw(ParamID::noiseOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+
+            // =========================================================================
+            // BOTTOM-RIGHT-CENTER: ENVELOPES (4 AMP + 4 MOD GLOSSY AMBER-STRIPE FADERS!)
+            // =========================================================================
+            addSwBtn("KTRK", swAmber, 0.528f, 0.530f, 0.060f, 0.150f, true,
+                [this]() { return getParamRaw(ParamID::fltKeytrack) >= 0.35f; },
+                [this]() { setParamRaw(ParamID::fltKeytrack, getParamRaw(ParamID::fltKeytrack) >= 0.35f ? 0.0f : 0.75f); repaint(); });
+            addSwBtn("AUTO", swRed,   0.528f, 0.700f, 0.060f, 0.150f, true,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::polyMode))) == 2; },
+                [this]() {
+                    int m = static_cast<int>(std::round(getParamRaw(ParamID::polyMode)));
+                    setParamRaw(ParamID::polyMode, (m == 2) ? 1.0f : 2.0f);
+                    repaint();
+                });
+
+            // 4 AMP ENV + 4 MOD ENV Glossy Black Vertical Faders with Vivid Amber-Gold Inlaid Stripes!
+            auto addSwFader = [&](const juce::String& pid, const char* lbl, float rx)
+            {
+                addCtrl(pid, lbl, St::FaderSH101, swAmber, rx, 0.505f, 0.027f, 0.385f);
+                if (!controls.empty())
+                    controls.back().ctrl->setLabelColour(swWhite);
+            };
+            addSwFader(ParamID::envAttack(1),  "A1", 0.594f);
+            addSwFader(ParamID::envDecay(1),   "D1", 0.623f);
+            addSwFader(ParamID::envSustain(1), "S1", 0.652f);
+            addSwFader(ParamID::envRelease(1), "R1", 0.681f);
+
+            addSwFader(ParamID::envAttack(2),  "A2", 0.716f);
+            addSwFader(ParamID::envDecay(2),   "D2", 0.745f);
+            addSwFader(ParamID::envSustain(2), "S2", 0.774f);
+            addSwFader(ParamID::envRelease(2), "R2", 0.803f);
+
+            // =========================================================================
+            // BOTTOM-RIGHT: EFFECTS (ANALOG DISTORTION + AUDIO-RATE OSC FILTER MOD!)
+            // =========================================================================
+            addSwKnob(ParamID::fltFat,      "DISTORT", 0.848f, 0.535f, 0.066f, 0.240f, false);
+            addSwKnob(ParamID::oscBWarpAmt, "OSC FM",  0.918f, 0.535f, 0.066f, 0.240f, false);
+            break;
+        }
+
     }
 }
 
@@ -5546,6 +7159,1098 @@ void ClassicSynthDeck::rebuildFaceplateCache()
         g.drawText("8-VOICE 8-BIT WAVETABLE / ANALOG SSM2044 HYBRID", badgeR.reduced(8.0f, 5.0f).removeFromBottom(14.0f), juce::Justification::centred);
 
         cobalt22LcdBounds = { 0.546f * fw, 0.268f * fh, 0.182f * fw, 0.320f * fh };
+        return;
+    }
+
+    // === DEDICATED 1984 CASIO CZ-101 PHASE DISTORTION DIGITAL CHASSIS (Model_PhaseZ1) ===
+    if (currentModel == Model_PhaseZ1)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+
+        // 1. Matte Charcoal-Black Outer Injection-Molded CZ-101 Body & Top Header Strip
+        renderPhotorealisticMetal(faceCache, { 0, 0, w, h },
+                                  juce::Colour(0xFF22252B), juce::Colour(0xFF101216), false, 0.022f, 907u);
+
+        const float hdrH = fh * 0.145f;
+        const float sideM = fw * 0.012f;
+
+        // Top Header Band: Bold Silver "LARUS" + Yellow-Gold Outlined "PHASE Z1" (iconic CZ-101 typography!)
+        g.setColour(juce::Colour(0xFFF0F4F8));
+        g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
+        g.drawText("LARUS", juce::Rectangle<float>(0.024f * fw, 0.020f * fh, 108.0f, hdrH * 0.72f), juce::Justification::centredLeft);
+
+        g.setColour(juce::Colour(0xFFE5C23E));
+        g.setFont(juce::FontOptions(21.0f, juce::Font::bold));
+        g.drawText("PHASE Z1", juce::Rectangle<float>(0.118f * fw, 0.020f * fh, 148.0f, hdrH * 0.72f), juce::Justification::centredLeft);
+        g.setColour(juce::Colour(0xFF6FB3E0).withAlpha(0.85f));
+        g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+        g.drawText("PHASE DISTORTION DIGITAL SYNTHESIZER", juce::Rectangle<float>(0.245f * fw, 0.044f * fh, 240.0f, 16.0f), juce::Justification::centredLeft);
+
+        // Iconic Top-Right 4 VIBRATO WAVE Boxes + Blue-Header 8-Stage ENVELOPE Diagram (exact match to CZ-101 photo!)
+        const float vibX = 0.624f * fw, vibY = 0.024f * fh, vibW = 0.022f * fw, vibH = 0.068f * fh;
+        const juce::Colour czGold(0xFFE5C23E);
+        const juce::Colour czBlue(0xFF6FB3E0);
+        for (int v = 0; v < 4; ++v)
+        {
+            auto vr = juce::Rectangle<float>(vibX + static_cast<float>(v) * (vibW + 3.0f), vibY, vibW, vibH);
+            g.setColour(juce::Colour(0xFF2A2E36));
+            g.fillRect(vr);
+            g.setColour(juce::Colours::white.withAlpha(0.55f));
+            g.drawRect(vr, 0.9f);
+            juce::Path wp;
+            const float x0 = vr.getX() + 3.0f, x1 = vr.getRight() - 3.0f, xm = vr.getCentreX();
+            const float y0 = vr.getBottom() - 4.0f, y1 = vr.getY() + 4.0f, ym = vr.getCentreY();
+            if (v == 0) { wp.startNewSubPath(x0, ym); wp.lineTo(x0 + (x1 - x0) * 0.25f, y1); wp.lineTo(x0 + (x1 - x0) * 0.75f, y0); wp.lineTo(x1, ym); }
+            else if (v == 1) { wp.startNewSubPath(x0, y0); wp.lineTo(xm, y1); wp.lineTo(xm, y0); wp.lineTo(x1, y1); }
+            else if (v == 2) { wp.startNewSubPath(x0, y1); wp.lineTo(xm, y0); wp.lineTo(xm, y1); wp.lineTo(x1, y0); }
+            else { wp.startNewSubPath(x0, y1); wp.lineTo(xm, y1); wp.lineTo(xm, y0); wp.lineTo(x1, y0); }
+            g.setColour(czGold);
+            g.strokePath(wp, juce::PathStrokeType(1.2f));
+        }
+        g.setColour(juce::Colours::white.withAlpha(0.78f));
+        g.setFont(juce::FontOptions(6.2f, juce::Font::bold));
+        g.drawText("VIBRATO WAVE", juce::Rectangle<float>(vibX, vibY + vibH + 2.0f, vibW * 4.0f + 9.0f, 10.0f), juce::Justification::centred);
+
+        auto envDiag = juce::Rectangle<float>(0.735f * fw, 0.020f * fh, 0.148f * fw, 0.100f * fh);
+        g.setColour(juce::Colour(0xFF151920));
+        g.fillRoundedRectangle(envDiag, 2.0f);
+        g.setColour(czBlue.withAlpha(0.88f));
+        g.drawRoundedRectangle(envDiag, 2.0f, 1.0f);
+        g.fillRect(envDiag.getX(), envDiag.getY(), envDiag.getWidth(), 11.0f);
+        g.setColour(juce::Colour(0xFF0E1218));
+        g.setFont(juce::FontOptions(6.4f, juce::Font::bold));
+        g.drawText("SUSTAIN  8-STAGE ENV  KEY OFF", envDiag.withHeight(11.0f), juce::Justification::centred);
+        juce::Path ep;
+        const float ex = envDiag.getX() + 6.0f, ew = envDiag.getWidth() - 12.0f;
+        const float eyB = envDiag.getBottom() - 5.0f, eyT = envDiag.getY() + 15.0f;
+        ep.startNewSubPath(ex, eyB);
+        ep.lineTo(ex + ew * 0.16f, eyT);
+        ep.lineTo(ex + ew * 0.34f, eyT + (eyB - eyT) * 0.55f);
+        ep.lineTo(ex + ew * 0.52f, eyT + (eyB - eyT) * 0.22f);
+        ep.lineTo(ex + ew * 0.72f, eyT + (eyB - eyT) * 0.35f);
+        ep.lineTo(ex + ew * 0.88f, eyT + (eyB - eyT) * 0.72f);
+        ep.lineTo(ex + ew, eyB);
+        g.setColour(czGold);
+        g.strokePath(ep, juce::PathStrokeType(1.35f));
+
+        g.setColour(czGold.withAlpha(0.88f));
+        g.setFont(juce::FontOptions(7.0f, juce::Font::bold));
+        g.drawText("MASTER TUNE", juce::Rectangle<float>(0.892f * fw, 0.032f * fh, 0.088f * fw, 12.0f), juce::Justification::centred);
+        g.setColour(juce::Colours::white.withAlpha(0.75f));
+        g.drawText("440Hz  PD LSI", juce::Rectangle<float>(0.892f * fw, 0.062f * fh, 0.088f * fw, 12.0f), juce::Justification::centred);
+
+        // 2. Main Brushed Metallic Slate-Grey Front Control Plate!
+        auto slatePanel = juce::Rectangle<float>(sideM, hdrH, fw - 2.0f * sideM, fh - hdrH - 8.0f);
+        renderPhotorealisticMetal(faceCache, slatePanel.toNearestInt(),
+                                  juce::Colour(0xFF666F7C), juce::Colour(0xFF474F5B), true, 0.020f, 919u);
+        drawRecessedPanelAO(g, slatePanel, 8.0f);
+
+        drawScrew(slatePanel.getX() + 8.0f, slatePanel.getY() + 8.0f);
+        drawScrew(slatePanel.getRight() - 8.0f, slatePanel.getY() + 8.0f);
+        drawScrew(slatePanel.getX() + 8.0f, slatePanel.getBottom() - 8.0f);
+        drawScrew(slatePanel.getRight() - 8.0f, slatePanel.getBottom() - 8.0f);
+
+        g.setColour(juce::Colour(0xFF1A1D22).withAlpha(0.75f));
+        g.drawVerticalLine(static_cast<int>(0.090f * fw), slatePanel.getY() + 4.0f, slatePanel.getBottom() - 6.0f);
+        g.drawVerticalLine(static_cast<int>(0.408f * fw), slatePanel.getY() + 4.0f, slatePanel.getBottom() - 6.0f);
+        g.drawVerticalLine(static_cast<int>(0.614f * fw), slatePanel.getY() + 4.0f, slatePanel.getBottom() - 6.0f);
+        g.setColour(czBlue);
+        g.fillRect(slatePanel.getX() + 4.0f, slatePanel.getBottom() - 7.5f, slatePanel.getWidth() - 8.0f, 4.5f);
+
+        g.setColour(czGold);
+        g.setFont(juce::FontOptions(8.4f, juce::Font::bold));
+        g.drawText("VOLUME",     juce::Rectangle<float>(0.015f * fw, 0.160f * fh, 0.072f * fw, 12.0f), juce::Justification::centred);
+        g.drawText("EFFECT / PROGRAMMER  (WAVE 1: 1-8)", juce::Rectangle<float>(0.098f * fw, 0.160f * fh, 0.304f * fw, 12.0f), juce::Justification::centred);
+        g.drawText("DATA ENTRY / LINE / MOD", juce::Rectangle<float>(0.414f * fw, 0.615f * fh, 0.194f * fw, 12.0f), juce::Justification::centred);
+        g.drawText("PARAMETER  (DCO / DCW / DCA)", juce::Rectangle<float>(0.622f * fw, 0.160f * fh, 0.354f * fw, 12.0f), juce::Justification::centred);
+
+        // Authentic Casio CZ-101 numbered powder-blue index bar (1..8) directly beneath the 8 khaki wave keys!
+        const float stripY = 0.464f * fh;
+        g.setColour(czBlue.withAlpha(0.92f));
+        g.fillRoundedRectangle(0.098f * fw, stripY, 0.301f * fw, 12.0f, 1.5f);
+        g.setColour(juce::Colour(0xFF101822));
+        g.setFont(juce::FontOptions(8.0f, juce::Font::bold));
+        for (int i = 0; i < 8; ++i)
+        {
+            const float bx = (0.098f + static_cast<float>(i) * 0.0378f) * fw;
+            g.drawText(juce::String(i + 1), juce::Rectangle<float>(bx, stripY, 0.0365f * fw, 12.0f), juce::Justification::centred);
+        }
+
+        auto lcdBezel = juce::Rectangle<float>(0.414f * fw, 0.158f * fh, 0.194f * fw, 0.342f * fh);
+        g.setColour(juce::Colour(0xFF14171D));
+        g.fillRoundedRectangle(lcdBezel, 3.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.18f));
+        g.drawRoundedRectangle(lcdBezel, 3.0f, 1.1f);
+        g.setColour(juce::Colours::white.withAlpha(0.86f));
+        g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+        g.drawText("DIGITAL SYNTHESIZER", juce::Rectangle<float>(lcdBezel.getX(), lcdBezel.getBottom() - 15.0f, lcdBezel.getWidth(), 12.0f), juce::Justification::centred);
+
+        const float icY = 0.520f * fh, icH = 0.068f * fh, icW = 0.0225f * fw;
+        for (int i = 0; i < 8; ++i)
+        {
+            auto ir = juce::Rectangle<float>(0.416f * fw + static_cast<float>(i) * (icW + 2.0f), icY, icW, icH);
+            g.setColour(juce::Colour(0xFF343B45).withAlpha(0.75f));
+            g.fillRoundedRectangle(ir, 1.5f);
+            g.setColour(juce::Colours::white.withAlpha(0.32f));
+            g.drawRoundedRectangle(ir, 1.5f, 0.7f);
+            g.setFont(juce::FontOptions(6.2f, juce::Font::bold));
+            g.setColour(juce::Colours::white.withAlpha(0.78f));
+            g.drawText(juce::String(i + 1), ir.withHeight(10.0f), juce::Justification::centred);
+            juce::Path gp;
+            const float x0 = ir.getX() + 3.0f, x1 = ir.getRight() - 3.0f, xm = ir.getCentreX();
+            const float y0 = ir.getBottom() - 4.0f, y1 = ir.getY() + 12.0f;
+            if (i == 0)      { gp.startNewSubPath(x0, y0); gp.lineTo(x1, y1); gp.lineTo(x1, y0); }
+            else if (i == 1) { gp.startNewSubPath(x0, y0); gp.lineTo(x0, y1); gp.lineTo(xm, y1); gp.lineTo(xm, y0); gp.lineTo(x1, y0); }
+            else if (i == 2) { gp.startNewSubPath(x0, y0); gp.lineTo(x0, y1); gp.lineTo(x0 + (x1 - x0) * 0.28f, y1); gp.lineTo(x0 + (x1 - x0) * 0.28f, y0); gp.lineTo(x1, y0); }
+            else if (i == 3) { gp.startNewSubPath(x0, y0); gp.quadraticTo(x0 + (x1 - x0) * 0.25f, y1, xm, y0); gp.quadraticTo(x0 + (x1 - x0) * 0.75f, y1, x1, y0); }
+            else if (i == 4) { gp.startNewSubPath(x0, y0); gp.lineTo(xm, y1); gp.lineTo(xm, y0); gp.lineTo(x1, y0); }
+            else             { gp.startNewSubPath(x0, y0); for (int k = 1; k <= 6; ++k) gp.lineTo(x0 + (x1 - x0) * (k / 6.0f), (k % 2 == 1) ? (y1 + (y0 - y1) * (k * 0.08f)) : y0); }
+            g.setColour(czGold.withAlpha(0.85f));
+            g.strokePath(gp, juce::PathStrokeType(1.1f));
+        }
+
+        auto drawBlueFlowRow = [&](float y, const char* b1, const char* b2, const char* b3, const char* b4)
+        {
+            const float bh = 0.052f * fh;
+            const char* labels[4] = { b1, b2, b3, b4 };
+            for (int k = 0; k < 4; ++k)
+            {
+                auto br = juce::Rectangle<float>(0.624f * fw + static_cast<float>(k) * 0.076f * fw, y, 0.071f * fw, bh);
+                g.setColour(czBlue);
+                g.fillRoundedRectangle(br, 2.0f);
+                g.setColour(juce::Colour(0xFF141820));
+                g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+                g.drawText(labels[k], br, juce::Justification::centred);
+                if (k < 3)
+                {
+                    g.setColour(czBlue);
+                    g.drawHorizontalLine(static_cast<int>(br.getCentreY()), br.getRight(), br.getRight() + 0.005f * fw);
+                }
+            }
+        };
+        drawBlueFlowRow(0.212f * fh, "DCO 1", "DCW 1", "DCA 1", "WAVE 2");
+        drawBlueFlowRow(0.422f * fh, "DCO 2", "DCW 2", "DCA 2", "DETUNE");
+
+        auto pwrWell = juce::Rectangle<float>(0.936f * fw, 0.560f * fh, 0.036f * fw, 0.250f * fh);
+        g.setColour(juce::Colour(0xFF12151A));
+        g.fillRoundedRectangle(pwrWell, 3.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.18f));
+        g.drawRoundedRectangle(pwrWell, 3.0f, 1.0f);
+        auto pwrCap = pwrWell.reduced(5.0f, 10.0f);
+        juce::ColourGradient pwg(juce::Colour(0xFF343840), pwrCap.getTopLeft(), juce::Colour(0xFF16181D), pwrCap.getBottomLeft(), false);
+        g.setGradientFill(pwg);
+        g.fillRoundedRectangle(pwrCap, 2.0f);
+        g.setColour(juce::Colour(0xFFFF2B24));
+        g.fillRoundedRectangle(pwrCap.getCentreX() - 4.5f, pwrCap.getY() + 8.0f, 9.0f, 12.0f, 1.5f);
+        g.setColour(czGold);
+        g.setFont(juce::FontOptions(7.2f, juce::Font::bold));
+        g.drawText("POWER", juce::Rectangle<float>(0.924f * fw, 0.822f * fh, 0.060f * fw, 12.0f), juce::Justification::centred);
+        g.setColour(juce::Colours::white.withAlpha(0.75f));
+        g.setFont(juce::FontOptions(5.8f, juce::Font::bold));
+        g.drawText("ON / OFF", juce::Rectangle<float>(0.924f * fw, 0.534f * fh, 0.060f * fw, 10.0f), juce::Justification::centred);
+
+        phaseZ1LcdBounds = { 0.422f * fw, 0.172f * fh, 0.178f * fw, 0.282f * fh };
+        return;
+    }
+
+    // === DEDICATED MODERN UDO SUPER GEMINI PHOTOREALISTIC SATIN-SILVER & VERMILION DUAL-LAYER CHASSIS (Model_HyperTwin) ===
+    if (currentModel == Model_HyperTwin)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+        const juce::Colour udoChar (0xFF23262C);
+        const juce::Colour udoLine (0xFF7B818B);
+        const juce::Colour udoOrg  (0xFFE84E24);
+        const juce::Colour udoDark (0xFF24272E);
+
+        // 1. Brushed Satin Architectural Silver-White Anodized Aluminum Chassis (exact UDO Super Gemini finish!)
+        renderPhotorealisticMetal(faceCache, { 0, 0, w, h },
+                                  juce::Colour(0xFFE3E6EA), juce::Colour(0xFFC9CDD4), true, 0.014f, 941u);
+        drawRecessedPanelAO(g, { 0.0f, 0.0f, fw, fh }, 6.0f);
+
+        // 4 Minimalist Satin Stainless Corner Mounting Screws
+        drawScrew(10.0f, 10.0f);
+        drawScrew(fw - 10.0f, 10.0f);
+        drawScrew(10.0f, fh - 10.0f);
+        drawScrew(fw - 10.0f, fh - 10.0f);
+
+        // Subtle Rear-Panel Micro-Silkscreen Legends along Top Aluminum Edge (exact photo touch!)
+        g.setColour(udoChar.withAlpha(0.55f));
+        g.setFont(juce::FontOptions(5.6f, juce::Font::bold));
+        g.drawText("LAYER OUTPUTS           MIX OUTPUTS                   PEDALS        MIDI        USB",
+                   juce::Rectangle<float>(0.055f * fw, 0.008f * fh, 0.640f * fw, 10.0f), juce::Justification::centredLeft);
+        g.setColour(udoLine.withAlpha(0.45f));
+        g.drawHorizontalLine(static_cast<int>(0.032f * fh), 12.0f, fw - 12.0f);
+
+        // 2. Iconic 4 Recessed Matte Dark-Anodized Charcoal Sub-Plates (UPPER/LOWER OSCILLATORS + UPPER/LOWER ENVELOPES!)
+        auto drawCharcoalBay = [&](float rx, float ry, float rw, float rh, const char* numTag)
+        {
+            auto r = juce::Rectangle<float>(rx * fw, ry * fh, rw * fw, rh * fh);
+            g.setColour(udoDark);
+            g.fillRoundedRectangle(r, 3.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.55f));
+            g.drawRoundedRectangle(r, 3.0f, 1.1f);
+            // Tiny crisp white number badge in top-left corner of bay (matching UDO [1] [2] square markers!)
+            auto tag = juce::Rectangle<float>(r.getX() + 4.0f, r.getY() + 4.0f, 11.0f, 11.0f);
+            g.setColour(juce::Colour(0xFFE8ECEF));
+            g.fillRect(tag);
+            g.setColour(udoDark);
+            g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+            g.drawText(numTag, tag, juce::Justification::centred);
+        };
+        drawCharcoalBay(0.362f, 0.056f, 0.128f, 0.272f, "1"); // Upper Oscillators
+        drawCharcoalBay(0.782f, 0.056f, 0.154f, 0.272f, "1"); // Upper Amp Envelope
+        drawCharcoalBay(0.362f, 0.366f, 0.128f, 0.272f, "2"); // Lower Oscillators
+        drawCharcoalBay(0.782f, 0.366f, 0.154f, 0.272f, "2"); // Lower VCF Envelope
+
+        // 3. Architectural Horizontal Tier Dividers + Centered Hairline Section Headers (Grey for Upper, Vermilion-Orange for Lower!)
+        auto drawUdoSectionHdr = [&](float rx0, float rx1, float ry, const char* title, juce::Colour accentCol)
+        {
+            const float x0 = rx0 * fw, x1 = rx1 * fw, y = ry * fh;
+            const float mid = 0.5f * (x0 + x1);
+            const float tw = static_cast<float>(std::strlen(title)) * 5.2f + 10.0f;
+            g.setColour(accentCol.withAlpha(0.72f));
+            if (mid - tw * 0.5f > x0 + 2.0f)
+                g.drawHorizontalLine(static_cast<int>(y + 5.0f), x0 + 2.0f, mid - tw * 0.5f);
+            if (mid + tw * 0.5f < x1 - 2.0f)
+                g.drawHorizontalLine(static_cast<int>(y + 5.0f), mid + tw * 0.5f, x1 - 2.0f);
+            g.setColour(accentCol);
+            g.setFont(juce::FontOptions(7.0f, juce::Font::bold));
+            g.drawText(title, juce::Rectangle<float>(mid - tw * 0.5f, y, tw, 10.0f), juce::Justification::centred, false);
+        };
+
+        // Upper Layer Hairline Headers (Charcoal)
+        drawUdoSectionHdr(0.018f, 0.088f, 0.038f, "UPPER",         udoChar);
+        drawUdoSectionHdr(0.094f, 0.194f, 0.038f, "LFO 1",         udoChar);
+        drawUdoSectionHdr(0.202f, 0.356f, 0.038f, "DDS MODULATOR", udoChar);
+        drawUdoSectionHdr(0.362f, 0.490f, 0.038f, "OSCILLATORS",   udoChar);
+        drawUdoSectionHdr(0.496f, 0.556f, 0.038f, "MIXER",         udoChar);
+        drawUdoSectionHdr(0.562f, 0.776f, 0.038f, "VCF (SSI2144)", udoChar);
+        drawUdoSectionHdr(0.782f, 0.936f, 0.038f, "AMP ENVELOPE",  udoChar);
+        drawUdoSectionHdr(0.940f, 0.984f, 0.038f, "DLY",           udoChar);
+
+        // Lower Layer Hairline Headers (Iconic Vermilion-Orange!)
+        drawUdoSectionHdr(0.018f, 0.088f, 0.346f, "LOWER",         udoOrg);
+        drawUdoSectionHdr(0.094f, 0.194f, 0.346f, "DYNAMICS",      udoOrg);
+        drawUdoSectionHdr(0.202f, 0.356f, 0.346f, "DUAL LAYER",    udoOrg);
+        drawUdoSectionHdr(0.362f, 0.490f, 0.346f, "LOWER OSC",     udoOrg);
+        drawUdoSectionHdr(0.496f, 0.556f, 0.346f, "TRACK",         udoOrg);
+        drawUdoSectionHdr(0.562f, 0.776f, 0.346f, "STEREO FX MOD", udoOrg);
+        drawUdoSectionHdr(0.782f, 0.936f, 0.346f, "VCF ENVELOPE",  udoOrg);
+        drawUdoSectionHdr(0.940f, 0.984f, 0.346f, "VERB",          udoOrg);
+
+        // Crisp Thin Vertical Module Dividers between Upper & Lower Columns
+        g.setColour(udoLine.withAlpha(0.36f));
+        for (float vx : { 0.091f, 0.198f, 0.359f, 0.493f, 0.559f, 0.779f, 0.938f })
+            g.drawVerticalLine(static_cast<int>(vx * fw), 0.044f * fh, 0.642f * fh);
+
+        // Middle Performance Strip Separator + Headers (y = 0.654..0.830)
+        g.setColour(udoLine.withAlpha(0.55f));
+        g.drawHorizontalLine(static_cast<int>(0.652f * fh), 12.0f, fw - 12.0f);
+        g.drawHorizontalLine(static_cast<int>(0.832f * fh), 12.0f, fw - 12.0f);
+
+        drawUdoSectionHdr(0.018f, 0.196f, 0.668f, "PATCHES",                      udoChar);
+        drawUdoSectionHdr(0.202f, 0.422f, 0.668f, "VOICE ASSIGN / BINAURAL MOD",  udoOrg);
+        drawUdoSectionHdr(0.430f, 0.792f, 0.668f, "DDS 1 FPGA WAVEFORM BANK (1 - 8)", udoChar);
+        drawUdoSectionHdr(0.800f, 0.984f, 0.668f, "CHORUS I / II & DELAY",        udoOrg);
+
+        // Subtle Horizontal Divider & Minimalist Architectural Brand Nameplate beside Bottom Ribbon Controller!
+        {
+            auto plaque = juce::Rectangle<float>(0.732f * fw, 0.854f * fh, 0.252f * fw, 0.110f * fh);
+            g.setColour(udoChar);
+            g.setFont(juce::FontOptions(17.5f, juce::Font::bold));
+            g.drawText("L.R.S", plaque.withWidth(62.0f).withHeight(22.0f), juce::Justification::centredLeft, false);
+            g.setColour(udoChar.withAlpha(0.92f));
+            g.setFont(juce::FontOptions(19.5f, juce::Font::bold));
+            g.drawText("HYPER TWIN", plaque.withLeft(plaque.getX() + 68.0f).withHeight(24.0f), juce::Justification::centredLeft, false);
+            g.setColour(udoOrg);
+            g.fillRect(plaque.getX(), plaque.getY() + 26.0f, plaque.getWidth() - 6.0f, 1.5f);
+            g.setColour(udoChar.withAlpha(0.72f));
+            g.setFont(juce::FontOptions(6.3f, juce::Font::bold));
+            g.drawText("20 VOICE DUAL LAYER POLYPHONIC BINAURAL ANALOG-HYBRID",
+                       plaque.withTop(plaque.getY() + 29.0f).withHeight(11.0f), juce::Justification::centredLeft, false);
+            g.setColour(udoChar.withAlpha(0.58f));
+            g.setFont(juce::FontOptions(6.0f, juce::Font::bold));
+            g.drawText("SYNTHESIZER WITH FPGA SUPER-WAVE & SSI2144 TECHNOLOGY",
+                       plaque.withTop(plaque.getY() + 39.0f).withHeight(10.0f), juce::Justification::centredLeft, false);
+        }
+        return;
+    }
+
+    // === DEDICATED 1971 HOHNER CLAVINET D6 — AMERICAN WALNUT, BLACK TOLEX & BRUSHED ALUMINUM HARDWARE CABINET (Model_Clav) ===
+    if (currentModel == Model_Clav)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+        const int cheekW = static_cast<int>(std::round(0.032f * fw));
+        const int hoodH  = static_cast<int>(std::round(0.184f * fh));
+        const int railY  = static_cast<int>(std::round(0.574f * fh));
+        const int botY   = static_cast<int>(std::round(0.962f * fh));
+
+        // 1. Hand-Rubbed 1971 American Walnut Wood Side Cheeks & Lower Trim Rail!
+        const juce::Colour walHi (0xFF965E38);
+        const juce::Colour walMid(0xFF643B20);
+        const juce::Colour walLo (0xFF361C0D);
+        renderPhotorealisticWood(faceCache, { 0, 0, cheekW, h }, walHi, walMid, walLo, true, 613u);
+        renderPhotorealisticWood(faceCache, { w - cheekW, 0, cheekW, h }, walHi, walMid, walLo, true, 619u);
+        renderPhotorealisticWood(faceCache, { cheekW, botY, w - 2 * cheekW, h - botY }, walHi, walMid, walLo, false, 631u);
+
+        // 2. Top Textured Matte-Black Tolex Leatherette Lid (0..hoodH)
+        renderPhotorealisticMetal(faceCache, { cheekW, 0, w - 2 * cheekW, hoodH },
+                                  juce::Colour(0xFF1F1C19), juce::Colour(0xFF100E0C), false, 0.055f, 641u);
+        g.setColour(juce::Colours::white.withAlpha(0.034f));
+        for (int py = 4; py < hoodH - 6; py += 5)
+            for (int px = cheekW + ((py & 1) ? 3 : 6); px < w - cheekW - 4; px += 7)
+                g.fillRect(px, py, 2, 1);
+
+        // Gleaming Brushed Chrome Dividing Trim Bar
+        {
+            juce::ColourGradient trimG(juce::Colour(0xFFEEECE6), 0.0f, static_cast<float>(hoodH - 5),
+                                       juce::Colour(0xFF6C6A67), 0.0f, static_cast<float>(hoodH + 2), false);
+            g.setGradientFill(trimG);
+            g.fillRect(static_cast<float>(cheekW), static_cast<float>(hoodH - 5), fw - 2.0f * static_cast<float>(cheekW), 7.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.76f));
+            g.drawHorizontalLine(hoodH + 2, static_cast<float>(cheekW), fw - static_cast<float>(cheekW));
+        }
+
+        // Iconic 1971 Hohner-Inspired Riveted Brushed-Chrome & Matte-Black Nameplate Badge!
+        {
+            auto badge = juce::Rectangle<float>(0.046f * fw, 0.022f * fh, 0.394f * fw, 0.132f * fh);
+            g.setColour(juce::Colour(0xFF0A0908).withAlpha(0.65f));
+            g.fillRoundedRectangle(badge.translated(1.5f, 2.5f), 4.0f);
+            juce::ColourGradient plateG(juce::Colour(0xFF282420), badge.getX(), badge.getY(),
+                                        juce::Colour(0xFF14110F), badge.getX(), badge.getBottom(), false);
+            g.setGradientFill(plateG);
+            g.fillRoundedRectangle(badge, 4.0f);
+            g.setColour(juce::Colour(0xFFDCD6C8).withAlpha(0.80f));
+            g.drawRoundedRectangle(badge, 4.0f, 1.4f);
+
+            drawScrew(badge.getX() + 10.0f, badge.getCentreY());
+            drawScrew(badge.getRight() - 10.0f, badge.getCentreY());
+
+            g.setColour(juce::Colour(0xFFF5F0E4));
+            g.setFont(juce::FontOptions(20.0f, juce::Font::bold));
+            g.drawText("LARUS", badge.withLeft(badge.getX() + 24.0f).withWidth(92.0f).withHeight(28.0f).translated(0.0f, 4.0f),
+                       juce::Justification::centredLeft, false);
+            g.setColour(juce::Colour(0xFFE69A3A));
+            g.setFont(juce::FontOptions(19.0f, juce::Font::bold));
+            g.drawText("CLAV D6", badge.withLeft(badge.getX() + 114.0f).withHeight(28.0f).translated(0.0f, 4.0f),
+                       juce::Justification::centredLeft, false);
+            g.setColour(juce::Colour(0xFFC8BEAA).withAlpha(0.80f));
+            g.setFont(juce::FontOptions(7.1f, juce::Font::bold));
+            g.drawText("ELECTRO-MECHANICAL STRINGED KEYBOARD  |  A/B/C/D PICKUPS  |  YARN MUTE & MU-TRON III",
+                       badge.withLeft(badge.getX() + 24.0f).withTop(badge.getY() + 33.0f).withHeight(13.0f),
+                       juce::Justification::centredLeft, false);
+        }
+
+        // 3. Upper Recessed Matte Black-Anodized Aluminum Rocker & Mute Bay (hoodH+2 .. railY)
+        auto upperPanel = juce::Rectangle<float>(static_cast<float>(cheekW), static_cast<float>(hoodH + 2),
+                                                 fw - 2.0f * static_cast<float>(cheekW), static_cast<float>(railY - hoodH - 2));
+        renderPhotorealisticMetal(faceCache, upperPanel.toNearestInt(),
+                                  juce::Colour(0xFF26221E), juce::Colour(0xFF161310), true, 0.022f, 647u);
+        drawRecessedPanelAO(g, upperPanel, 9.0f);
+
+        auto drawUpperBox = [&](float rx, float ry, float rw, float rh, const char* title)
+        {
+            auto r = juce::Rectangle<float>(rx * fw, ry * fh, rw * fw, rh * fh);
+            g.setColour(juce::Colour(0xFFD6AE68).withAlpha(0.56f));
+            g.drawRoundedRectangle(r, 4.0f, 1.0f);
+            const float tw = std::min(r.getWidth() - 12.0f, static_cast<float>(std::strlen(title)) * 5.2f + 16.0f);
+            auto hdr = juce::Rectangle<float>(r.getCentreX() - tw * 0.5f, r.getY() - 5.5f, tw, 11.0f);
+            g.setColour(juce::Colour(0xFF1E1B18));
+            g.fillRect(hdr);
+            g.setColour(juce::Colour(0xFFEAC782));
+            g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+            g.drawText(title, hdr, juce::Justification::centred, false);
+        };
+        drawUpperBox(0.044f, 0.214f, 0.138f, 0.330f, "PICKUP MATRIX");
+        drawUpperBox(0.190f, 0.214f, 0.274f, 0.330f, "PARALLEL ROCKER EQ");
+        drawUpperBox(0.826f, 0.214f, 0.132f, 0.330f, "DAMPER & OUT");
+
+        // 4. Lower Brushed Silver-Aluminum Preamp, Mu-Tron III & Stomp Console Rail (railY .. botY)
+        auto lowerRail = juce::Rectangle<float>(static_cast<float>(cheekW), static_cast<float>(railY),
+                                                fw - 2.0f * static_cast<float>(cheekW), static_cast<float>(botY - railY));
+        renderPhotorealisticMetal(faceCache, lowerRail.toNearestInt(),
+                                  juce::Colour(0xFFDCD9D1), juce::Colour(0xFFB4B0A7), true, 0.016f, 653u);
+        drawRecessedPanelAO(g, lowerRail, 6.0f);
+        g.setColour(juce::Colours::black.withAlpha(0.70f));
+        g.fillRect(static_cast<float>(cheekW), static_cast<float>(railY - 2), fw - 2.0f * static_cast<float>(cheekW), 3.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.55f));
+        g.drawHorizontalLine(railY + 1, static_cast<float>(cheekW), fw - static_cast<float>(cheekW));
+
+        auto drawSilverSection = [&](float rx, float ry, float rw, float rh, const char* title)
+        {
+            auto r = juce::Rectangle<float>(rx * fw, ry * fh, rw * fw, rh * fh);
+            g.setColour(juce::Colour(0xFF262320).withAlpha(0.62f));
+            g.drawRoundedRectangle(r, 3.5f, 1.05f);
+            const float tw = std::min(r.getWidth() - 14.0f, static_cast<float>(std::strlen(title)) * 5.2f + 14.0f);
+            auto hdr = juce::Rectangle<float>(r.getCentreX() - tw * 0.5f, r.getY() - 5.5f, tw, 11.0f);
+            g.setColour(juce::Colour(0xFFD2CFC7));
+            g.fillRect(hdr);
+            g.setColour(juce::Colour(0xFF181512));
+            g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+            g.drawText(title, hdr, juce::Justification::centred, false);
+        };
+        drawSilverSection(0.044f, 0.598f, 0.282f, 0.346f, "STRING & MECHANICS");
+        drawSilverSection(0.336f, 0.598f, 0.294f, 0.346f, "MU-TRON III AUTO-WAH");
+        drawSilverSection(0.640f, 0.598f, 0.318f, 0.346f, "TWIN AMP & VINTAGE STOMPS");
+
+        drawWoodJoinerySeam(g, static_cast<float>(cheekW), 0.0f, fh);
+        drawWoodJoinerySeam(g, fw - static_cast<float>(cheekW) - 1.0f, 0.0f, fh);
+        drawScrew(static_cast<float>(cheekW) + 8.0f, static_cast<float>(hoodH) + 11.0f);
+        drawScrew(fw - static_cast<float>(cheekW) - 8.0f, static_cast<float>(hoodH) + 11.0f);
+        drawScrew(static_cast<float>(cheekW) + 8.0f, static_cast<float>(botY) - 10.0f);
+        drawScrew(fw - static_cast<float>(cheekW) - 8.0f, static_cast<float>(botY) - 10.0f);
+
+        clavMonitorBounds = { 0.474f * fw, 0.214f * fh, 0.342f * fw, 0.330f * fh };
+        return;
+    }
+
+    // === DEDICATED 2022 OBERHEIM OB-X8 — AMERICAN WALNUT, MATTE OBSIDIAN STEEL & 8 SLATE-BLUE-GREY MODULE PLATES (Model_TitanX8!) ===
+    if (currentModel == Model_TitanX8)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+        const int cheekW = std::max(20, static_cast<int>(fw * 0.024f));
+
+        // 1. Matte Obsidian-Black Steel Chassis (full center span between walnut cheeks!)
+        renderPhotorealisticMetal(faceCache, juce::Rectangle<int>(cheekW, 0, w - 2 * cheekW, h),
+                                  juce::Colour(0xFF1F232A), juce::Colour(0xFF0E1015), false, 0.014f, 677u);
+
+        // 2. American Walnut Side Cheeks (exact warm vertical wood grain from OB-X8 photo!)
+        const juce::Colour walHi(0xFF8C5B3A), walMid(0xFF623B22), walLo(0xFF331B0D);
+        renderPhotorealisticWood(faceCache, juce::Rectangle<int>(0, 0, cheekW, h), walHi, walMid, walLo, true, 683u);
+        renderPhotorealisticWood(faceCache, juce::Rectangle<int>(w - cheekW, 0, cheekW, h), walHi, walMid, walLo, true, 691u);
+        drawWoodJoinerySeam(g, static_cast<float>(cheekW), 0.0f, fh);
+        drawWoodJoinerySeam(g, fw - static_cast<float>(cheekW) - 1.0f, 0.0f, fh);
+
+        // 3. Eight Signature Cool Slate-Blue-Grey OB-X8 Module Plates!
+        auto drawObPlate = [&](float rx, float ry, float rw, float rh, const char* footerTitle,
+                               const char* topRibbon = nullptr, float ribY = 0.0f)
+        {
+            auto r = juce::Rectangle<float>(rx * fw, ry * fh, rw * fw, rh * fh);
+            g.setColour(juce::Colours::black.withAlpha(0.55f));
+            g.fillRoundedRectangle(r.translated(0.0f, 2.5f), 2.5f);
+
+            juce::ColourGradient pg(juce::Colour(0xFF9EAAB8), r.getTopLeft(),
+                                    juce::Colour(0xFF838F9E), r.getBottomLeft(), false);
+            g.setGradientFill(pg);
+            g.fillRoundedRectangle(r, 2.0f);
+            g.setColour(juce::Colours::white.withAlpha(0.24f));
+            g.drawHorizontalLine(static_cast<int>(r.getY()) + 1, r.getX() + 1.0f, r.getRight() - 1.0f);
+            g.setColour(juce::Colour(0xFF14171D));
+            g.drawRoundedRectangle(r, 2.0f, 1.25f);
+
+            if (topRibbon != nullptr)
+            {
+                auto bar = juce::Rectangle<float>(r.getX() + 5.0f, (ribY > 0.0f ? ribY * fh : r.getY() + 7.0f), r.getWidth() - 10.0f, 12.0f);
+                g.setColour(juce::Colour(0xFF1D222A));
+                g.fillRect(bar);
+                g.setColour(juce::Colour(0xFFE6EDF5));
+                g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+                g.drawText(topRibbon, bar, juce::Justification::centred, false);
+            }
+
+            if (footerTitle != nullptr)
+            {
+                auto ftr = juce::Rectangle<float>(r.getX() + 4.0f, r.getBottom() - 21.0f, r.getWidth() - 8.0f, 17.0f);
+                g.setColour(juce::Colour(0xFFF3F6FA));
+                g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
+                g.drawText(footerTitle, ftr, juce::Justification::centred, false);
+            }
+        };
+
+        drawObPlate(0.034f, 0.055f, 0.098f, 0.760f, "MASTER",      "LEVEL / BAL");
+        drawObPlate(0.140f, 0.055f, 0.098f, 0.760f, "CONTROL",     "VINTAGE / GLIDE");
+        drawObPlate(0.246f, 0.055f, 0.156f, 0.760f, "MODULATION",  "LFO / DEST 1 / DEST 2");
+        drawObPlate(0.410f, 0.055f, 0.180f, 0.470f, "OSCILLATORS", "VCO 1  /  PW  /  VCO 2");
+        drawObPlate(0.598f, 0.055f, 0.176f, 0.470f, "FILTER",      "SEM 12dB / CEM3320");
+        drawObPlate(0.782f, 0.055f, 0.184f, 0.470f, nullptr,       "FILTER ENVELOPE");
+        drawObPlate(0.410f, 0.545f, 0.120f, 0.270f, "KEYBOARD",    "SPLIT / DOUBLE");
+        drawObPlate(0.538f, 0.545f, 0.428f, 0.270f, "PROGRAMMER",  nullptr);
+
+        // Second dark header bar for VOLUME ENVELOPE inside Plate 6!
+        {
+            auto vBar = juce::Rectangle<float>(0.782f * fw + 5.0f, 0.279f * fh, 0.184f * fw - 10.0f, 12.0f);
+            g.setColour(juce::Colour(0xFF1D222A));
+            g.fillRect(vBar);
+            g.setColour(juce::Colour(0xFFE6EDF5));
+            g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+            g.drawText("VOLUME ENVELOPE", vBar, juce::Justification::centred, false);
+        }
+
+        // Authentic OB-X8 "-- TRIANGLE --" bracket lines under SAW+PLS buttons in OSCILLATORS plate!
+        auto drawTriBracket = [&](float xL, float xR, float yLine)
+        {
+            g.setColour(juce::Colour(0xFF1A1E24));
+            g.drawLine(xL * fw, yLine * fh - 4.0f, xL * fw, yLine * fh, 1.1f);
+            g.drawLine(xR * fw, yLine * fh - 4.0f, xR * fw, yLine * fh, 1.1f);
+            g.drawLine(xL * fw, yLine * fh, xR * fw, yLine * fh, 1.1f);
+            g.setFont(juce::FontOptions(6.3f, juce::Font::bold));
+            g.drawText("TRIANGLE", juce::Rectangle<float>(xL * fw, yLine * fh + 1.0f, (xR - xL) * fw, 9.0f), juce::Justification::centred, false);
+        };
+        drawTriBracket(0.415f, 0.467f, 0.448f);
+        drawTriBracket(0.531f, 0.583f, 0.448f);
+
+        // Subtle column divider rules inside MODULATION plate (matching photo!)
+        g.setColour(juce::Colour(0xFF28303B).withAlpha(0.32f));
+        g.drawVerticalLine(static_cast<int>(0.299f * fw), 0.105f * fh, 0.745f * fh);
+        g.drawVerticalLine(static_cast<int>(0.348f * fw), 0.105f * fh, 0.745f * fh);
+
+        // 4. Lower Matte-Black Chassis Bezel: Classic White Oberheim-Style Calligraphic Emblem on Bottom-Right!
+        g.setColour(juce::Colour(0xFF2A303A).withAlpha(0.55f));
+        g.drawHorizontalLine(static_cast<int>(0.836f * fh), static_cast<float>(cheekW) + 12.0f, fw - static_cast<float>(cheekW) - 12.0f);
+
+        g.setColour(juce::Colour(0xFF9EAAB8).withAlpha(0.75f));
+        g.setFont(juce::FontOptions(8.4f, juce::Font::bold));
+        g.drawText("8-VOICE DISCRETE ANALOG POLYPHONIC SYNTHESIZER  |  OB-X SEM + OB-Xa/8 CEM3320  |  BI-TIMBRAL",
+                   juce::Rectangle<float>(0.036f * fw, 0.872f * fh, 0.58f * fw, 20.0f), juce::Justification::centredLeft, false);
+
+        auto logoR = juce::Rectangle<float>(0.740f * fw, 0.855f * fh, 0.226f * fw, 42.0f);
+        g.setColour(juce::Colour(0xFFE63936));
+        g.fillRoundedRectangle(logoR.getX() + 4.0f, logoR.getCentreY() - 9.0f, 5.0f, 18.0f, 2.0f);
+        g.setColour(juce::Colour(0xFFF5F7FB));
+        g.setFont(juce::FontOptions(24.0f, juce::Font::bold | juce::Font::italic));
+        g.drawText("Titan X8", logoR.withTrimmedLeft(16.0f).withWidth(130.0f), juce::Justification::centredLeft, false);
+        g.setColour(juce::Colour(0xFF9EAAB8));
+        g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
+        g.drawText("LARUS ANALOG", logoR.withTrimmedLeft(144.0f), juce::Justification::centredLeft, false);
+
+        titanX8OledBounds = { 0.606f * fw, 0.568f * fh, 0.118f * fw, 0.180f * fh };
+        return;
+    }
+
+    // === DEDICATED 2018 MOOG GRANDMOTHER — ICONIC BAUHAUS COLOR-BLOCKED SEMI-MODULAR PANEL & 905 SPRING REVERB (Model_GrandM!) ===
+    if (currentModel == Model_GrandM)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+
+        // 1. Matte Jet-Black Powder-Coated Steel Chassis (authentic folded Moog metal enclosure!)
+        renderPhotorealisticMetal(faceCache, juce::Rectangle<int>(0, 0, w, h),
+                                  juce::Colour(0xFF1D2026), juce::Colour(0xFF0E1014), false, 0.015f, 709u);
+
+        // Subtle satin-black side bevels
+        g.setColour(juce::Colours::white.withAlpha(0.08f));
+        g.fillRect(0.0f, 0.0f, 3.0f, fh);
+        g.setColour(juce::Colours::black.withAlpha(0.55f));
+        g.fillRect(fw - 3.0f, 0.0f, 3.0f, fh);
+
+        // Helper: Photorealistic 3.5mm Eurorack / Moog Patchbay Hex-Nut Jack (White = Output, Dark = Input!)
+        auto drawPatchJack = [&](float rx, float ry, bool isOutput, const char* lbl, bool onBright)
+        {
+            const float cx = rx * fw;
+            const float cy = ry * fh;
+            const float rOut = 6.2f;
+            if (isOutput)
+            {
+                g.setColour(juce::Colour(0xFFF4F6FA));
+                g.fillRoundedRectangle(cx - 8.5f, cy - 8.5f, 17.0f, 17.0f, 2.5f);
+            }
+            // Brushed chrome hex nut ring
+            g.setColour(juce::Colour(0xFFBCC4CE));
+            g.fillEllipse(cx - rOut, cy - rOut, rOut * 2.0f, rOut * 2.0f);
+            g.setColour(juce::Colour(0xFF3A404A));
+            g.drawEllipse(cx - rOut, cy - rOut, rOut * 2.0f, rOut * 2.0f, 1.0f);
+            // Dark recessed 3.5mm sleeve hole
+            g.setColour(juce::Colour(0xFF090B0E));
+            g.fillEllipse(cx - 3.2f, cy - 3.2f, 6.4f, 6.4f);
+            g.setColour(juce::Colours::white.withAlpha(0.45f));
+            juce::Path hiArc;
+            hiArc.addCentredArc(cx, cy, rOut - 1.0f, rOut - 1.0f, 0.0f, -2.5f, -0.6f, true);
+            g.strokePath(hiArc, juce::PathStrokeType(1.1f));
+            if (lbl != nullptr)
+            {
+                g.setColour(onBright ? juce::Colour(0xFF14161A) : juce::Colour(0xFFCED5DF));
+                g.setFont(juce::FontOptions(5.8f, juce::Font::bold));
+                g.drawText(lbl, juce::Rectangle<float>(cx - 16.0f, cy + 7.5f, 32.0f, 9.0f), juce::Justification::centred, false);
+            }
+        };
+
+        // Helper: Bauhaus Color-Blocked Module Plate with crisp Moog top header rule!
+        auto drawGmPlate = [&](float rx, float ry, float rw, float rh,
+                               juce::Colour topCol, juce::Colour botCol,
+                               const char* title, bool darkInk)
+        {
+            auto r = juce::Rectangle<float>(rx * fw, ry * fh, rw * fw, rh * fh);
+            g.setColour(juce::Colours::black.withAlpha(0.48f));
+            g.fillRoundedRectangle(r.translated(0.0f, 2.0f), 2.5f);
+
+            juce::ColourGradient grad(topCol, r.getTopLeft(), botCol, r.getBottomLeft(), false);
+            g.setGradientFill(grad);
+            g.fillRoundedRectangle(r, 2.0f);
+
+            g.setColour(juce::Colours::white.withAlpha(darkInk ? 0.28f : 0.10f));
+            g.drawHorizontalLine(static_cast<int>(r.getY()) + 1, r.getX() + 1.0f, r.getRight() - 1.0f);
+            g.setColour(darkInk ? juce::Colour(0xFF181B20) : juce::Colour(0xFF424954));
+            g.drawRoundedRectangle(r, 2.0f, 1.15f);
+
+            if (title != nullptr)
+            {
+                auto hdr = juce::Rectangle<float>(r.getX() + 4.0f, r.getY() + 3.0f, r.getWidth() - 8.0f, 13.0f);
+                g.setColour(darkInk ? juce::Colour(0xFF14161A) : juce::Colour(0xFFF0F4FA));
+                g.setFont(juce::FontOptions(8.4f, juce::Font::bold));
+                g.drawText(title, hdr, juce::Justification::centred, false);
+                g.setColour((darkInk ? juce::Colour(0xFF14161A) : juce::Colour(0xFF8A94A4)).withAlpha(0.42f));
+                g.drawHorizontalLine(static_cast<int>(hdr.getBottom()) + 1, r.getX() + 5.0f, r.getRight() - 5.0f);
+            }
+        };
+
+        // 2. Iconic 2018 Moog Grandmother Color-Blocked Module Architecture!
+        drawGmPlate(0.020f, 0.028f, 0.092f, 0.788f, juce::Colour(0xFFEAD93A), juce::Colour(0xFFD5BE1E), "ARP / SEQ",   true);  // Yellow
+        drawGmPlate(0.116f, 0.028f, 0.136f, 0.788f, juce::Colour(0xFF1B1E24), juce::Colour(0xFF121418), "MODULATION",  false); // Black
+        drawGmPlate(0.256f, 0.028f, 0.166f, 0.788f, juce::Colour(0xFF8BC4EC), juce::Colour(0xFF6EAEDB), "OSCILLATORS", true);  // Powder Blue
+        drawGmPlate(0.426f, 0.028f, 0.080f, 0.788f, juce::Colour(0xFF1B1E24), juce::Colour(0xFF121418), "MIXER",       false); // Black (CP3)
+        drawGmPlate(0.510f, 0.028f, 0.084f, 0.788f, juce::Colour(0xFF1B1E24), juce::Colour(0xFF121418), "UTILITIES",   false); // Black
+        drawGmPlate(0.598f, 0.028f, 0.144f, 0.788f, juce::Colour(0xFF86DB44), juce::Colour(0xFF67BE2B), "FILTER",      true);  // Acid Lime Green
+        drawGmPlate(0.746f, 0.028f, 0.144f, 0.788f, juce::Colour(0xFF1B1E24), juce::Colour(0xFF121418), "ENVELOPE",    false); // Black (911)
+        drawGmPlate(0.894f, 0.028f, 0.086f, 0.510f, juce::Colour(0xFF1B1E24), juce::Colour(0xFF121418), "OUTPUT",      false); // Black
+        // Hot Pink-Coral SPRING REVERB Corner Plate (Signature Grandmother Visual Highlight!)
+        drawGmPlate(0.894f, 0.544f, 0.086f, 0.272f, juce::Colour(0xFFE8486E), juce::Colour(0xFFCB2E54), "SPRING REV",  true);
+
+        // 3. Authentic 3.5mm Semi-Modular Patchbay Jack Strip Across Top of Every Module!
+        drawPatchJack(0.042f, 0.100f, false, "CLK",  true);
+        drawPatchJack(0.066f, 0.100f, false, "RST",  true);
+        drawPatchJack(0.090f, 0.100f, true,  "GATE", true);
+
+        drawPatchJack(0.136f, 0.100f, false, "RATE", false);
+        drawPatchJack(0.168f, 0.100f, false, "SYNC", false);
+        drawPatchJack(0.200f, 0.100f, true,  "WAVE", false);
+        drawPatchJack(0.232f, 0.100f, true,  "S/H",  false);
+
+        drawPatchJack(0.278f, 0.100f, false, "1V/O", true);
+        drawPatchJack(0.306f, 0.100f, false, "PWM",  true);
+        drawPatchJack(0.334f, 0.100f, true,  "OUT1", true);
+        drawPatchJack(0.366f, 0.100f, false, "LIN",  true);
+        drawPatchJack(0.398f, 0.100f, true,  "OUT2", true);
+
+        drawPatchJack(0.444f, 0.100f, false, "O1",   false);
+        drawPatchJack(0.466f, 0.100f, false, "O2",   false);
+        drawPatchJack(0.488f, 0.100f, true,  "OUT",  false);
+
+        drawPatchJack(0.526f, 0.100f, false, "M1",   false);
+        drawPatchJack(0.552f, 0.100f, false, "M2",   false);
+        drawPatchJack(0.578f, 0.100f, true,  "HP",   false);
+
+        drawPatchJack(0.622f, 0.100f, false, "CUT",  true);
+        drawPatchJack(0.670f, 0.100f, false, "ENV",  true);
+        drawPatchJack(0.718f, 0.100f, true,  "OUT",  true);
+
+        drawPatchJack(0.770f, 0.100f, false, "TRIG", false);
+        drawPatchJack(0.818f, 0.100f, true,  "+EG",  false);
+        drawPatchJack(0.866f, 0.100f, true,  "-EG",  false);
+
+        drawPatchJack(0.918f, 0.100f, false, "VCA",  false);
+        drawPatchJack(0.956f, 0.100f, true,  "OUT",  false);
+
+        // Subtle silkscreen divider & CP3 badge inside MIXER & OSCILLATORS
+        g.setColour(juce::Colour(0xFF14161A).withAlpha(0.28f));
+        g.drawVerticalLine(static_cast<int>(0.336f * fw), 0.160f * fh, 0.775f * fh);
+        g.setColour(juce::Colour(0xFF7EBBE6).withAlpha(0.65f));
+        g.setFont(juce::FontOptions(6.4f, juce::Font::bold));
+        g.drawText("CP3 DISCRETE", juce::Rectangle<float>(0.428f * fw, 0.776f * fh, 0.076f * fw, 12.0f), juce::Justification::centred, false);
+        g.setColour(juce::Colour(0xFF14161A).withAlpha(0.68f));
+        g.drawText("904A 24dB LADDER", juce::Rectangle<float>(0.602f * fw, 0.776f * fh, 0.136f * fw, 12.0f), juce::Justification::centred, false);
+        g.setColour(juce::Colour(0xFF8C96A4));
+        g.drawText("911 ADSR", juce::Rectangle<float>(0.750f * fw, 0.776f * fh, 0.136f * fw, 12.0f), juce::Justification::centred, false);
+
+        // 4. ICONIC FULL-WIDTH POWDER-BLUE BOTTOM RIBBON ("GRAND MODULAR  SEMI-MODULAR ANALOG SYNTHESIZER")!
+        auto rib = juce::Rectangle<float>(0.020f * fw, 0.832f * fh, 0.960f * fw, 0.136f * fh);
+        juce::ColourGradient ribGrad(juce::Colour(0xFF8BC4EC), rib.getTopLeft(),
+                                     juce::Colour(0xFF72B2DF), rib.getBottomLeft(), false);
+        g.setGradientFill(ribGrad);
+        g.fillRoundedRectangle(rib, 2.5f);
+        g.setColour(juce::Colours::white.withAlpha(0.30f));
+        g.drawHorizontalLine(static_cast<int>(rib.getY()) + 1, rib.getX() + 2.0f, rib.getRight() - 2.0f);
+        g.setColour(juce::Colour(0xFF14161A));
+        g.drawRoundedRectangle(rib, 2.5f, 1.3f);
+
+        // Signature two-style typography matching "GRANDMOTHER" in the photo:
+        // Solid heavy black "GRAND" + crisp outlined "MODULAR" + stacked "SEMI-MODULAR / ANALOG SYNTHESIZER"
+        const float logoY = rib.getY() + 6.0f;
+        const float logoH = rib.getHeight() - 12.0f;
+        g.setFont(juce::FontOptions(31.0f, juce::Font::bold));
+        g.setColour(juce::Colour(0xFF111317));
+        g.drawText("GRAND", juce::Rectangle<float>(rib.getX() + 14.0f, logoY, 126.0f, logoH), juce::Justification::centredLeft, false);
+
+        auto modTxtR = juce::Rectangle<float>(rib.getX() + 138.0f, logoY, 186.0f, logoH);
+        g.setColour(juce::Colour(0xFF111317));
+        for (int dx = -1; dx <= 1; ++dx)
+            for (int dy = -1; dy <= 1; ++dy)
+                if (dx != 0 || dy != 0)
+                    g.drawText("MODULAR", modTxtR.translated(static_cast<float>(dx) * 1.2f, static_cast<float>(dy) * 1.2f), juce::Justification::centredLeft, false);
+        g.setColour(juce::Colour(0xFF83BFE8));
+        g.drawText("MODULAR", modTxtR, juce::Justification::centredLeft, false);
+
+        g.setColour(juce::Colour(0xFF161A20));
+        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+        g.drawText("SEMI-MODULAR", juce::Rectangle<float>(rib.getX() + 332.0f, rib.getY() + 13.0f, 185.0f, 14.0f), juce::Justification::centredLeft, false);
+        g.drawText("ANALOG SYNTHESIZER", juce::Rectangle<float>(rib.getX() + 332.0f, rib.getY() + 27.0f, 185.0f, 14.0f), juce::Justification::centredLeft, false);
+
+        // Clean right-side "LARUS" emblem matching Moog badge position!
+        g.setColour(juce::Colour(0xFF14161A));
+        g.setFont(juce::FontOptions(20.0f, juce::Font::bold));
+        g.drawText("LARUS", juce::Rectangle<float>(rib.getRight() - 96.0f, rib.getY() + 8.0f, 84.0f, 24.0f), juce::Justification::centredRight, false);
+        g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+        g.drawText("GRAND M  905", juce::Rectangle<float>(rib.getRight() - 108.0f, rib.getY() + 31.0f, 96.0f, 12.0f), juce::Justification::centredRight, false);
+
+        grandMStatusBounds = { 0.758f * fw, 0.848f * fh, 0.130f * fw, 0.104f * fh };
+        return;
+    }
+
+    // === DEDICATED 2024 ARTURIA POLYBRUTE 12 — CHAMPAGNE-CREAM ALUMINUM, WALNUT CHEEKS, 5 VENT GRILLES & WALNUT RIBBON (Model_Brute12!) ===
+    if (currentModel == Model_Brute12)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+        const int cheekW = std::max(22, static_cast<int>(fw * 0.024f));
+
+        // 1. Warm Champagne-Cream / Sand-Beige Anodized Brushed Aluminum Chassis!
+        renderPhotorealisticMetal(faceCache, juce::Rectangle<int>(cheekW, 0, w - 2 * cheekW, h),
+                                  juce::Colour(0xFFE6DEC9), juce::Colour(0xFFCBC0AA), false, 0.012f, 733u);
+
+        // 2. Oiled American Walnut Side Cheeks (matching PolyBrute 12 tapered wood sides!)
+        const juce::Colour walHi(0xFF8A5D3E), walMid(0xFF633E26), walLo(0xFF382012);
+        renderPhotorealisticWood(faceCache, juce::Rectangle<int>(0, 0, cheekW, h), walHi, walMid, walLo, true, 739u);
+        renderPhotorealisticWood(faceCache, juce::Rectangle<int>(w - cheekW, 0, cheekW, h), walHi, walMid, walLo, true, 743u);
+        drawWoodJoinerySeam(g, static_cast<float>(cheekW), 0.0f, fh);
+        drawWoodJoinerySeam(g, fw - static_cast<float>(cheekW) - 1.0f, 0.0f, fh);
+
+        // 3. Five Signature Matte-Black Perforated Rear Ventilation Grilles Across Top Edge!
+        const float ventW = (fw - 2.0f * static_cast<float>(cheekW) - 72.0f) / 5.0f;
+        for (int i = 0; i < 5; ++i)
+        {
+            auto vr = juce::Rectangle<float>(static_cast<float>(cheekW) + 16.0f + static_cast<float>(i) * (ventW + 10.0f),
+                                             0.016f * fh, ventW, 0.056f * fh);
+            g.setColour(juce::Colour(0xFF141312));
+            g.fillRoundedRectangle(vr, 3.0f);
+            g.setColour(juce::Colour(0xFF32302C));
+            for (float gx = vr.getX() + 4.0f; gx < vr.getRight() - 3.0f; gx += 4.5f)
+                g.drawVerticalLine(static_cast<int>(gx), vr.getY() + 2.0f, vr.getBottom() - 2.0f);
+            g.setColour(juce::Colours::white.withAlpha(0.28f));
+            g.drawHorizontalLine(static_cast<int>(vr.getBottom()) + 1, vr.getX() + 2.0f, vr.getRight() - 2.0f);
+        }
+
+        // Subtle horizontal aluminum bevel below the 5 top vent grilles
+        g.setColour(juce::Colour(0xFF8C8170).withAlpha(0.55f));
+        g.drawHorizontalLine(static_cast<int>(0.084f * fh), static_cast<float>(cheekW), fw - static_cast<float>(cheekW));
+
+        // 4. Clean Architectural Silkscreen Module Frames on Champagne-Cream Aluminum!
+        auto drawPbSec = [&](float rx, float ry, float rw, float rh, const char* title, juce::Colour accent = juce::Colour(0xFF5A5248))
+        {
+            auto r = juce::Rectangle<float>(rx * fw, ry * fh, rw * fw, rh * fh);
+            g.setColour(accent.withAlpha(0.35f));
+            g.drawRoundedRectangle(r, 2.5f, 1.0f);
+            if (title != nullptr)
+            {
+                g.setColour(juce::Colour(0xFFDAD0BC));
+                auto tb = juce::Rectangle<float>(r.getCentreX() - 48.0f, r.getY() - 6.0f, 96.0f, 12.0f);
+                g.fillRect(tb);
+                g.setColour(accent);
+                g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+                g.drawText(title, tb, juce::Justification::centred, false);
+            }
+        };
+
+        // Top-Left PolyBrute 12 Branding
+        g.setColour(juce::Colour(0xFF1F1C18));
+        g.setFont(juce::FontOptions(17.5f, juce::Font::bold));
+        g.drawText("BRUTE 12", juce::Rectangle<float>(0.034f * fw, 0.094f * fh, 0.110f * fw, 22.0f), juce::Justification::centredLeft, false);
+        g.setColour(juce::Colour(0xFF5A5248));
+        g.setFont(juce::FontOptions(6.7f, juce::Font::bold));
+        g.drawText("12-VOICE ANALOG MORPH", juce::Rectangle<float>(0.034f * fw, 0.136f * fh, 0.112f * fw, 12.0f), juce::Justification::centredLeft, false);
+
+        drawPbSec(0.148f, 0.112f, 0.192f, 0.242f, "VCO 1");
+        drawPbSec(0.148f, 0.368f, 0.192f, 0.242f, "VCO 2");
+        drawPbSec(0.148f, 0.624f, 0.192f, 0.242f, "MIXER");
+
+        drawPbSec(0.348f, 0.112f, 0.172f, 0.228f, "STEINER 12dB", juce::Colour(0xFF7B4A34));
+        drawPbSec(0.348f, 0.352f, 0.172f, 0.256f, "MORPH / ROUTING", juce::Colour(0xFF4A443C));
+        drawPbSec(0.348f, 0.620f, 0.172f, 0.246f, "LADDER 24dB",  juce::Colour(0xFF2B7A72));
+
+        drawPbSec(0.526f, 0.112f, 0.116f, 0.245f, "VCF ENV");
+        drawPbSec(0.526f, 0.368f, 0.116f, 0.245f, "VCA ENV");
+        drawPbSec(0.526f, 0.624f, 0.116f, 0.242f, "MOD ENV");
+
+        drawPbSec(0.648f, 0.112f, 0.184f, 0.530f, nullptr);
+        drawPbSec(0.648f, 0.650f, 0.184f, 0.216f, "LFO 1 / LFO 2");
+
+        drawPbSec(0.838f, 0.112f, 0.130f, 0.474f, "STEREO FX / OUT");
+        drawPbSec(0.838f, 0.594f, 0.130f, 0.272f, "FX & MORPH A/B");
+
+        // 5. Horizontal Oiled Walnut Wood Ribbon Bar Above Keybed (exact PolyBrute 12 signature!)
+        const int ribYi = static_cast<int>(0.888f * fh);
+        const int ribHi = std::max(28, h - ribYi - 4);
+        renderPhotorealisticWood(faceCache, juce::Rectangle<int>(cheekW, ribYi, w - 2 * cheekW, ribHi),
+                                 walHi, walMid, walLo, false, 751u);
+        g.setColour(juce::Colours::black.withAlpha(0.55f));
+        g.drawHorizontalLine(ribYi, static_cast<float>(cheekW), fw - static_cast<float>(cheekW));
+        g.setColour(juce::Colour(0xFFD8B088).withAlpha(0.28f));
+        g.drawHorizontalLine(ribYi + 1, static_cast<float>(cheekW), fw - static_cast<float>(cheekW));
+
+        // Left etched "MORPHÉE" label & Right laser-etched "LARUS  BRUTE 12" badge on the walnut strip!
+        g.setColour(juce::Colour(0xFFE8D8C0).withAlpha(0.80f));
+        g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
+        g.drawText("TOUCH RIBBON", juce::Rectangle<float>(0.036f * fw, static_cast<float>(ribYi) + 6.0f, 0.115f * fw, static_cast<float>(ribHi) - 12.0f), juce::Justification::centredLeft, false);
+
+        g.setColour(juce::Colour(0xFFF2E6D4).withAlpha(0.88f));
+        g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
+        g.drawText("LARUS", juce::Rectangle<float>(0.808f * fw, static_cast<float>(ribYi) + 4.0f, 0.154f * fw, static_cast<float>(ribHi) - 8.0f), juce::Justification::centredRight, false);
+        g.setColour(juce::Colour(0xFFD6C2A8).withAlpha(0.75f));
+        g.setFont(juce::FontOptions(8.5f, juce::Font::bold));
+        g.drawText("POLYPHONIC FULLTOUCH", juce::Rectangle<float>(0.790f * fw, static_cast<float>(ribYi) + 6.0f, 0.110f * fw, static_cast<float>(ribHi) - 12.0f), juce::Justification::centredLeft, false);
+
+        brute12OledBounds   = { 0.652f * fw, 0.116f * fh, 0.176f * fw, 0.174f * fh };
+        brute12MatrixBounds = { 0.652f * fw, 0.300f * fh, 0.176f * fw, 0.336f * fh };
+        return;
+    }
+
+    // === DEDICATED ONDE MAGNETIQUE OM-1 CASSETTE SYNTHESIZER (ALUMINUM) 3D HARDWARE FACEPLATE (Model_MagneOM1) ===
+    if (currentModel == Model_MagneOM1)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+
+        // 1. Subtle Warm-Slate Studio Desk Backdrop + Grounded Contact Shadow Under the OM-1 Hardware Unit!
+        juce::ColourGradient deskG(juce::Colour(0xFF282B30), 0.0f, 0.0f,
+                                   juce::Colour(0xFF17191D), 0.0f, fh, false);
+        g.setGradientFill(deskG);
+        g.fillAll();
+
+        // Subtle rear-edge hardware jack ports peeking above the top rim (#5 RIBBON, #7 CV, #8 GATE, #9 OUT, #10 5V, #13..#15 RADIO!)
+        auto drawTopPort = [&](float rx, float rw, const char* lbl, juce::Colour col)
+        {
+            const float px = rx * fw, pw = rw * fw;
+            g.setColour(col);
+            g.fillRoundedRectangle(px, 0.044f * fh, pw, 0.024f * fh, 2.0f);
+            g.setColour(juce::Colours::white.withAlpha(0.32f));
+            g.drawHorizontalLine(static_cast<int>(0.045f * fh), px + 1.5f, px + pw - 1.5f);
+            g.setColour(juce::Colour(0xFFA8B0B8).withAlpha(0.76f));
+            g.setFont(juce::FontOptions(6.3f, juce::Font::bold));
+            g.drawText(lbl, juce::Rectangle<float>(px - 18.0f, 0.010f * fh, pw + 36.0f, 0.032f * fh),
+                       juce::Justification::centred, false);
+        };
+        drawTopPort(0.115f, 0.016f, "TAPE/RAD", juce::Colour(0xFF16181B));
+        drawTopPort(0.185f, 0.024f, "TUNING",   juce::Colour(0xFF202328));
+        drawTopPort(0.262f, 0.016f, "AM/FM",    juce::Colour(0xFF16181B));
+        drawTopPort(0.418f, 0.014f, "RIBBON",   juce::Colour(0xFF9EA4AA));
+        drawTopPort(0.562f, 0.014f, "CV IN",    juce::Colour(0xFF9EA4AA));
+        drawTopPort(0.625f, 0.014f, "GATE",     juce::Colour(0xFF9EA4AA));
+        drawTopPort(0.758f, 0.014f, "AUDIO OUT",juce::Colour(0xFF9EA4AA));
+        drawTopPort(0.864f, 0.018f, "5V DC",    juce::Colour(0xFF1A1C20));
+
+        // Soft studio ambient cast shadow beneath both halves of the OM-1
+        auto cassOuter = juce::Rectangle<float>(0.042f * fw, 0.068f * fh, 0.320f * fw, 0.790f * fh);
+        auto alumPlate = juce::Rectangle<float>(0.358f * fw, 0.062f * fh, 0.610f * fw, 0.802f * fh);
+        for (int s = 4; s >= 1; --s)
+        {
+            const float sf = static_cast<float>(s);
+            g.setColour(juce::Colours::black.withAlpha(0.14f * (5.0f - sf) * 0.45f));
+            g.fillRoundedRectangle(cassOuter.translated(sf * 1.4f, sf * 2.5f).expanded(sf * 0.8f), 20.0f);
+            g.fillRoundedRectangle(alumPlate.translated(sf * 1.4f, sf * 2.5f).expanded(sf * 0.8f), 4.0f);
+        }
+
+        // 2. RIGHT 2/3: CLEAR POWDER-COATED RAW HORIZONTAL-BRUSHED ALUMINUM FACEPLATE!
+        renderPhotorealisticMetal(faceCache, alumPlate.toNearestInt(),
+                                  juce::Colour(0xFFC5C9C7), juce::Colour(0xFFA0A5A3), true, 0.048f, 1801u);
+
+        // Subtle overhead diagonal studio softbox sheen across the raw brushed aluminum
+        juce::ColourGradient sheenG(juce::Colours::white.withAlpha(0.16f), alumPlate.getTopLeft(),
+                                    juce::Colours::transparentWhite,
+                                    juce::Point<float>(alumPlate.getCentreX() + 80.0f, alumPlate.getBottom()), false);
+        sheenG.addColour(0.45, juce::Colours::white.withAlpha(0.05f));
+        g.setGradientFill(sheenG);
+        g.fillRect(alumPlate);
+
+        // Machined beveled aluminum plate rim (bright top/left chamfer, dark bottom/right milled edge!)
+        g.setColour(juce::Colours::white.withAlpha(0.68f));
+        g.drawHorizontalLine(static_cast<int>(alumPlate.getY()), alumPlate.getX(), alumPlate.getRight());
+        g.drawVerticalLine(static_cast<int>(alumPlate.getX()), alumPlate.getY(), alumPlate.getBottom());
+        g.setColour(juce::Colour(0xFF3E4244).withAlpha(0.85f));
+        g.drawHorizontalLine(static_cast<int>(alumPlate.getBottom()) - 1, alumPlate.getX(), alumPlate.getRight());
+        g.drawVerticalLine(static_cast<int>(alumPlate.getRight()) - 1, alumPlate.getY(), alumPlate.getBottom());
+        g.setColour(juce::Colour(0xFF565B5E).withAlpha(0.60f));
+        g.drawRoundedRectangle(alumPlate, 2.5f, 1.1f);
+
+        // 4 Real Blender 4.3 Cycles 3D Stainless Phillips Pan-Head Corner Screws (Exact OM-1 corner placement!)
+        ArturiaHardwareSprites::drawScrew(g, 0.376f * fw, 0.095f * fh, 5.2f);
+        ArturiaHardwareSprites::drawScrew(g, 0.950f * fw, 0.095f * fh, 5.2f);
+        ArturiaHardwareSprites::drawScrew(g, 0.376f * fw, 0.832f * fh, 5.2f);
+        ArturiaHardwareSprites::drawScrew(g, 0.950f * fw, 0.832f * fh, 5.2f);
+
+        // Iconic Top-Right Etched White/Silver Cursive "Onde Magnetique  OM-1" Branding (Exact step_4_shot_1.png style!)
+        {
+            const auto brandR = juce::Rectangle<float>(0.640f * fw, 0.092f * fh, 0.295f * fw, 0.075f * fh);
+            const juce::String omBrand = juce::String::fromUTF8("Onde Magn\xC3\xA9tique");
+            g.setColour(juce::Colour(0xFF5A6062).withAlpha(0.35f));
+            g.setFont(juce::FontOptions(juce::Font::getDefaultSerifFontName(), 21.0f, juce::Font::italic));
+            g.drawText(omBrand, brandR.withTrimmedRight(66.0f).translated(0.8f, 1.0f), juce::Justification::centredRight, false);
+            g.setColour(juce::Colour(0xFFF6F8F8).withAlpha(0.90f));
+            g.drawText(omBrand, brandR.withTrimmedRight(66.0f), juce::Justification::centredRight, false);
+
+            g.setFont(juce::FontOptions(17.5f, juce::Font::plain));
+            g.setColour(juce::Colour(0xFF5A6062).withAlpha(0.35f));
+            g.drawText("OM-1", brandR.withLeft(brandR.getRight() - 60.0f).translated(0.7f, 1.0f), juce::Justification::centredLeft, false);
+            g.setColour(juce::Colour(0xFFF6F8F8).withAlpha(0.88f));
+            g.drawText("OM-1", brandR.withLeft(brandR.getRight() - 60.0f), juce::Justification::centredLeft, false);
+        }
+
+        // Subtle dark anodized separation shadow where black cassette shell meets brushed aluminum plate
+        juce::ColourGradient seamSh(juce::Colours::black.withAlpha(0.45f), alumPlate.getX(), 0.0f,
+                                    juce::Colours::transparentBlack, alumPlate.getX() + 14.0f, 0.0f, false);
+        g.setGradientFill(seamSh);
+        g.fillRect(alumPlate.getX(), alumPlate.getY(), 14.0f, alumPlate.getHeight());
+
+        // Subtle etched STACCATO / SWELL micro-hints beside the #4 Chrome Toggle Switch!
+        g.setColour(juce::Colour(0xFF2A2E30).withAlpha(0.72f));
+        g.setFont(juce::FontOptions(6.2f, juce::Font::bold));
+        g.drawText("STAC", juce::Rectangle<float>(0.368f * fw, 0.436f * fh, 0.032f * fw, 12.0f), juce::Justification::centredRight, false);
+        g.drawText("SWL",  juce::Rectangle<float>(0.458f * fw, 0.436f * fh, 0.030f * fw, 12.0f), juce::Justification::centredLeft, false);
+
+        // Recessed Power LED #6 bezel ring (live glowing ruby center drawn in paint()!)
+        om1LedBounds = { 0.426f * fw - 7.0f, 0.258f * fh - 7.0f, 14.0f, 14.0f };
+        g.setColour(juce::Colour(0xFF424648));
+        g.fillEllipse(om1LedBounds.reduced(2.0f));
+        return;
+    }
+
+    // === DEDICATED NOVATION BASS STATION II — SWIFTY EDITION 3D PHOTOREALISTIC HARDWARE FACEPLATE (Model_SubStationII) ===
+    if (currentModel == Model_SubStationII)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+
+        // 1. Satin Light-Silver Brushed Aluminum / Metallic Chassis (Exact Swifty Edition Colorway!)
+        renderPhotorealisticMetal(faceCache, { 0, 0, w, h },
+                                  juce::Colour(0xFFE7EAEF), juce::Colour(0xFFC9CED5), true, 0.032f, 1901u);
+
+        // Subtle overhead studio top chamfer & soft bottom depth bezel
+        g.setColour(juce::Colours::white.withAlpha(0.75f));
+        g.drawHorizontalLine(0, 0.0f, fw);
+        g.drawHorizontalLine(1, 0.0f, fw);
+        g.setColour(juce::Colour(0xFF7B828A).withAlpha(0.55f));
+        g.drawHorizontalLine(h - 1, 0.0f, fw);
+
+        const juce::Colour swCyan  (0xFF1D9AD6); // Iconic Ian "Swifty" Swift Rave Cyan-Blue!
+        const juce::Colour swCyanHi(0xFF28ACE8);
+        const juce::Colour swCyanLo(0xFF1585BE);
+        const juce::Colour swInk   (0xFF181C22);
+
+        // Helper: Vivid Swifty Grafix Cyan-Blue Silkscreen Stencil Panel with Crisp Stencil Title & Arrow!
+        auto drawSwiftyBlock = [&](float rx, float ry, float rw, float rh, const char* title, bool titleBottom = false)
+        {
+            auto r = juce::Rectangle<float>(rx * fw, ry * fh, rw * fw, rh * fh);
+            juce::ColourGradient cg(swCyanHi, r.getTopLeft(), swCyanLo, r.getBottomRight(), false);
+            g.setGradientFill(cg);
+            g.fillRoundedRectangle(r, 2.5f);
+            g.setColour(juce::Colour(0xFF0E6A98).withAlpha(0.45f));
+            g.drawRoundedRectangle(r, 2.5f, 1.0f);
+
+            if (title != nullptr && title[0] != '\0')
+            {
+                auto hdr = titleBottom
+                    ? juce::Rectangle<float>(r.getX() + 6.0f, r.getBottom() - 17.5f, r.getWidth() - 12.0f, 15.0f)
+                    : juce::Rectangle<float>(r.getX() + 6.0f, r.getY() + 2.5f, r.getWidth() - 12.0f, 15.0f);
+                g.setColour(juce::Colour(0xFFF6F9FC));
+                g.setFont(juce::FontOptions(10.2f, juce::Font::bold));
+                g.drawText(title, hdr, juce::Justification::centred, false);
+                // Crisp Swifty graphic stencil underline & right arrow ticks
+                const float ly = titleBottom ? (hdr.getY() - 1.0f) : (hdr.getBottom() + 0.5f);
+                g.setColour(juce::Colours::white.withAlpha(0.55f));
+                g.drawHorizontalLine(static_cast<int>(ly), r.getX() + 8.0f, r.getRight() - 8.0f);
+            }
+        };
+
+        // 2. ICONIC SWIFTY GRAFIX CYAN-BLUE GRAPHIC-DESIGN MODULE BLOCKS (Exact Photo Silhouette!)
+        drawSwiftyBlock(0.014f, 0.036f, 0.214f, 0.424f, "VOLUME  |  PATCH");
+        drawSwiftyBlock(0.236f, 0.036f, 0.258f, 0.424f, "OSCILLATORS  >");
+        drawSwiftyBlock(0.562f, 0.036f, 0.130f, 0.424f, "<  MIXER  >");
+        drawSwiftyBlock(0.698f, 0.036f, 0.288f, 0.424f, "<  FILTERS  (CLASSIC / ACID)");
+
+        drawSwiftyBlock(0.014f, 0.482f, 0.214f, 0.440f, "ARPEGGIATOR  |  AFX", true);
+        drawSwiftyBlock(0.302f, 0.482f, 0.214f, 0.440f, "LFOS  /  FX", true);
+        drawSwiftyBlock(0.522f, 0.482f, 0.316f, 0.440f, "ENVELOPES  (AMP 1  |  MOD 2)", true);
+
+        // Silver-accented SUB OSC, PORTA & EFFECTS graphic headers (exact photo contrast blocks!)
+        {
+            // SUB OSC silver column with bold cyan header
+            auto subR = juce::Rectangle<float>(0.498f * fw, 0.036f * fh, 0.058f * fw, 0.424f * fh);
+            g.setColour(swCyan);
+            g.drawRoundedRectangle(subR, 2.5f, 1.8f);
+            g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
+            g.drawText("SUB OSC", juce::Rectangle<float>(subR.getX(), subR.getY() + 3.0f, subR.getWidth(), 16.0f), juce::Justification::centred, false);
+
+            // PORTA silver column + iconic "Swifty Grafix" boxed logo badge!
+            auto portaR = juce::Rectangle<float>(0.234f * fw, 0.482f * fh, 0.062f * fw, 0.440f * fh);
+            g.setColour(swCyan);
+            g.drawRoundedRectangle(portaR, 2.5f, 1.8f);
+            g.setFont(juce::FontOptions(9.2f, juce::Font::bold));
+            g.drawText("PORTA", juce::Rectangle<float>(portaR.getX(), portaR.getY() + 3.0f, portaR.getWidth(), 15.0f), juce::Justification::centred, false);
+            // Iconic bottom-left cyan "Swifty Grafix" badge!
+            auto swBadge = juce::Rectangle<float>(portaR.getX() + 4.0f, portaR.getBottom() - 42.0f, portaR.getWidth() - 8.0f, 34.0f);
+            g.setColour(swCyan);
+            g.fillRoundedRectangle(swBadge, 2.5f);
+            g.setColour(juce::Colours::white);
+            g.drawRoundedRectangle(swBadge.reduced(2.0f), 1.5f, 1.1f);
+            g.setFont(juce::FontOptions(7.8f, juce::Font::bold));
+            g.drawText("Swifty\nGrafix", swBadge, juce::Justification::centred, false);
+
+            // EFFECTS silver upper bay + bold cyan EFFECTS bottom bar + Swifty starburst emblem!
+            auto fxR = juce::Rectangle<float>(0.844f * fw, 0.482f * fh, 0.142f * fw, 0.440f * fh);
+            g.setColour(swCyan);
+            g.drawRoundedRectangle(fxR, 2.5f, 1.8f);
+            auto fxBan = juce::Rectangle<float>(fxR.getX(), fxR.getBottom() - 42.0f, fxR.getWidth(), 42.0f);
+            g.fillRoundedRectangle(fxBan, 2.0f);
+            g.setColour(juce::Colours::white);
+            g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+            g.drawText("<  EFFECTS", fxBan.reduced(6.0f, 4.0f), juce::Justification::centredLeft, false);
+
+            // Iconic Swifty 8-point compass starburst icon in bottom-right corner!
+            const float scx = fxBan.getRight() - 22.0f, scy = fxBan.getCentreY();
+            for (int a = 0; a < 8; ++a)
+            {
+                const float ang = static_cast<float>(a) * (juce::MathConstants<float>::pi * 0.25f);
+                const float len = (a & 1) ? 7.5f : 11.0f;
+                g.drawLine(scx, scy, scx + std::cos(ang) * len, scy + std::sin(ang) * len, 1.5f);
+            }
+        }
+
+        // 3. Top-Left Recessed Glossy-Black Bezel for 2-Digit Crimson 7-Segment LED ('23') + Bold "SUB STATION II" Branding!
+        swiftyLedBounds = { 0.104f * fw, 0.088f * fh, 0.108f * fw, 0.152f * fh };
+        g.setColour(juce::Colour(0xFF0A0B0E));
+        g.fillRoundedRectangle(swiftyLedBounds.expanded(3.0f), 3.5f);
+        g.setColour(juce::Colour(0xFF3E444D));
+        g.drawRoundedRectangle(swiftyLedBounds.expanded(3.0f), 3.5f, 1.0f);
+
+        g.setColour(juce::Colour(0xFF0E1318));
+        g.setFont(juce::FontOptions(11.8f, juce::Font::bold));
+        g.drawText("SUB STATION II", juce::Rectangle<float>(0.020f * fw, 0.376f * fh, 0.200f * fw, 16.0f), juce::Justification::centredLeft, false);
+        g.setColour(juce::Colour(0xFFF4F8FC).withAlpha(0.92f));
+        g.setFont(juce::FontOptions(6.8f, juce::Font::bold));
+        g.drawText("SWIFTY EDITION  |  ANALOGUE SYNTHESIZER", juce::Rectangle<float>(0.020f * fw, 0.415f * fh, 0.202f * fw, 13.0f), juce::Justification::centredLeft, false);
+
+        // White divider between AMP 1 & MOD 2 fader banks inside ENVELOPES
+        g.setColour(juce::Colours::white.withAlpha(0.45f));
+        g.drawVerticalLine(static_cast<int>(0.712f * fw), 0.500f * fh, 0.878f * fh);
+
+        // 4. Bottom Key-Shift Micro-Legend Bar Above Keybed (Exact Novation Bass Station II Signature!)
+        {
+            const float ly = 0.938f * fh;
+            g.setColour(swCyan);
+            g.drawHorizontalLine(static_cast<int>(ly), 0.014f * fw, 0.986f * fw);
+            static const char* kKeyTags[8] = { "MOD WHEEL", "AFTERTOUCH", "LFO", "OSCILLATOR", "VELOCITY", "VCA", "ARP / AFX", "GLOBAL" };
+            const float step = 0.972f / 8.0f;
+            for (int i = 0; i < 8; ++i)
+            {
+                auto tr = juce::Rectangle<float>((0.014f + static_cast<float>(i) * step) * fw, ly + 2.5f, step * fw - 4.0f, 16.0f);
+                g.setColour(swCyan.withAlpha(0.85f));
+                g.drawRoundedRectangle(tr, 2.0f, 0.9f);
+                g.setColour(swInk.withAlpha(0.82f));
+                g.setFont(juce::FontOptions(7.0f, juce::Font::bold));
+                g.drawText(kKeyTags[i], tr, juce::Justification::centred, false);
+            }
+        }
         return;
     }
 
@@ -7890,6 +10595,71 @@ void ClassicSynthDeck::paint(juce::Graphics& g)
     {
         if (!cobalt22LcdBounds.isEmpty()) drawCobalt22Lcd(g, cobalt22LcdBounds);
     }
+    else if (currentModel == Model_PhaseZ1)
+    {
+        if (!phaseZ1LcdBounds.isEmpty()) drawPhaseZ1Lcd(g, phaseZ1LcdBounds);
+        // Live glowing golden highlight frame around active PD waveform icon (1..8) below LCD!
+        const float fw = static_cast<float>(getWidth()), fh = static_cast<float>(getHeight());
+        const int activeW1 = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+        const float icW = 0.0225f * fw;
+        auto ir = juce::Rectangle<float>(0.416f * fw + static_cast<float>(activeW1) * (icW + 2.0f), 0.520f * fh, icW, 0.068f * fh);
+        g.setColour(juce::Colour(0xFFE5C23E).withAlpha(0.22f));
+        g.fillRoundedRectangle(ir, 1.5f);
+        g.setColour(juce::Colour(0xFFE5C23E));
+        g.drawRoundedRectangle(ir, 1.5f, 1.4f);
+
+        // Live glowing golden highlight around active top-right Vibrato Wave box (0..3)!
+        const int activeVib = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::lfoShape(1)))));
+        const float vibW = 0.022f * fw;
+        auto vr = juce::Rectangle<float>(0.624f * fw + static_cast<float>(activeVib) * (vibW + 3.0f), 0.024f * fh, vibW, 0.068f * fh);
+        g.setColour(juce::Colour(0xFFE5C23E).withAlpha(0.20f));
+        g.fillRect(vr);
+        g.setColour(juce::Colour(0xFFE5C23E));
+        g.drawRect(vr, 1.5f);
+    }
+    else if (currentModel == Model_Clav)
+    {
+        if (!clavMonitorBounds.isEmpty())
+            drawClavD6Monitor(g, clavMonitorBounds);
+    }
+    else if (currentModel == Model_TitanX8)
+    {
+        if (!titanX8OledBounds.isEmpty())
+            drawTitanX8Oled(g, titanX8OledBounds);
+    }
+    else if (currentModel == Model_GrandM)
+    {
+        if (!grandMStatusBounds.isEmpty())
+            drawGrandMPatchStrip(g, grandMStatusBounds);
+    }
+    else if (currentModel == Model_Brute12)
+    {
+        if (!brute12OledBounds.isEmpty() && !brute12MatrixBounds.isEmpty())
+            drawBrute12MatrixOled(g, brute12OledBounds, brute12MatrixBounds);
+    }
+    else if (currentModel == Model_MagneOM1 && !om1LedBounds.isEmpty())
+    {
+        // Live breathing ruby-red 3mm Power / Audio Signal LED (#6) on the brushed aluminum OM-1 faceplate!
+        const float lv = juce::jlimit(0.0f, 1.0f, engine.getOm1AudioLevel() * 2.2f);
+        const float cx = om1LedBounds.getCentreX();
+        const float cy = om1LedBounds.getCentreY();
+        drawHardwareDomeLed(g, cx, cy, 4.2f, juce::Colour(0xFFE82A2E), true);
+        if (lv > 0.04f)
+        {
+            const float hr = 11.0f + lv * 8.0f;
+            juce::ColourGradient halo(juce::Colour(0xFFFF4642).withAlpha(0.38f * lv), cx, cy,
+                                      juce::Colour(0x00FF4642), cx + hr, cy + hr, true);
+            g.setGradientFill(halo);
+            g.fillEllipse(cx - hr, cy - hr, hr * 2.0f, hr * 2.0f);
+        }
+    }
+    else if (currentModel == Model_SubStationII && !swiftyLedBounds.isEmpty())
+    {
+        // Live Glowing Crimson 2-Digit 7-Segment LED Display ('23' .. '27' or 'AF' when AFX Mode is active!)
+        const bool afxOn = getParamRaw(ParamID::subDirect) >= 0.5f;
+        const juce::String digits = afxOn ? "AF" : juce::String(swiftyPatchNum).paddedLeft('0', 2);
+        drawSevenSegDisplay(g, swiftyLedBounds, digits, juce::Colour(0xFFFF2B20));
+    }
 }
 
 void ClassicSynthDeck::resized()
@@ -7961,8 +10731,40 @@ void ClassicSynthDeck::resized()
         updateModelVContextualVisibility();
     if (ribbonStrip)
     {
-        ribbonStrip->setBounds(static_cast<int>(0.060f * w), static_cast<int>(0.884f * h),
-                               static_cast<int>(0.880f * w), static_cast<int>(0.088f * h));
+        if (currentModel == Model_HyperTwin)
+            ribbonStrip->setBounds(static_cast<int>(0.020f * w), static_cast<int>(0.856f * h),
+                                   static_cast<int>(0.698f * w), static_cast<int>(0.106f * h));
+        else if (currentModel == Model_Brute12)
+            ribbonStrip->setBounds(static_cast<int>(0.156f * w), static_cast<int>(0.900f * h),
+                                   static_cast<int>(0.624f * w), static_cast<int>(0.072f * h));
+        else
+            ribbonStrip->setBounds(static_cast<int>(0.060f * w), static_cast<int>(0.884f * h),
+                                   static_cast<int>(0.880f * w), static_cast<int>(0.088f * h));
+    }
+    if (morpheePad)
+    {
+        morpheePad->setBounds(static_cast<int>(0.036f * w), static_cast<int>(0.180f * h),
+                              static_cast<int>(0.100f * w), static_cast<int>(0.405f * h));
+    }
+    if (om1Cassette)
+    {
+        om1Cassette->setBounds(static_cast<int>(0.016f * w), static_cast<int>(0.064f * h),
+                               static_cast<int>(0.340f * w), static_cast<int>(0.796f * h));
+    }
+    if (om1FsvcPad)
+    {
+        om1FsvcPad->setBounds(static_cast<int>(0.388f * w), static_cast<int>(0.556f * h),
+                              static_cast<int>(0.076f * w), static_cast<int>(0.254f * h));
+    }
+    if (om1KeyPad)
+    {
+        om1KeyPad->setBounds(static_cast<int>(0.488f * w), static_cast<int>(0.552f * h),
+                             static_cast<int>(0.456f * w), static_cast<int>(0.286f * h));
+    }
+    if (om1PitchRibbon)
+    {
+        om1PitchRibbon->setBounds(static_cast<int>(0.362f * w), static_cast<int>(0.880f * h),
+                                  static_cast<int>(0.604f * w), static_cast<int>(0.090f * h));
     }
     if (currentModel == Model_Acidline303)
         acidStripBounds = { 0.214f * w, 0.524f * h, 0.654f * w, 0.424f * h };
@@ -7997,6 +10799,35 @@ void ClassicSynthDeck::resized()
     if (currentModel == Model_Cobalt22)
     {
         cobalt22LcdBounds = { 0.546f * w, 0.268f * h, 0.182f * w, 0.320f * h };
+    }
+    if (currentModel == Model_PhaseZ1)
+    {
+        phaseZ1LcdBounds = { 0.422f * w, 0.172f * h, 0.178f * w, 0.282f * h };
+    }
+    if (currentModel == Model_Clav)
+    {
+        clavMonitorBounds = { 0.474f * w, 0.214f * h, 0.342f * w, 0.330f * h };
+    }
+    if (currentModel == Model_TitanX8)
+    {
+        titanX8OledBounds = { 0.606f * w, 0.568f * h, 0.118f * w, 0.180f * h };
+    }
+    if (currentModel == Model_GrandM)
+    {
+        grandMStatusBounds = { 0.758f * w, 0.848f * h, 0.130f * w, 0.104f * h };
+    }
+    if (currentModel == Model_Brute12)
+    {
+        brute12OledBounds   = { 0.652f * w, 0.116f * h, 0.176f * w, 0.174f * h };
+        brute12MatrixBounds = { 0.652f * w, 0.300f * h, 0.176f * w, 0.336f * h };
+    }
+    if (currentModel == Model_MagneOM1)
+    {
+        om1LedBounds = { 0.426f * w - 7.0f, 0.258f * h - 7.0f, 14.0f, 14.0f };
+    }
+    if (currentModel == Model_SubStationII)
+    {
+        swiftyLedBounds = { 0.104f * w, 0.088f * h, 0.108f * w, 0.152f * h };
     }
 
     faceCache = {};
@@ -8114,6 +10945,195 @@ void ClassicSynthDeck::refreshLiveTelemetry()
         {
             lastDx7Alg = wt; lastDx7Fm = pos; lastDx7Fb = grit; lastDx7ModR = cut; lastDx7TinR = res;
             if (!cobalt22LcdBounds.isEmpty()) repaint(cobalt22LcdBounds.toNearestInt().expanded(2));
+        }
+        return;
+    }
+    if (currentModel == Model_PhaseZ1)
+    {
+        const int w1 = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+        const int w2 = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))));
+        const int lm = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+        const int vs = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::lfoShape(1)))));
+        const int rg = (getParamRaw(ParamID::flt2On) >= 0.5f) ? 1 : 0;
+        const int ns = (getParamRaw(ParamID::noiseOn) >= 0.5f) ? 1 : 0;
+        const float dcw = getParamRaw(ParamID::oscAWtPos);
+        const float env = getParamRaw(ParamID::oscAWarpAmt);
+        const float det = getParamRaw(ParamID::oscADetune);
+        const int key = (vs << 12) | (w1 << 8) | (w2 << 4) | (lm << 2) | (rg << 1) | ns;
+        if (key != lastDx7Alg || std::abs(dcw - lastDx7Fm) > 0.005f || std::abs(env - lastDx7Fb) > 0.005f || std::abs(det - lastDx7ModR) > 0.005f)
+        {
+            lastDx7Alg = key; lastDx7Fm = dcw; lastDx7Fb = env; lastDx7ModR = det;
+            if (!phaseZ1LcdBounds.isEmpty()) repaint(phaseZ1LcdBounds.toNearestInt().expanded(2));
+            repaint(static_cast<int>(0.412f * getWidth()), static_cast<int>(0.515f * getHeight()),
+                    static_cast<int>(0.198f * getWidth()), static_cast<int>(0.080f * getHeight()));
+            repaint(static_cast<int>(0.620f * getWidth()), static_cast<int>(0.018f * getHeight()),
+                    static_cast<int>(0.110f * getWidth()), static_cast<int>(0.082f * getHeight()));
+            static const char* kVibN[4] = { "VB TRI", "VB SW+", "VB SW-", "VB SQR" };
+            for (auto& sw : switches)
+                if (sw.relBounds.getX() > 0.900f && sw.relBounds.getY() < 0.30f)
+                    sw.sw->setLabelText(kVibN[vs]);
+        }
+        return;
+    }
+    if (currentModel == Model_HyperTwin)
+    {
+        const int d2w = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))));
+        if (d2w != lastDx7Alg)
+        {
+            lastDx7Alg = d2w;
+            static const char* kD2N[4] = { "D2 SAW", "D2 PLS", "D2 TRI", "D2 SUB" };
+            for (auto& sw : switches)
+                if (std::abs(sw.relBounds.getX() - 0.381f) < 0.002f)
+                    sw.sw->setLabelText(kD2N[d2w]);
+        }
+        return;
+    }
+    if (currentModel == Model_Clav)
+    {
+        const float strEnv = std::max(engine.getClavStringEnv(), engine.getMasterPeakLevel());
+        const float wahN   = engine.getClavWahNorm();
+        const float muteV  = getParamRaw(ParamID::oscADetune);
+        const int pm = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+        const int eqMask = (getParamRaw(ParamID::subOn) >= 0.5f ? 1 : 0)
+                         | (getParamRaw(ParamID::oscBOn) >= 0.5f ? 2 : 0)
+                         | (getParamRaw(ParamID::flt2On) >= 0.5f ? 4 : 0)
+                         | (getParamRaw(ParamID::flt2Parallel) >= 0.5f ? 8 : 0);
+        const int wahOn = (getParamRaw(ParamID::fltOn) >= 0.5f) ? 1 : 0;
+        const int wahDn = (getParamRaw(ParamID::subDirect) >= 0.5f) ? 1 : 0;
+        const int key = (pm << 6) | (eqMask << 2) | (wahOn << 1) | wahDn;
+        if (key != lastClavStateKey || std::abs(strEnv - lastClavStrEnv) > 0.008f
+            || std::abs(wahN - lastClavWahNorm) > 0.012f || std::abs(muteV - lastClavMute) > 0.008f)
+        {
+            lastClavStateKey = key;
+            lastClavStrEnv   = strEnv;
+            lastClavWahNorm  = wahN;
+            lastClavMute     = muteV;
+            for (auto& sw : switches)
+                if (std::abs(sw.relBounds.getX() - 0.344f) < 0.002f && sw.relBounds.getY() > 0.70f)
+                    sw.sw->setLabelText(wahDn ? "DOWN" : "UP");
+            if (!clavMonitorBounds.isEmpty())
+                repaint(clavMonitorBounds.toNearestInt().expanded(2));
+        }
+        return;
+    }
+    if (currentModel == Model_TitanX8)
+    {
+        const int fMode = juce::jlimit(0, 5, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+        const int cutQ  = static_cast<int>(std::round(getParamRaw(ParamID::fltCutoff) * 0.05f));
+        const int vntQ  = static_cast<int>(std::round(getParamRaw(ParamID::vintageDrift) * 50.0f));
+        const int xmQ   = static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpAmt) * 50.0f));
+        const int dbl   = getParamRaw(ParamID::flt2Parallel) >= 0.5f ? 1 : 0;
+        const int uni   = getParamRaw(ParamID::oscAUnison) >= 2.0f ? 1 : 0;
+        const int vc    = engine.getActiveVoiceCount();
+        const int key   = (fMode << 16) ^ (cutQ << 8) ^ (vntQ << 4) ^ (xmQ << 2) ^ (dbl << 1) ^ uni ^ (vc << 12) ^ (titanX8Page2Mode << 20);
+        if (key != lastTitanX8StateKey)
+        {
+            lastTitanX8StateKey = key;
+            if (!titanX8OledBounds.isEmpty())
+                repaint(titanX8OledBounds.toNearestInt().expanded(2));
+        }
+        return;
+    }
+    if (currentModel == Model_GrandM)
+    {
+        const int pm   = juce::jlimit(0, 5, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+        const int vm   = juce::jlimit(0, 2, static_cast<int>(std::round(getParamRaw(ParamID::flt2Mode))));
+        const int kbQ  = static_cast<int>(std::round(getParamRaw(ParamID::fltKeytrack) * 2.0f));
+        const int spQ  = static_cast<int>(std::round(getParamRaw(ParamID::oscAWidth) * 50.0f));
+        const int sync = static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == Warp_Sync ? 1 : 0;
+        const float spEnv = engine.getGrandMSpringEnv();
+        const int key  = (pm << 14) ^ (vm << 10) ^ (kbQ << 8) ^ (spQ << 1) ^ sync;
+        if (key != lastGrandMStateKey || std::abs(spEnv - lastGrandMSpringEnv) > 0.03f)
+        {
+            lastGrandMStateKey = key;
+            lastGrandMSpringEnv = spEnv;
+            static const char* kPatchShort[6] = { "NORM", "AU FM", "CP3 FB", "S&H", "EG>O2", "PR-RV" };
+            static const char* kVcaShort[3]   = { "ENV", "KB RLS", "DRONE" };
+            static const char* kKbShort[3]    = { "KB OFF", "KB 1:2", "KB 1:1" };
+            for (auto& sw : switches)
+            {
+                if (std::abs(sw.relBounds.getX() - 0.520f) < 0.002f && sw.relBounds.getY() > 0.55f)
+                    sw.sw->setLabelText(kPatchShort[pm]);
+                else if (std::abs(sw.relBounds.getX() - 0.904f) < 0.002f && sw.relBounds.getY() > 0.35f)
+                    sw.sw->setLabelText(kVcaShort[vm]);
+                else if (std::abs(sw.relBounds.getX() - 0.642f) < 0.002f && sw.relBounds.getY() > 0.40f)
+                    sw.sw->setLabelText(kKbShort[juce::jlimit(0, 2, kbQ)]);
+            }
+            if (!grandMStatusBounds.isEmpty())
+                repaint(grandMStatusBounds.toNearestInt().expanded(2));
+        }
+        return;
+    }
+    if (currentModel == Model_Brute12)
+    {
+        const int mpQ = static_cast<int>(std::round(getParamRaw(ParamID::oscABlend) * 50.0f));
+        const int mtQ = static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpAmt) * 50.0f));
+        const int smQ = static_cast<int>(std::round(getParamRaw(ParamID::oscBBlend) * 50.0f));
+        const int parQ= static_cast<int>(std::round(getParamRaw(ParamID::fltMix) * 20.0f));
+        const int myQ = static_cast<int>(std::round(getParamRaw(ParamID::macro(2)) * 20.0f));
+        const int vc  = engine.getActiveVoiceCount();
+        const int key = (mpQ << 18) ^ (mtQ << 12) ^ (smQ << 6) ^ (parQ << 2) ^ myQ ^ (vc << 24);
+        if (key != lastBrute12StateKey)
+        {
+            lastBrute12StateKey = key;
+            if (morpheePad) morpheePad->repaint();
+            if (!brute12OledBounds.isEmpty())   repaint(brute12OledBounds.toNearestInt().expanded(2));
+            if (!brute12MatrixBounds.isEmpty()) repaint(brute12MatrixBounds.toNearestInt().expanded(2));
+        }
+        return;
+    }
+    if (currentModel == Model_MagneOM1)
+    {
+        if (om1Cassette)
+            om1Cassette->advanceReel(1.0f / 18.0f);
+        const float lv = engine.getOm1AudioLevel();
+        const int fsQ = static_cast<int>(std::round(getParamRaw(ParamID::macro(1)) * 40.0f));
+        const int rbQ = static_cast<int>(std::round(getParamRaw(ParamID::macro(2)) * 40.0f));
+        const int fmB = getParamRaw(ParamID::flt2On) >= 0.5f ? 1 : 0;
+        const int key = (fsQ << 10) ^ (rbQ << 2) ^ fmB;
+        if (key != lastOm1StateKey)
+        {
+            lastOm1StateKey = key;
+            if (om1FsvcPad) om1FsvcPad->repaint();
+            if (om1PitchRibbon) om1PitchRibbon->repaint();
+        }
+        if (std::abs(lv - lastOm1LedLevel) > 0.025f)
+        {
+            lastOm1LedLevel = lv;
+            if (!om1LedBounds.isEmpty())
+                repaint(om1LedBounds.toNearestInt().expanded(14));
+        }
+        return;
+    }
+    if (currentModel == Model_SubStationII)
+    {
+        const int w1  = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+        const int w2  = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))));
+        const int fm  = juce::jlimit(0, 6, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+        const int sub = juce::jlimit(0, 2, static_cast<int>(std::round(getParamRaw(ParamID::subShape))));
+        const int afx = getParamRaw(ParamID::subDirect) >= 0.5f ? 1 : 0;
+        const int key = (w1 << 12) ^ (w2 << 9) ^ (fm << 5) ^ (sub << 2) ^ (afx << 1) ^ (swiftyPatchNum << 16);
+        if (key != lastSwiftyStateKey)
+        {
+            lastSwiftyStateKey = key;
+            static const char* kW1Lbl[4]  = { "O1 SIN", "O1 TRI", "O1 SAW", "O1 PLS" };
+            static const char* kW2Lbl[4]  = { "O2 SIN", "O2 TRI", "O2 SAW", "O2 PLS" };
+            static const char* kSubLbl[3] = { "SUB SIN", "SUB NRW", "SUB SQR" };
+            static const char* kShpLbl[3] = { "LP", "BP", "HP" };
+            const int shapeIdx = (fm == 6) ? 0 : juce::jlimit(0, 2, fm / 2);
+            for (auto& sw : switches)
+            {
+                if (std::abs(sw.relBounds.getX() - 0.242f) < 0.002f && sw.relBounds.getY() > 0.30f)
+                    sw.sw->setLabelText(kW1Lbl[w1]);
+                else if (std::abs(sw.relBounds.getX() - 0.342f) < 0.002f && sw.relBounds.getY() > 0.30f)
+                    sw.sw->setLabelText(kW2Lbl[w2]);
+                else if (std::abs(sw.relBounds.getX() - 0.502f) < 0.002f && sw.relBounds.getY() > 0.26f)
+                    sw.sw->setLabelText(kSubLbl[sub]);
+                else if (std::abs(sw.relBounds.getX() - 0.702f) < 0.002f && sw.relBounds.getY() > 0.30f)
+                    sw.sw->setLabelText(kShpLbl[shapeIdx]);
+            }
+            if (!swiftyLedBounds.isEmpty())
+                repaint(swiftyLedBounds.toNearestInt().expanded(4));
         }
         return;
     }
@@ -9646,6 +12666,1186 @@ void ClassicSynthDeck::drawCobalt22Lcd(juce::Graphics& g, juce::Rectangle<float>
     }
     g.setColour(juce::Colour(0xFF141D0E));
     g.strokePath(wf, juce::PathStrokeType(1.65f));
+}
+
+// =================================================================================================
+// ClassicSynthDeck::drawPhaseZ1Lcd — Authentic 1984 Casio CZ-101 Reflective Green-Silver 16x2 LCD + Live PD Wave!
+// =================================================================================================
+void ClassicSynthDeck::drawPhaseZ1Lcd(juce::Graphics& g, juce::Rectangle<float> lcd)
+{
+    static const char* kWaveNames[8] = { "SAW", "SQR", "PLS", "DBL", "S-P", "RS1", "RS2", "RS3" };
+    static const char* kLineNames[4] = { "1", "1+1'", "1+2'", "2" };
+
+    const int w1   = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+    const int w2   = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))));
+    const int lm   = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+    const bool rng = (getParamRaw(ParamID::flt2On) >= 0.5f);
+    const bool nse = (getParamRaw(ParamID::noiseOn) >= 0.5f && getParamRaw(ParamID::noiseLevel) > 0.05f);
+    const float dcw = juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscAWtPos));
+    const float env = juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscAWarpAmt));
+
+    juce::ColourGradient lcdG(juce::Colour(0xFFB7C6B6), lcd.getCentreX(), lcd.getY(),
+                              juce::Colour(0xFF8FA090), lcd.getCentreX(), lcd.getBottom(), false);
+    g.setGradientFill(lcdG);
+    g.fillRoundedRectangle(lcd, 2.5f);
+    g.setColour(juce::Colours::white.withAlpha(0.18f));
+    g.fillRect(lcd.getX() + 2.0f, lcd.getY() + 2.0f, lcd.getWidth() - 4.0f, lcd.getHeight() * 0.24f);
+    g.setColour(juce::Colour(0xFF161C18));
+    g.drawRoundedRectangle(lcd, 2.5f, 1.3f);
+
+    auto inner = lcd.reduced(6.0f, 5.0f);
+    auto r1 = inner.removeFromTop(14.0f);
+    auto r2 = inner.removeFromTop(14.0f);
+
+    const auto mono = juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), 9.2f, juce::Font::bold);
+    g.setFont(mono);
+    g.setColour(juce::Colour(0xFF141C16));
+    const juce::String l1 = "W1:" + juce::String(kWaveNames[w1]) + " W2:" + juce::String(kWaveNames[w2]) + " L:" + juce::String(kLineNames[lm]);
+    const juce::String modTag = rng ? " [RING]" : (nse ? " [NOIS]" : "");
+    const juce::String l2 = "DCW:" + juce::String(static_cast<int>(std::round(dcw * 99.0f))).paddedLeft('0', 2)
+                          + " ENV:" + juce::String(static_cast<int>(std::round(env * 99.0f))).paddedLeft('0', 2) + modTag;
+    g.drawText(l1, r1, juce::Justification::centredLeft, false);
+    g.drawText(l2, r2, juce::Justification::centredLeft, false);
+
+    auto scopeR = inner.reduced(1.0f, 3.0f);
+    g.setColour(juce::Colour(0xFF6B7D6E).withAlpha(0.45f));
+    g.fillRoundedRectangle(scopeR, 1.5f);
+    g.setColour(juce::Colour(0xFF1D2820).withAlpha(0.35f));
+    g.drawHorizontalLine(static_cast<int>(scopeR.getCentreY()), scopeR.getX(), scopeR.getRight());
+
+    const float effD = juce::jlimit(0.02f, 0.96f, dcw * 0.65f + env * 0.35f);
+    juce::Path wf;
+    constexpr int kPts = 64;
+    const float midY = scopeR.getCentreY();
+    const float ampY = scopeR.getHeight() * 0.42f;
+    for (int i = 0; i <= kPts; ++i)
+    {
+        const float phi = static_cast<float>(i) / static_cast<float>(kPts);
+        float y = 0.0f;
+        if (w1 == 0)
+        {
+            const float w = std::max(0.03f, 0.5f - 0.47f * effD);
+            const float p = (phi < w) ? (0.5f * phi / w) : (0.5f + 0.5f * (phi - w) / (1.0f - w));
+            y = -std::cos(6.2831853f * p);
+        }
+        else if (w1 == 1)
+        {
+            const float w2c = std::max(0.03f, 0.5f * (1.0f - 0.94f * effD));
+            float p = (phi < 0.5f) ? ((phi < w2c) ? (0.5f * phi / w2c) : 0.5f)
+                                   : (((phi - 0.5f) < w2c) ? (0.5f + 0.5f * (phi - 0.5f) / w2c) : 1.0f);
+            y = -std::cos(6.2831853f * p);
+        }
+        else if (w1 == 2)
+        {
+            const float dw = std::max(0.06f, 1.0f - 0.90f * effD);
+            const float p  = (phi < dw) ? (phi / dw) : 1.0f;
+            y = std::cos(6.2831853f * p) - (1.0f - dw);
+        }
+        else if (w1 == 3)
+        {
+            if (phi < 0.5f) y = -std::cos(6.2831853f * phi);
+            else
+            {
+                const float w2c = std::max(0.03f, 0.5f * (1.0f - 0.90f * effD));
+                const float ph2 = phi - 0.5f;
+                const float p   = (ph2 < w2c) ? (0.5f + 0.5f * ph2 / w2c) : (1.0f + (ph2 - w2c) / std::max(0.01f, 0.5f - w2c));
+                y = -std::cos(6.2831853f * p);
+            }
+        }
+        else if (w1 == 4)
+        {
+            const float w2c = std::max(0.03f, 0.5f * (1.0f - 0.92f * effD));
+            float p = (phi < 0.5f) ? phi : (((phi - 0.5f) < w2c) ? (0.5f + 0.5f * (phi - 0.5f) / w2c) : 1.0f);
+            y = -std::cos(6.2831853f * p);
+        }
+        else
+        {
+            const float M = 1.0f + effD * 7.0f;
+            const float win = (w1 == 5) ? (1.0f - phi) : ((w1 == 6) ? (phi < 0.5f ? 2.0f * phi : 2.0f * (1.0f - phi)) : (phi < 0.5f ? 1.0f : 2.0f * (1.0f - phi)));
+            y = juce::jlimit(-1.0f, 1.0f, win * (1.0f - std::cos(6.2831853f * M * phi)) - 0.55f);
+        }
+        const float px = scopeR.getX() + phi * scopeR.getWidth();
+        const float py = midY - juce::jlimit(-1.0f, 1.0f, y) * ampY;
+        if (i == 0) wf.startNewSubPath(px, py); else wf.lineTo(px, py);
+    }
+    g.setColour(juce::Colour(0xFF141E17));
+    g.strokePath(wf, juce::PathStrokeType(1.65f));
+}
+
+// ============================================================================
+// 1971 HOHNER CLAVINET D6: LIVE 3D STRING, ANVIL, DUAL PICKUP MATRIX & YARN MUTE MONITOR
+// ============================================================================
+void ClassicSynthDeck::drawClavD6Monitor(juce::Graphics& g, juce::Rectangle<float> r)
+{
+    static const char* kPickupTxt[4] = { "C+A  LOWER PICKUP (WARM)", "C+B  UPPER PICKUP (BRIGHT)",
+                                         "D+A  BOTH IN-PHASE (+)",    "D+B  OUT-OF-PHASE (SUPERSTITION)" };
+    const int   pm     = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+    const float muteV  = juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscADetune));
+    const float strEnv = juce::jlimit(0.0f, 1.0f, std::max(engine.getClavStringEnv(), engine.getMasterPeakLevel() * 1.35f));
+    const float wahN   = juce::jlimit(0.0f, 1.0f, engine.getClavWahNorm());
+    const bool  wahOn  = getParamRaw(ParamID::fltOn) >= 0.5f;
+    const bool  swBr   = getParamRaw(ParamID::subOn) >= 0.5f;
+    const bool  swTr   = getParamRaw(ParamID::oscBOn) >= 0.5f;
+    const bool  swMd   = getParamRaw(ParamID::flt2On) >= 0.5f;
+    const bool  swSf   = getParamRaw(ParamID::flt2Parallel) >= 0.5f;
+
+    // 1. Recessed Smoked-Glass Brass-Trimmed Vintage Monitor Bezel
+    g.setColour(juce::Colour(0xFF0A0908));
+    g.fillRoundedRectangle(r, 5.0f);
+    g.setColour(juce::Colour(0xFFD6AE68).withAlpha(0.76f));
+    g.drawRoundedRectangle(r, 5.0f, 1.35f);
+
+    auto inner = r.reduced(6.0f, 5.0f);
+    g.saveState();
+    g.reduceClipRegion(inner.toNearestInt());
+
+    // Top Status Bar: Active Pickup Matrix + Live Active Rocker EQ Tags
+    auto topBar = inner.removeFromTop(17.0f);
+    g.setColour(pm == 3 ? juce::Colour(0xFFFF7A42) : juce::Colour(0xFFEAC782));
+    g.setFont(juce::FontOptions(8.0f, juce::Font::bold));
+    g.drawText(kPickupTxt[pm], topBar.removeFromLeft(topBar.getWidth() * 0.64f), juce::Justification::centredLeft, false);
+
+    juce::String eqTag;
+    if (swBr) eqTag += "BR ";
+    if (swTr) eqTag += "TR ";
+    if (swMd) eqTag += "MD ";
+    if (swSf) eqTag += "SF ";
+    if (eqTag.isEmpty()) eqTag = "BYP";
+    g.setColour(juce::Colour(0xFFC8BCA6));
+    g.setFont(juce::FontOptions(7.5f, juce::Font::bold));
+    g.drawText("EQ: " + eqTag.trim(), topBar, juce::Justification::centredRight, false);
+
+    // Bottom Mu-Tron III Auto-Wah Live Sweep Bar
+    auto botBar = inner.removeFromBottom(20.0f);
+    g.setColour(juce::Colour(0xFF1A1613));
+    g.fillRoundedRectangle(botBar.reduced(0.0f, 2.0f), 3.0f);
+    g.setColour(juce::Colour(0xFF3F352B));
+    g.drawRoundedRectangle(botBar.reduced(0.0f, 2.0f), 3.0f, 0.9f);
+    g.setColour(wahOn ? juce::Colour(0xFFFF783E) : juce::Colour(0xFF8A7E6E));
+    g.setFont(juce::FontOptions(7.1f, juce::Font::bold));
+    auto wahLbl = botBar.removeFromLeft(88.0f).reduced(5.0f, 2.0f);
+    g.drawText(wahOn ? "MU-TRON WAH" : "WAH BYPASS", wahLbl, juce::Justification::centredLeft, false);
+    auto meterBox = botBar.reduced(5.0f, 5.0f);
+    g.setColour(juce::Colour(0xFF0E0C0A));
+    g.fillRoundedRectangle(meterBox, 2.0f);
+    if (wahOn)
+    {
+        const float fillW = std::max(4.0f, meterBox.getWidth() * wahN);
+        juce::ColourGradient wg(juce::Colour(0xFFE69A3A), meterBox.getX(), 0.0f,
+                                juce::Colour(0xFFFF4C2E), meterBox.getRight(), 0.0f, false);
+        g.setGradientFill(wg);
+        g.fillRoundedRectangle(meterBox.withWidth(fillW), 2.0f);
+    }
+
+    // Center Schematic: Live Vibrating Steel String, Metal Anvil, Rubber Tangent, Dual Pickups & Sliding Yarn Mute!
+    auto diag = inner.reduced(4.0f, 4.0f);
+    const float xLeft  = diag.getX() + 14.0f;
+    const float xRight = diag.getRight() - 14.0f;
+    const float span   = std::max(20.0f, xRight - xLeft);
+    const float strY   = diag.getCentreY() + 3.0f;
+
+    g.setColour(juce::Colour(0xFFE69A3A).withAlpha(0.07f));
+    for (int gx = 1; gx < 6; ++gx)
+        g.drawVerticalLine(static_cast<int>(xLeft + span * (static_cast<float>(gx) / 6.0f)), diag.getY(), diag.getBottom());
+
+    // Tuning Pin (Left) & Bridge Termination (Right)
+    g.setColour(juce::Colour(0xFFA8A094));
+    g.fillEllipse(xLeft - 5.0f, strY - 5.0f, 10.0f, 10.0f);
+    g.fillRoundedRectangle(xRight - 3.0f, strY - 9.0f, 6.0f, 18.0f, 1.5f);
+
+    // Metal Anvil Rail (above) & Rubber Tangent Hammer Tip
+    const float tanX = xLeft + span * 0.16f;
+    g.setColour(juce::Colour(0xFF9EA6B2));
+    g.fillRoundedRectangle(tanX - 10.0f, strY - 17.0f, 20.0f, 5.0f, 1.5f);
+    const float tanLift = strEnv * 6.0f;
+    g.setColour(juce::Colour(0xFF3E3A36));
+    g.fillRoundedRectangle(tanX - 5.0f, strY + 12.0f - tanLift, 10.0f, 8.0f, 2.0f);
+    g.setColour(juce::Colour(0xFFE69A3A).withAlpha(0.55f));
+    g.drawRoundedRectangle(tanX - 5.0f, strY + 12.0f - tanLift, 10.0f, 8.0f, 2.0f, 0.9f);
+
+    // Dual Magnetic Pickups: P1 Lower/Center (30% from bridge) & P2 Upper/Bridge (14% from bridge)!
+    const float p1X = xRight - span * 0.30f;
+    const float p2X = xRight - span * 0.14f;
+    const bool p1On = (pm == 0 || pm == 2 || pm == 3);
+    const bool p2On = (pm == 1 || pm == 2 || pm == 3);
+    const bool invP2 = (pm == 3);
+    auto drawPickup = [&](float px, const char* tag, bool on, bool inverted)
+    {
+        auto pb = juce::Rectangle<float>(px - 10.0f, strY + 9.0f, 20.0f, 16.0f);
+        if (on)
+        {
+            const juce::Colour glowC = inverted ? juce::Colour(0xFFFF5230) : juce::Colour(0xFFE8A446);
+            g.setColour(glowC.withAlpha(0.22f + 0.32f * strEnv));
+            g.fillEllipse(px - 15.0f, strY - 6.0f, 30.0f, 26.0f);
+        }
+        g.setColour(on ? juce::Colour(0xFFB56630) : juce::Colour(0xFF3D3630));
+        g.fillRoundedRectangle(pb, 2.5f);
+        g.setColour(on ? juce::Colour(0xFFE4E6EA) : juce::Colour(0xFF6B655E));
+        g.fillRect(px - 3.0f, pb.getY() - 3.0f, 6.0f, 4.0f);
+        g.setColour(on ? (inverted ? juce::Colour(0xFFFF6842) : juce::Colour(0xFFFFD88A)) : juce::Colour(0xFF706860));
+        g.setFont(juce::FontOptions(6.8f, juce::Font::bold));
+        g.drawText(tag, pb.translated(0.0f, 15.0f).withHeight(10.0f), juce::Justification::centred, false);
+    };
+    drawPickup(p1X, "P1 +", p1On, false);
+    drawPickup(p2X, invP2 ? "P2 -" : "P2 +", p2On, invP2);
+
+    // Moving Mechanical Cotton-Yarn Mute Bar
+    const float muteW = 6.0f + muteV * (span * 0.24f);
+    const float muteX = xRight - 6.0f - muteW;
+    if (muteV > 0.02f)
+    {
+        g.setColour(juce::Colour(0xFFD9C7A3).withAlpha(0.24f + 0.56f * muteV));
+        g.fillRoundedRectangle(muteX, strY - 6.0f, muteW, 12.0f, 3.0f);
+        g.setColour(juce::Colour(0xFFF0E4C8).withAlpha(0.75f));
+        g.drawRoundedRectangle(muteX, strY - 6.0f, muteW, 12.0f, 3.0f, 1.0f);
+    }
+
+    // Live Vibrating Taut Steel String Wave!
+    const float amp = (1.2f + 10.5f * strEnv) * (1.0f - 0.55f * muteV);
+    juce::Path strPath;
+    constexpr int kSegs = 40;
+    for (int s = 0; s <= kSegs; ++s)
+    {
+        const float u = static_cast<float>(s) / static_cast<float>(kSegs);
+        const float px = xLeft + u * span;
+        const float env = std::sin(3.14159265f * u);
+        const float wave = std::sin(3.14159265f * u * 3.0f + strEnv * 14.0f) * 0.35f + std::sin(3.14159265f * u) * 0.65f;
+        const float py = strY - env * wave * amp;
+        if (s == 0) strPath.startNewSubPath(px, py);
+        else        strPath.lineTo(px, py);
+    }
+    if (strEnv > 0.04f)
+    {
+        g.setColour(juce::Colour(0xFFE69A3A).withAlpha(0.32f * strEnv));
+        g.strokePath(strPath, juce::PathStrokeType(4.0f));
+    }
+    g.setColour(juce::Colour(0xFFE6EBF2));
+    g.strokePath(strPath, juce::PathStrokeType(1.65f));
+
+    g.setColour(juce::Colours::white.withAlpha(0.08f));
+    g.fillRoundedRectangle(r.getX() + 4.0f, r.getY() + 4.0f, r.getWidth() - 8.0f, r.getHeight() * 0.16f, 3.0f);
+    g.restoreState();
+}
+
+// Photorealistic 2022 Oberheim OB-X8 Crisp White-on-Black Programmer OLED Display!
+void ClassicSynthDeck::drawTitanX8Oled(juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.saveState();
+    g.setColour(juce::Colour(0xFF0A0C10));
+    g.fillRoundedRectangle(r, 4.0f);
+    g.setColour(juce::Colour(0xFF2E3540));
+    g.drawRoundedRectangle(r, 4.0f, 1.4f);
+
+    auto scr = r.reduced(4.0f);
+    g.setColour(juce::Colour(0xFF040608));
+    g.fillRoundedRectangle(scr, 2.5f);
+
+    const int fMode = juce::jlimit(0, 5, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+    static const char* kFltNm[6] = {
+        "OB-X SEM 12dB LP",
+        "CEM3320 24dB LP",
+        "CEM3320 12dB LP",
+        "OB-X SEM 12dB HP",
+        "OB-X SEM 12dB BP",
+        "OB-X SEM NOTCH"
+    };
+    static const char* kPrgNm[6] = {
+        "01 1984 Brass",
+        "02 SEM Strings",
+        "03 Sync Lead",
+        "04 Notch Pad",
+        "05 X-Mod Bell",
+        "06 Fat Bass"
+    };
+    const int cutHz = static_cast<int>(std::round(getParamRaw(ParamID::fltCutoff)));
+    const int vntPct = static_cast<int>(std::round(getParamRaw(ParamID::vintageDrift) * 100.0f));
+    const int xmPct  = static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpAmt) * 100.0f));
+    const bool dbl   = getParamRaw(ParamID::flt2Parallel) >= 0.5f;
+    const bool uni   = getParamRaw(ParamID::oscAUnison) >= 2.0f;
+    const int voices = engine.getActiveVoiceCount();
+
+    const juce::String monoFont = juce::Font::getDefaultMonospacedFontName();
+    g.setColour(juce::Colour(0xFFA8D4FF));
+    g.setFont(juce::FontOptions(monoFont, 7.6f, juce::Font::bold));
+    juce::String topLine = (titanX8Page2Mode > 0 ? "PG2  " : "OB-X8 ") + juce::String(dbl ? "DBL" : (uni ? "UNI" : "PLY"))
+                         + " V:" + juce::String(voices) + "/8";
+    g.drawText(topLine, scr.reduced(4.0f, 3.0f).removeFromTop(11.0f), juce::Justification::centredLeft, false);
+
+    g.setColour(juce::Colour(0xFF284058));
+    g.drawHorizontalLine(static_cast<int>(scr.getY() + 15.0f), scr.getX() + 3.0f, scr.getRight() - 3.0f);
+
+    const bool syncOn = static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) == Warp_Sync;
+    juce::String liveTitle = kPrgNm[juce::jlimit(0, 5, titanX8ProgIdx)];
+    if (fMode == 5)         liveTitle = "OB-X8 SEM Notch";
+    else if (syncOn)        liveTitle = "OB-X8 Sync Lead";
+    else if (dbl && uni)    liveTitle = "OB-X8 Dbl Unison";
+    else if (dbl)           liveTitle = "OB-X8 Dbl String";
+    else if (xmPct >= 18)   liveTitle = "OB-X8 X-Mod Tone";
+    else if (fMode == 1 && uni) liveTitle = "OB-X8 CEM Bass";
+
+    g.setColour(juce::Colour(0xFFF4F8FF));
+    g.setFont(juce::FontOptions(monoFont, 9.6f, juce::Font::bold));
+    const juce::String mainStr = (titanX8Page2Mode == 1)
+        ? ("VINT:" + juce::String(vntPct) + "% XM:" + juce::String(xmPct) + "%")
+        : (titanX8Page2Mode == 2 ? ("CUT:" + juce::String(cutHz) + "Hz") : liveTitle);
+    g.drawText(mainStr, scr.reduced(4.0f, 18.0f).removeFromTop(14.0f), juce::Justification::centredLeft, false);
+
+    g.setColour(juce::Colour(0xFF9AC8FF));
+    g.setFont(juce::FontOptions(monoFont, 7.6f, juce::Font::bold));
+    g.drawText(kFltNm[fMode], scr.reduced(4.0f, 34.0f).removeFromTop(12.0f), juce::Justification::centredLeft, false);
+
+    const int panPct = static_cast<int>(std::round(getParamRaw(ParamID::oscAWidth) * 100.0f));
+    const juce::String cutStr = (cutHz >= 1000) ? (juce::String(static_cast<float>(cutHz) / 1000.0f, 1) + "k") : juce::String(cutHz);
+    const juce::String statStr = "VNT:" + juce::String(vntPct) + "% PAN:" + juce::String(panPct) + "% F:" + cutStr;
+    g.setColour(juce::Colour(0xFF7FA0BE));
+    g.setFont(juce::FontOptions(monoFont, 7.1f, juce::Font::plain));
+    g.drawText(statStr, scr.reduced(4.0f, 48.0f).removeFromTop(11.0f), juce::Justification::centredLeft, false);
+
+    const float ledY = scr.getBottom() - 10.0f;
+    const float ledW = (scr.getWidth() - 12.0f) / 8.0f;
+    for (int i = 0; i < 8; ++i)
+    {
+        const bool lit = (i < voices);
+        g.setColour(lit ? juce::Colour(0xFFE63936) : juce::Colour(0xFF1F2733));
+        g.fillRoundedRectangle(scr.getX() + 6.0f + static_cast<float>(i) * ledW + 1.5f, ledY, ledW - 3.0f, 5.0f, 1.5f);
+    }
+
+    g.setColour(juce::Colours::white.withAlpha(0.07f));
+    g.fillRoundedRectangle(scr.getX() + 1.0f, scr.getY() + 1.0f, scr.getWidth() - 2.0f, scr.getHeight() * 0.22f, 2.0f);
+    g.restoreState();
+}
+
+// Compact Live Semi-Modular Patch & 905 Spring Reverb Tank Status Window for Grand M!
+void ClassicSynthDeck::drawGrandMPatchStrip(juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.saveState();
+    g.setColour(juce::Colour(0xFF12151B));
+    g.fillRoundedRectangle(r, 4.0f);
+    g.setColour(juce::Colour(0xFF1C222C));
+    g.drawRoundedRectangle(r, 4.0f, 1.3f);
+
+    const int pm = juce::jlimit(0, 5, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+    static const char* kPatchNames[6] = {
+        "NORM: PRE-WIRED",
+        "PATCH: AUDIO FM",
+        "PATCH: CP3 FDBK",
+        "PATCH: S&H->904A",
+        "PATCH: EG->OSC2",
+        "PATCH: PRE-SPRG"
+    };
+    const int vm = juce::jlimit(0, 2, static_cast<int>(std::round(getParamRaw(ParamID::flt2Mode))));
+    static const char* kVcaNames[3] = { "ENV", "KB", "DRN" };
+    const int spPct = static_cast<int>(std::round(getParamRaw(ParamID::oscAWidth) * 100.0f));
+    const float spEnv = engine.getGrandMSpringEnv();
+
+    const juce::String monoFont = juce::Font::getDefaultMonospacedFontName();
+    g.setColour(pm > 0 ? juce::Colour(0xFF86DB44) : juce::Colour(0xFF8BC4EC));
+    g.setFont(juce::FontOptions(monoFont, 8.0f, juce::Font::bold));
+    g.drawText(kPatchNames[pm], r.reduced(6.0f, 4.0f).removeFromTop(14.0f), juce::Justification::centredLeft, false);
+
+    g.setColour(juce::Colour(0xFFE86A8A));
+    g.setFont(juce::FontOptions(monoFont, 7.6f, juce::Font::bold));
+    g.drawText("905:" + juce::String(spPct) + "%  VCA:" + juce::String(kVcaNames[vm]),
+               r.reduced(6.0f, 19.0f).removeFromTop(12.0f), juce::Justification::centredLeft, false);
+
+    // Live animated 3-spring splash meter bar!
+    auto bar = juce::Rectangle<float>(r.getX() + 6.0f, r.getBottom() - 9.0f, r.getWidth() - 12.0f, 4.5f);
+    g.setColour(juce::Colour(0xFF252A34));
+    g.fillRoundedRectangle(bar, 2.0f);
+    const float fillW = bar.getWidth() * juce::jlimit(0.0f, 1.0f, std::max(spEnv, spPct * 0.002f));
+    g.setColour(juce::Colour(0xFFE8486E));
+    g.fillRoundedRectangle(bar.withWidth(fillW), 2.0f);
+    g.restoreState();
+}
+
+// Photorealistic 2024 Arturia PolyBrute 12 Interactive 3D Walnut "Morphee" XYZ Touchpad!
+void PolyBruteMorpheePad::paint(juce::Graphics& g)
+{
+    auto b = getLocalBounds().toFloat().reduced(1.5f);
+    g.setColour(juce::Colour(0xFF171412));
+    g.fillRoundedRectangle(b, 8.0f);
+    g.setColour(juce::Colour(0xFF3E3630));
+    g.drawRoundedRectangle(b, 8.0f, 1.4f);
+
+    auto pad = b.reduced(5.5f);
+    // Warm sculpted American Walnut wood grain face
+    juce::ColourGradient wood(juce::Colour(0xFF7D5236), pad.getTopLeft(),
+                              juce::Colour(0xFF472A18), pad.getBottomRight(), false);
+    g.setGradientFill(wood);
+    g.fillRoundedRectangle(pad, 5.0f);
+
+    // Subtle vertical walnut grain lines
+    g.setColour(juce::Colour(0xFF28160B).withAlpha(0.32f));
+    for (float x = pad.getX() + 4.0f; x < pad.getRight() - 3.0f; x += 5.5f)
+        g.drawVerticalLine(static_cast<int>(x), pad.getY() + 3.0f, pad.getBottom() - 3.0f);
+
+    g.setColour(juce::Colours::white.withAlpha(0.14f));
+    g.drawRoundedRectangle(pad.reduced(0.6f), 4.5f, 1.0f);
+
+    // Subtle engraved XYZ guide lines
+    g.setColour(juce::Colour(0xFFE8D8C4).withAlpha(0.20f));
+    g.drawHorizontalLine(static_cast<int>(pad.getCentreY()), pad.getX() + 6.0f, pad.getRight() - 6.0f);
+    g.drawVerticalLine(static_cast<int>(pad.getCentreX()), pad.getY() + 6.0f, pad.getBottom() - 6.0f);
+
+    float mx = 0.5f, my = 0.5f;
+    if (auto* px = apvts.getRawParameterValue(ParamID::oscABlend)) mx = juce::jlimit(0.0f, 1.0f, px->load());
+    if (auto* py = apvts.getRawParameterValue(ParamID::macro(2)))  my = juce::jlimit(0.0f, 1.0f, py->load());
+
+    const float cx = pad.getX() + 10.0f + mx * (pad.getWidth() - 20.0f);
+    const float cy = pad.getBottom() - 10.0f - my * (pad.getHeight() - 20.0f);
+    const juce::Colour glow = juce::Colour(0xFF4AD4CC).interpolatedWith(juce::Colour(0xFFC07AFF), mx);
+
+    // Pressure Z halo ring + glowing XY cursor puck!
+    const float rHalo = pressed ? 16.0f : 10.0f;
+    g.setColour(glow.withAlpha(pressed ? 0.36f : 0.18f));
+    g.fillEllipse(cx - rHalo, cy - rHalo, rHalo * 2.0f, rHalo * 2.0f);
+    g.setColour(glow);
+    g.drawEllipse(cx - 5.5f, cy - 5.5f, 11.0f, 11.0f, 1.6f);
+    g.setColour(juce::Colours::white);
+    g.fillEllipse(cx - 2.2f, cy - 2.2f, 4.4f, 4.4f);
+
+    // Clean "MORPHEE 3D" label at bottom edge
+    g.setColour(juce::Colour(0xFFF2E6D4).withAlpha(0.84f));
+    g.setFont(juce::FontOptions(7.2f, juce::Font::bold));
+    g.drawText("MORPHEE 3D", pad.withTrimmedTop(pad.getHeight() - 15.0f), juce::Justification::centred, false);
+}
+
+// Photorealistic 2024 Arturia PolyBrute 12 Black-Glass OLED + 3-Digit LED + Illuminated 12x8 Matrix Grid!
+void ClassicSynthDeck::drawBrute12MatrixOled(juce::Graphics& g, juce::Rectangle<float> oledR, juce::Rectangle<float> gridR)
+{
+    g.saveState();
+    // 1. Top Black Glass Bezel: 3-Digit White LED ("1A1") + Live Monochrome PolyBrute 12 OLED!
+    g.setColour(juce::Colour(0xFF101216));
+    g.fillRoundedRectangle(oledR, 4.0f);
+    g.setColour(juce::Colour(0xFF3E424A));
+    g.drawRoundedRectangle(oledR, 4.0f, 1.2f);
+
+    const float morph = juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscABlend));
+    const int morphPct = static_cast<int>(std::round(morph * 100.0f));
+    const int metalPct = static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpAmt) * 100.0f));
+    const float stM    = getParamRaw(ParamID::oscBBlend);
+    const char* stNm   = (stM < 0.22f) ? "LP" : (stM < 0.50f ? "NTCH" : (stM < 0.80f ? "HP" : "BP"));
+    const int parPct   = static_cast<int>(std::round(getParamRaw(ParamID::fltMix) * 100.0f));
+    const int voices   = engine.getActiveVoiceCount();
+
+    const juce::String monoFont = juce::Font::getDefaultMonospacedFontName();
+    // Left 3-digit crisp white LED patch slot ("1A1" / "1B1" based on Morph!)
+    auto ledBox = oledR.reduced(5.0f).removeFromLeft(oledR.getWidth() * 0.28f);
+    g.setColour(juce::Colour(0xFF060709));
+    g.fillRoundedRectangle(ledBox, 2.5f);
+    g.setColour(morph > 0.5f ? juce::Colour(0xFFD0A0FF) : juce::Colour(0xFFF0F6FF));
+    g.setFont(juce::FontOptions(monoFont, 15.0f, juce::Font::bold));
+    g.drawText(morph > 0.5f ? "1B1" : "1A1", ledBox, juce::Justification::centred, false);
+
+    // Right Monochrome PolyBrute 12 OLED Screen
+    auto scr = oledR.reduced(5.0f).withTrimmedLeft(oledR.getWidth() * 0.30f);
+    g.setColour(juce::Colour(0xFF05070A));
+    g.fillRoundedRectangle(scr, 2.5f);
+    g.setColour(juce::Colour(0xFF7BE8E0));
+    g.setFont(juce::FontOptions(monoFont, 7.6f, juce::Font::bold));
+    g.drawText("BRUTE 12  V:" + juce::String(voices) + "/12", scr.reduced(4.0f, 3.0f).removeFromTop(11.0f), juce::Justification::centredLeft, false);
+
+    g.setColour(juce::Colour(0xFFF4F8FF));
+    g.setFont(juce::FontOptions(monoFont, 8.6f, juce::Font::bold));
+    g.drawText("MORPH A>" + juce::String(morphPct) + "%<B", scr.reduced(4.0f, 15.0f).removeFromTop(12.0f), juce::Justification::centredLeft, false);
+
+    g.setColour(juce::Colour(0xFFA8BAC8));
+    g.setFont(juce::FontOptions(monoFont, 7.2f, juce::Font::plain));
+    g.drawText("ST:" + juce::String(stNm) + " MTL:" + juce::String(metalPct) + "% P:" + juce::String(parPct) + "%",
+               scr.reduced(4.0f, 29.0f).removeFromTop(11.0f), juce::Justification::centredLeft, false);
+
+    // Live 12-Voice LED Dot Bar at bottom of OLED!
+    const float dotY = scr.getBottom() - 8.5f;
+    const float dotStep = (scr.getWidth() - 10.0f) / 12.0f;
+    for (int i = 0; i < 12; ++i)
+    {
+        g.setColour(i < voices ? juce::Colour(0xFF4AD4CC) : juce::Colour(0xFF232B36));
+        g.fillEllipse(scr.getX() + 5.0f + static_cast<float>(i) * dotStep, dotY, 4.5f, 4.5f);
+    }
+
+    // 2. Signature Arturia PolyBrute 12 Illuminated 8x8 Matrix Silicone Pad Grid!
+    g.setColour(juce::Colour(0xFFC5B9A4));
+    g.fillRoundedRectangle(gridR, 3.5f);
+    g.setColour(juce::Colour(0xFF7B7062).withAlpha(0.55f));
+    g.drawRoundedRectangle(gridR, 3.5f, 1.0f);
+
+    static const char* kRowLbl[8] = { "VCF", "VCA", "MOD", "LF1", "LF2", "MRP", "FT", "VEL" };
+    const float lblW = 24.0f;
+    auto padArea = gridR.reduced(4.0f).withTrimmedLeft(lblW);
+    const float cw = padArea.getWidth() / 8.0f;
+    const float ch = padArea.getHeight() / 8.0f;
+
+    // Active Matrix nodes reflect real live parameter intensities!
+    const bool activeNodes[8][8] = {
+        { true,  false, true,  false, false, false, true,  false }, // VCF -> Steiner, Ladder
+        { false, false, false, false, false, false, false, true  }, // VCA
+        { false, true,  false, true,  false, false, false, false }, // MOD -> Metalizer, Steiner Mode
+        { true,  false, true,  false, true,  false, false, false }, // LFO1 -> Pitch, Cutoff
+        { false, false, false, false, false, true,  true,  false }, // LFO2 -> Morph, Pan
+        { false, true,  true,  true,  false, true,  false, false }, // MORPH A->B
+        { false, true,  true,  false, true,  false, true,  true  }, // FullTouch MPE
+        { true,  false, true,  false, false, false, false, true  }  // Velocity
+    };
+
+    const int morphCol = juce::jlimit(0, 7, static_cast<int>(std::round(morph * 7.0f)));
+    for (int r = 0; r < 8; ++r)
+    {
+        g.setColour(juce::Colour(0xFF3A342C));
+        g.setFont(juce::FontOptions(6.2f, juce::Font::bold));
+        g.drawText(kRowLbl[r], juce::Rectangle<float>(gridR.getX() + 3.0f, padArea.getY() + static_cast<float>(r) * ch, lblW - 2.0f, ch),
+                   juce::Justification::centredLeft, false);
+
+        for (int c = 0; c < 8; ++c)
+        {
+            auto pr = juce::Rectangle<float>(padArea.getX() + static_cast<float>(c) * cw + 1.4f,
+                                             padArea.getY() + static_cast<float>(r) * ch + 1.4f,
+                                             cw - 2.8f, ch - 2.8f);
+            const bool isMorphCell = (r == 5 && c == morphCol);
+            const bool isLit = activeNodes[r][c];
+            if (isMorphCell)
+                g.setColour(juce::Colour(0xFFC07AFF)); // Glowing PolyBrute violet Morph cursor!
+            else if (isLit)
+                g.setColour(juce::Colour(0xFF56B8D6).withAlpha(0.78f + 0.20f * morph)); // Ice-blue active Matrix node!
+            else
+                g.setColour(juce::Colour(0xFF9EA2A8)); // Soft matte silicone unlit pad!
+            g.fillRoundedRectangle(pr, 2.0f);
+            g.setColour(juce::Colours::black.withAlpha(0.28f));
+            g.drawRoundedRectangle(pr, 2.0f, 0.7f);
+        }
+    }
+    g.restoreState();
+}
+
+// =================================================================================================
+// Onde Magnetique OM-1: Photorealistic 3D Matte-Black Doorless Cassette Deck + Live Spinning White Tape!
+// =================================================================================================
+float Om1CassetteDeckDisplay::getRaw(const juce::String& id) const
+{
+    if (auto* v = apvts.getRawParameterValue(id))
+        return v->load(std::memory_order_relaxed);
+    return 0.0f;
+}
+
+void Om1CassetteDeckDisplay::setRaw(const juce::String& id, float v)
+{
+    if (auto* p = apvts.getParameter(id))
+        p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(v)));
+}
+
+void Om1CassetteDeckDisplay::advanceReel(float dtSec)
+{
+    const float spd = juce::jlimit(0.0f, 4.0f, engine.getOm1MotorSpeed());
+    const int tapeIdx = juce::jlimit(0, 7, static_cast<int>(std::round(getRaw(ParamID::oscAWt))));
+    const int radQ    = static_cast<int>(std::round(getRaw(ParamID::oscABlend) * 20.0f));
+    const int dialQ   = static_cast<int>(std::round(getRaw(ParamID::oscBWtPos) * 20.0f));
+    const int fmFlag  = getRaw(ParamID::flt2On) >= 0.5f ? 1 : 0;
+    const int oxQ     = static_cast<int>(std::round(getRaw(ParamID::fltDrive) * 10.0f));
+    const int key     = (tapeIdx << 16) ^ (radQ << 10) ^ (dialQ << 4) ^ (oxQ << 1) ^ fmFlag;
+
+    bool dirty = (key != lastStateKey);
+    lastStateKey = key;
+
+    if (spd > 0.02f)
+    {
+        reelAngle += spd * dtSec * 3.1f;
+        if (reelAngle > juce::MathConstants<float>::twoPi * 64.0f)
+            reelAngle -= juce::MathConstants<float>::twoPi * 64.0f;
+        dirty = true;
+    }
+    else if (lastSpeed > 0.02f)
+    {
+        dirty = true;
+    }
+    lastSpeed = spd;
+
+    if (dirty)
+        repaint();
+}
+
+void Om1CassetteDeckDisplay::mouseDown(const juce::MouseEvent& e)
+{
+    const float fw = static_cast<float>(getWidth());
+    const float fh = static_cast<float>(getHeight());
+    if (fw < 20.0f || fh < 20.0f) return;
+
+    // Left protruding transport keys (#11: Red REC + 4 black transport keys PLAY/STOP/REW/FF!)
+    if (e.position.x < fw * 0.095f)
+    {
+        const float relY = e.position.y / fh;
+        if (relY >= 0.25f && relY < 0.38f) // RED REC KEY -> Toggle vintage oxide saturation boost!
+        {
+            const float curOx = getRaw(ParamID::fltDrive);
+            setRaw(ParamID::fltDrive, curOx > 0.62f ? 0.32f : 0.84f);
+        }
+        else if (relY >= 0.38f && relY < 0.50f) // PLAY -> Toggle Tape/Radio to Tape!
+        {
+            setRaw(ParamID::oscABlend, getRaw(ParamID::oscABlend) > 0.5f ? 0.0f : 0.35f);
+        }
+        else if (relY >= 0.50f && relY < 0.62f) // STOP -> Reset ribbon to center & stop wow!
+        {
+            setRaw(ParamID::macro(2), 0.5f);
+            setRaw(ParamID::oscASemi, 0.0f);
+        }
+        else if (relY >= 0.62f && relY < 0.74f) // REW -> Tape Half-Speed (-12 st) / Normal!
+        {
+            setRaw(ParamID::oscASemi, getRaw(ParamID::oscASemi) < -6.0f ? 0.0f : -12.0f);
+        }
+        else if (relY >= 0.74f && relY < 0.86f) // FF -> Tape Double-Speed (+12 st) / Normal!
+        {
+            setRaw(ParamID::oscASemi, getRaw(ParamID::oscASemi) > 6.0f ? 0.0f : 12.0f);
+        }
+        repaint();
+        return;
+    }
+
+    // Clicking the White Sound Tape Cassette cycles through all 8 Onde Magnetique Sound Tapes!
+    const int cur = juce::jlimit(0, 7, static_cast<int>(std::round(getRaw(ParamID::oscAWt))));
+    const int next = e.mods.isRightButtonDown() ? ((cur + 7) & 7) : ((cur + 1) & 7);
+    setRaw(ParamID::oscAWt, static_cast<float>(next));
+    repaint();
+}
+
+void Om1CassetteDeckDisplay::paint(juce::Graphics& g)
+{
+    const float fw = static_cast<float>(getWidth());
+    const float fh = static_cast<float>(getHeight());
+    if (fw < 20.0f || fh < 20.0f) return;
+
+    static const char* kTapeNames[8] = {
+        "01  FLUTE",
+        "01  MALE VOX",
+        "02  MELLO STR",
+        "03  WORN TAPE",
+        "04  GRAN PIANO",
+        "05  STR 5THS",
+        "08  CRISTAL",
+        "09  CELLO REED"
+    };
+
+    const int   tapeIdx  = juce::jlimit(0, 7, static_cast<int>(std::round(getRaw(ParamID::oscAWt))));
+    const float radioMix = juce::jlimit(0.0f, 1.0f, getRaw(ParamID::oscABlend));
+    const float dial     = juce::jlimit(0.0f, 1.0f, getRaw(ParamID::oscBWtPos));
+    const float oxide    = juce::jlimit(0.0f, 1.0f, getRaw(ParamID::fltDrive));
+    const bool  fmMode   = getRaw(ParamID::flt2On) >= 0.5f;
+
+    // 1. Left Exterior Protruding Controls (#12 Ribbed Volume Wheel + #11 RED REC & 4 Black Transport Keys!)
+    const float bodyX = fw * 0.080f;
+    // #12 Black Volume Thumbwheel
+    g.setColour(juce::Colour(0xFF141618));
+    g.fillRoundedRectangle(bodyX - 9.0f, fh * 0.145f, 11.0f, fh * 0.068f, 2.5f);
+    g.setColour(juce::Colour(0xFF3E4248));
+    for (int r = 0; r < 5; ++r)
+        g.drawHorizontalLine(static_cast<int>(fh * 0.155f + static_cast<float>(r) * (fh * 0.011f)), bodyX - 8.0f, bodyX);
+
+    // #11 Protruding Transport Keys: Top RED RECORD Key + 4 Matte-Black Mechanical Keys
+    for (int k = 0; k < 5; ++k)
+    {
+        const float ky = fh * (0.260f + static_cast<float>(k) * 0.114f);
+        const float kh = fh * 0.102f;
+        const bool isRec = (k == 0);
+        const float kw = isRec ? 18.0f : 16.0f;
+        auto kr = juce::Rectangle<float>(bodyX - kw + 3.0f, ky, kw, kh);
+        if (isRec)
+        {
+            const juce::Colour recHi = oxide > 0.62f ? juce::Colour(0xFFFF4648) : juce::Colour(0xFFE03436);
+            juce::ColourGradient rg(recHi, kr.getTopLeft(), juce::Colour(0xFF8F181A), kr.getBottomRight(), false);
+            g.setGradientFill(rg);
+        }
+        else
+        {
+            juce::ColourGradient bg(juce::Colour(0xFF35383E), kr.getTopLeft(), juce::Colour(0xFF15171A), kr.getBottomRight(), false);
+            g.setGradientFill(bg);
+        }
+        g.fillRoundedRectangle(kr, 3.0f);
+        g.setColour(juce::Colours::white.withAlpha(isRec ? 0.28f : 0.14f));
+        g.drawHorizontalLine(static_cast<int>(kr.getY() + 1.0f), kr.getX() + 2.0f, kr.getRight() - 2.0f);
+        g.setColour(juce::Colours::black.withAlpha(0.65f));
+        g.drawRoundedRectangle(kr, 3.0f, 1.0f);
+    }
+
+    // 2. Matte Charcoal-Black Portable Cassette Deck Housing (Rounded Outer Shell + Recessed Doorless Bay!)
+    auto shell = juce::Rectangle<float>(bodyX, 2.0f, fw - bodyX - 2.0f, fh - 4.0f);
+    juce::ColourGradient shellG(juce::Colour(0xFF2E3035), shell.getTopLeft(),
+                                juce::Colour(0xFF16181C), shell.getBottomRight(), false);
+    g.setGradientFill(shellG);
+    g.fillRoundedRectangle(shell, 20.0f);
+    // Subtle satin-plastic specular rim highlight
+    g.setColour(juce::Colours::white.withAlpha(0.14f));
+    g.drawRoundedRectangle(shell.reduced(1.0f), 19.0f, 1.2f);
+    g.setColour(juce::Colour(0xFF0A0B0D));
+    g.drawRoundedRectangle(shell, 20.0f, 1.5f);
+
+    // Deep glossy-black recessed doorless cassette well!
+    auto bay = shell.reduced(16.0f, 14.0f);
+    g.setColour(juce::Colour(0xFF0A0B0E));
+    g.fillRoundedRectangle(bay, 12.0f);
+    g.setColour(juce::Colour(0xFF3A3E45).withAlpha(0.55f));
+    g.drawRoundedRectangle(bay, 12.0f, 1.1f);
+
+    // Subtle mechanical magnetic tape head & brass capstan details visible along left rim of open bay
+    g.setColour(juce::Colour(0xFF565C64));
+    g.fillRoundedRectangle(bay.getX() + 4.0f, bay.getCentreY() - 24.0f, 10.0f, 48.0f, 2.0f);
+    g.setColour(juce::Colour(0xFFB8C0C8));
+    g.fillEllipse(bay.getX() + 6.5f, bay.getCentreY() - 36.0f, 5.0f, 5.0f);
+    g.fillEllipse(bay.getX() + 6.5f, bay.getCentreY() + 31.0f, 5.0f, 5.0f);
+
+    // 3. PHOTOREALISTIC WHITE ONDE MAGNETIQUE SOUND TAPE CASSETTE SHELL (#17) INSIDE THE BAY!
+    auto cass = bay.reduced(16.0f, 14.0f).translated(4.0f, 0.0f);
+    // Soft interior drop shadow under cassette shell
+    g.setColour(juce::Colours::black.withAlpha(0.68f));
+    g.fillRoundedRectangle(cass.translated(2.5f, 3.5f), 6.5f);
+
+    // Molded satin-ivory/white ABS cassette body
+    juce::ColourGradient whiteShell(juce::Colour(0xFFF6F5F0), cass.getTopLeft(),
+                                    juce::Colour(0xFFDAD8D0), cass.getBottomRight(), false);
+    g.setGradientFill(whiteShell);
+    g.fillRoundedRectangle(cass, 6.0f);
+    g.setColour(juce::Colours::white.withAlpha(0.85f));
+    g.drawRoundedRectangle(cass.reduced(0.8f), 5.5f, 1.0f);
+    g.setColour(juce::Colour(0xFF8C8A84).withAlpha(0.65f));
+    g.drawRoundedRectangle(cass, 6.0f, 1.0f);
+
+    // Molded left-side trapezoidal head-bridge rib (classic cassette shell bottom facing the left tape head!)
+    juce::Path trap;
+    const float trX = cass.getX();
+    const float trW = cass.getWidth() * 0.16f;
+    trap.startNewSubPath(trX, cass.getY() + cass.getHeight() * 0.12f);
+    trap.lineTo(trX + trW, cass.getY() + cass.getHeight() * 0.17f);
+    trap.lineTo(trX + trW, cass.getBottom() - cass.getHeight() * 0.17f);
+    trap.lineTo(trX, cass.getBottom() - cass.getHeight() * 0.12f);
+    trap.closeSubPath();
+    g.setColour(juce::Colour(0xFFE5E3DB));
+    g.fillPath(trap);
+    g.setColour(juce::Colour(0xFFA6A49C).withAlpha(0.75f));
+    g.strokePath(trap, juce::PathStrokeType(0.9f));
+
+    // Classic capstan & locator holes on the cassette bridge
+    for (float fy : { 0.28f, 0.42f, 0.58f, 0.72f })
+    {
+        const float hr = (fy > 0.35f && fy < 0.65f) ? 3.2f : 4.2f;
+        g.setColour(juce::Colour(0xFF202226));
+        g.fillEllipse(trX + trW * 0.46f - hr, cass.getY() + cass.getHeight() * fy - hr, hr * 2.0f, hr * 2.0f);
+    }
+
+    // 4 Tiny corner cassette shell screws
+    g.setColour(juce::Colour(0xFFA4A29A));
+    for (float sx : { cass.getX() + 8.0f, cass.getRight() - 8.0f })
+        for (float sy : { cass.getY() + 8.0f, cass.getBottom() - 8.0f })
+            g.fillEllipse(sx - 2.3f, sy - 2.3f, 4.6f, 4.6f);
+
+    // Classic White Paper Cassette Label with Iconic Onde Magnetique Coral-Pink Typography (Exact step_6_shot_1.png!)
+    auto label = juce::Rectangle<float>(cass.getX() + trW + 6.0f, cass.getY() + 14.0f,
+                                        cass.getWidth() - trW - 14.0f, cass.getHeight() - 28.0f);
+    g.setColour(juce::Colour(0xFFFAF9F5));
+    g.fillRoundedRectangle(label, 3.0f);
+    g.setColour(juce::Colour(0xFFD2CEC5));
+    g.drawRoundedRectangle(label, 3.0f, 0.8f);
+
+    // Top subtle coral hairline & "SIDE A" cassette print
+    g.setColour(juce::Colour(0xFFE66B6E).withAlpha(0.75f));
+    g.drawVerticalLine(static_cast<int>(label.getX() + 16.0f), label.getY() + 8.0f, label.getBottom() - 8.0f);
+
+    // Vertical Rotated "Onde Magnetique" cursive print on left margin of label + Bold Coral Active Tape Title on right!
+    {
+        g.saveState();
+        const float lx = label.getX() + 9.0f;
+        const float ly = label.getCentreY();
+        g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi, lx, ly));
+        g.setColour(juce::Colour(0xFFE46A6D));
+        g.setFont(juce::FontOptions(juce::Font::getDefaultSerifFontName(), 12.0f, juce::Font::italic));
+        g.drawText(juce::String::fromUTF8("Onde Magn\xC3\xA9tique"), juce::Rectangle<float>(lx - 72.0f, ly - 8.0f, 144.0f, 16.0f), juce::Justification::centred, false);
+        g.restoreState();
+    }
+    {
+        g.saveState();
+        const float rx = label.getRight() - 12.0f;
+        const float ry = label.getCentreY();
+        g.addTransform(juce::AffineTransform::rotation(juce::MathConstants<float>::halfPi, rx, ry));
+        const bool radioDom = (radioMix > 0.72f);
+        g.setColour(radioDom ? juce::Colour(0xFF288296) : juce::Colour(0xFFD93F42));
+        g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+        const juce::String sideTxt = radioDom
+            ? ((fmMode ? "FM " : "AM ") + juce::String(fmMode ? (88.0f + dial * 20.0f) : (540.0f + dial * 1060.0f), fmMode ? 1 : 0))
+            : juce::String(kTapeNames[tapeIdx]);
+        g.drawText(sideTxt, juce::Rectangle<float>(rx - 78.0f, ry - 9.0f, 156.0f, 18.0f), juce::Justification::centred, false);
+        g.restoreState();
+    }
+
+    // Central Smoked-Acrylic Tape Viewing Window + Live Spinning Toothed Reels & Ferric Tape Pancakes!
+    const float winW = std::min(58.0f, label.getWidth() * 0.44f);
+    const float winH = label.getHeight() * 0.68f;
+    auto win = juce::Rectangle<float>(label.getCentreX() - winW * 0.5f, label.getCentreY() - winH * 0.5f, winW, winH);
+    g.setColour(juce::Colour(0xFF1A1614));
+    g.fillRoundedRectangle(win, 5.0f);
+    g.setColour(juce::Colour(0xFF423C38));
+    g.drawRoundedRectangle(win, 5.0f, 1.1f);
+
+    // Draw two realistic wound ferric-brown magnetic tape reels + spinning white 6-tooth hubs!
+    const float reelR = std::min(winW * 0.36f, winH * 0.165f);
+    const float hubR  = reelR * 0.62f;
+    const float rcx   = win.getCentreX();
+    const float topRy = win.getY() + winH * 0.24f;
+    const float botRy = win.getBottom() - winH * 0.24f;
+
+    auto drawSpool = [&](float cy, float tapePackR)
+    {
+        // Ferric Type-I oxide wound tape pack
+        g.saveState();
+        g.reduceClipRegion(win.reduced(2.0f).toNearestInt());
+        g.setColour(juce::Colour(0xFF3E2418));
+        g.fillEllipse(rcx - tapePackR, cy - tapePackR, tapePackR * 2.0f, tapePackR * 2.0f);
+        g.setColour(juce::Colour(0xFF563424).withAlpha(0.55f));
+        g.drawEllipse(rcx - tapePackR * 0.86f, cy - tapePackR * 0.86f, tapePackR * 1.72f, tapePackR * 1.72f, 1.0f);
+        g.restoreState();
+
+        // White molded plastic hub ring
+        g.setColour(juce::Colour(0xFFE8E6E0));
+        g.fillEllipse(rcx - reelR, cy - reelR, reelR * 2.0f, reelR * 2.0f);
+        g.setColour(juce::Colour(0xFF16181B));
+        g.fillEllipse(rcx - hubR, cy - hubR, hubR * 2.0f, hubR * 2.0f);
+
+        // 6 Rotating White Spindle Teeth (spin in real-time with DC capstan motor speed!)
+        g.setColour(juce::Colour(0xFFF4F3EE));
+        for (int t = 0; t < 6; ++t)
+        {
+            const float a = reelAngle + static_cast<float>(t) * (juce::MathConstants<float>::twoPi / 6.0f);
+            const float x0 = rcx + std::cos(a) * (hubR * 0.42f);
+            const float y0 = cy  + std::sin(a) * (hubR * 0.42f);
+            const float x1 = rcx + std::cos(a) * (hubR * 1.02f);
+            const float y1 = cy  + std::sin(a) * (hubR * 1.02f);
+            g.drawLine(x0, y0, x1, y1, 2.1f);
+        }
+    };
+    drawSpool(topRy, reelR * 1.62f);
+    drawSpool(botRy, reelR * 1.48f);
+
+    // Center dark tape gauge window strip between the two reels + crisp white index ticks
+    auto midSlot = juce::Rectangle<float>(win.getX() + 6.0f, win.getCentreY() - 14.0f, win.getWidth() - 12.0f, 28.0f);
+    g.setColour(juce::Colour(0xFF281A14));
+    g.fillRoundedRectangle(midSlot, 2.5f);
+    g.setColour(juce::Colour(0xFFE4E0D6).withAlpha(0.50f));
+    for (int i = 1; i < 5; ++i)
+    {
+        const float tx = midSlot.getX() + static_cast<float>(i) * (midSlot.getWidth() / 5.0f);
+        g.drawVerticalLine(static_cast<int>(tx), midSlot.getY() + 4.0f, midSlot.getBottom() - 4.0f);
+    }
+
+    // Subtle glossy acrylic reflection across tape viewing window
+    g.setColour(juce::Colours::white.withAlpha(0.11f));
+    g.fillRoundedRectangle(win.getX() + 2.0f, win.getY() + 2.0f, win.getWidth() * 0.36f, win.getHeight() - 4.0f, 3.0f);
+
+    // Tiny micro-hint at bottom of black shell ("CLICK TAPE TO SWAP")
+    g.setColour(juce::Colour(0xFF9AA2AA).withAlpha(0.62f));
+    g.setFont(juce::FontOptions(6.4f, juce::Font::bold));
+    g.drawText("CLICK TAPE TO SWAP  |  " + juce::String(kTapeNames[tapeIdx]),
+               juce::Rectangle<float>(shell.getX() + 10.0f, shell.getBottom() - 13.5f, shell.getWidth() - 20.0f, 12.0f),
+               juce::Justification::centred, false);
+}
+
+// =================================================================================================
+// Onde Magnetique OM-1: Circular Hatched Interlink FSR Force-Sensitive Volume Control Pad (#3)!
+// =================================================================================================
+float Om1FsvcPressurePad::getVal() const
+{
+    if (auto* v = apvts.getRawParameterValue(ParamID::macro(1)))
+        return juce::jlimit(0.0f, 1.0f, v->load(std::memory_order_relaxed));
+    return 0.85f;
+}
+
+void Om1FsvcPressurePad::setVal(float v)
+{
+    if (auto* p = apvts.getParameter(ParamID::macro(1)))
+        p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, v));
+}
+
+void Om1FsvcPressurePad::applyClickOrDrag(juce::Point<float> pt, bool isClick)
+{
+    const float fh = std::max(24.0f, static_cast<float>(getHeight()));
+    if (isClick)
+    {
+        const float rel = juce::jlimit(0.0f, 1.0f, 1.0f - ((pt.y - fh * 0.25f) / (fh * 0.58f)));
+        setVal(rel);
+        dragStartVal = rel;
+    }
+    else
+    {
+        const float delta = (dragStartY - pt.y) / (fh * 0.70f);
+        setVal(juce::jlimit(0.0f, 1.0f, dragStartVal + delta));
+    }
+    repaint();
+}
+
+void Om1FsvcPressurePad::paint(juce::Graphics& g)
+{
+    const float fw = static_cast<float>(getWidth());
+    const float fh = static_cast<float>(getHeight());
+    const float val = getVal();
+
+    const float discR = std::min(fw * 0.43f, fh * 0.28f);
+    const float cx = fw * 0.50f;
+    const float cy = fh * 0.56f;
+
+    // 1. Dark Rectangular Faceplate Cutout Slot Directly Above FSR Disc (Exact step_4_shot_1.png!)
+    const float slotW = discR * 0.76f;
+    const float slotH = discR * 0.54f;
+    auto slotR = juce::Rectangle<float>(cx - slotW * 0.5f, cy - discR - slotH * 0.86f, slotW, slotH);
+    g.setColour(juce::Colour(0xFF141618));
+    g.fillRoundedRectangle(slotR, 2.2f);
+    g.setColour(juce::Colour(0xFF6E7376));
+    g.drawRoundedRectangle(slotR, 2.2f, 0.9f);
+
+    // 2. Flat Silver-Gray Interlink FSR Ribbon Tail Entering the Rectangular Cutout Slot!
+    const float tailW = slotW * 0.62f;
+    auto tailR = juce::Rectangle<float>(cx - tailW * 0.5f, slotR.getY() + 2.0f, tailW, cy - discR * 0.72f - slotR.getY());
+    juce::ColourGradient tailG(juce::Colour(0xFFAEB3B6), tailR.getTopLeft(),
+                               juce::Colour(0xFFD8DCDF), tailR.getBottomLeft(), false);
+    g.setGradientFill(tailG);
+    g.fillRect(tailR);
+    g.setColour(juce::Colour(0xFF424648).withAlpha(0.75f));
+    g.drawVerticalLine(static_cast<int>(cx - tailW * 0.22f), tailR.getY() + 1.0f, tailR.getBottom());
+    g.drawVerticalLine(static_cast<int>(cx + tailW * 0.22f), tailR.getY() + 1.0f, tailR.getBottom());
+
+    // 3. Subtle Glowing Pressure Halo Ring When Pressed or Active
+    if (val > 0.05f || dragging)
+    {
+        const float hr = discR + 4.0f + val * 4.5f;
+        juce::ColourGradient halo(juce::Colour(0xFFE24C4E).withAlpha((dragging ? 0.42f : 0.20f) * val), cx, cy,
+                                  juce::Colour(0x00E24C4E), cx + hr, cy + hr, true);
+        g.setGradientFill(halo);
+        g.fillEllipse(cx - hr, cy - hr, hr * 2.0f, hr * 2.0f);
+    }
+
+    // 4. Circular Silver-Gray Interlink FSR Sensor Pad Disc (Outer Adhesive Ring + Fine Metallic Interdigitated Grid!)
+    g.setColour(juce::Colours::black.withAlpha(0.32f));
+    g.fillEllipse(cx - discR + 1.2f, cy - discR + 1.8f, discR * 2.0f, discR * 2.0f);
+
+    juce::ColourGradient rimG(juce::Colour(0xFFD6DAD8), cx - discR, cy - discR,
+                              juce::Colour(0xFF9EA3A1), cx + discR, cy + discR, false);
+    g.setGradientFill(rimG);
+    g.fillEllipse(cx - discR, cy - discR, discR * 2.0f, discR * 2.0f);
+    g.setColour(juce::Colour(0xFF484C4E));
+    g.drawEllipse(cx - discR, cy - discR, discR * 2.0f, discR * 2.0f, 1.0f);
+
+    // Inner circular dark silver interdigitated conductive ink hatch pattern!
+    const float inR = discR * 0.80f;
+    g.saveState();
+    juce::Path clipCirc;
+    clipCirc.addEllipse(cx - inR, cy - inR, inR * 2.0f, inR * 2.0f);
+    g.reduceClipRegion(clipCirc);
+    g.setColour(juce::Colour(0xFF7D807E).interpolatedWith(juce::Colour(0xFF5A5E5E), val * 0.35f));
+    g.fillEllipse(cx - inR, cy - inR, inR * 2.0f, inR * 2.0f);
+
+    g.setColour(juce::Colour(0xFF3E4140).withAlpha(0.72f));
+    for (float y = cy - inR; y <= cy + inR; y += 2.6f)
+        g.drawHorizontalLine(static_cast<int>(y), cx - inR, cx + inR);
+    g.restoreState();
+
+    // Crisp outer active pressure arc around the FSR disc
+    juce::Path arc;
+    const float a0 = juce::MathConstants<float>::pi * 0.78f;
+    const float a1 = a0 + val * (juce::MathConstants<float>::twoPi * 0.72f);
+    arc.addCentredArc(cx, cy, discR + 2.2f, discR + 2.2f, 0.0f, a0, a1, true);
+    g.setColour(juce::Colour(0xFFE24C4E).withAlpha(0.85f));
+    g.strokePath(arc, juce::PathStrokeType(1.8f));
+
+    // Clean micro-label underneath
+    g.setColour(juce::Colour(0xFF232628).withAlpha(0.88f));
+    g.setFont(juce::FontOptions(6.8f, juce::Font::bold));
+    g.drawText("FSVC " + juce::String(static_cast<int>(std::round(val * 100.0f))) + "%",
+               juce::Rectangle<float>(0.0f, cy + discR + 4.0f, fw, 13.0f), juce::Justification::centred, false);
+}
+
+// =================================================================================================
+// Onde Magnetique OM-1: 8 Staggered Circular White Flat-Topped Momentary Performance Buttons (#2)!
+// =================================================================================================
+namespace
+{
+    // Exact center coordinates inside Om1PerformanceKeyPad (aligned 1-to-1 beneath the 8 white knobs!)
+    constexpr float kOm1BtnX[8] = {
+        0.101f, 0.329f, 0.557f, 0.785f, // Bottom row (C4, E4, G4, B4) -> aligned under Lower Row Knobs!
+        0.215f, 0.443f, 0.671f, 0.899f  // Top row    (D4, F4, A4, C5) -> aligned under Upper Row Knobs!
+    };
+    constexpr float kOm1BtnY[8] = {
+        0.74f, 0.74f, 0.74f, 0.74f,
+        0.27f, 0.27f, 0.27f, 0.27f
+    };
+    constexpr int kOm1BtnNotes[8] = { 60, 64, 67, 71, 62, 65, 69, 72 }; // C4, E4, G4, B4 / D4, F4, A4, C5
+    constexpr const char* kOm1BtnLbl[8] = { "C", "E", "G", "B", "D", "F", "A", "C+" };
+}
+
+int Om1PerformanceKeyPad::hitTestButton(juce::Point<float> pt) const
+{
+    const float fw = static_cast<float>(getWidth());
+    const float fh = static_cast<float>(getHeight());
+    const float r  = std::min(fw * 0.056f, fh * 0.21f) + 6.0f;
+    for (int i = 0; i < 8; ++i)
+    {
+        const float cx = kOm1BtnX[i] * fw;
+        const float cy = kOm1BtnY[i] * fh;
+        const float dx = pt.x - cx, dy = pt.y - cy;
+        if (dx * dx + dy * dy <= r * r)
+            return i;
+    }
+    return -1;
+}
+
+void Om1PerformanceKeyPad::releaseActiveNote()
+{
+    if (activeIdx >= 0 && kbState != nullptr)
+        kbState->noteOff(1, kOm1BtnNotes[activeIdx], 0.0f);
+    activeIdx = -1;
+    repaint();
+}
+
+void Om1PerformanceKeyPad::handlePointer(juce::Point<float> pt)
+{
+    const int hit = hitTestButton(pt);
+    if (hit == activeIdx) return;
+    if (activeIdx >= 0 && kbState != nullptr)
+        kbState->noteOff(1, kOm1BtnNotes[activeIdx], 0.0f);
+    activeIdx = hit;
+    if (activeIdx >= 0 && kbState != nullptr)
+        kbState->noteOn(1, kOm1BtnNotes[activeIdx], 0.85f);
+    repaint();
+}
+
+void Om1PerformanceKeyPad::paint(juce::Graphics& g)
+{
+    const float fw = static_cast<float>(getWidth());
+    const float fh = static_cast<float>(getHeight());
+    const float r  = std::min(fw * 0.048f, fh * 0.185f);
+
+    for (int i = 0; i < 8; ++i)
+    {
+        const float cx = kOm1BtnX[i] * fw;
+        const float cy = kOm1BtnY[i] * fh;
+        const bool down = (i == activeIdx);
+        const float dy = down ? 1.8f : 0.0f;
+
+        // Soft cast shadow onto brushed aluminum faceplate
+        g.setColour(juce::Colours::black.withAlpha(down ? 0.18f : 0.30f));
+        g.fillEllipse(cx - r + (down ? 1.0f : 2.6f), cy - r + (down ? 1.4f : 3.4f), r * 2.0f, r * 2.0f);
+
+        // Dark recessed aluminum mounting cutout bezel
+        g.setColour(juce::Colour(0xFF44484B));
+        g.fillEllipse(cx - r * 1.06f, cy - r * 1.06f, r * 2.12f, r * 2.12f);
+
+        // Cylindrical white momentary plunger skirt
+        juce::ColourGradient skirtG(juce::Colour(0xFFECEEEF), cx - r * 0.6f, cy - r * 0.6f + dy,
+                                    juce::Colour(0xFFB5B9BC), cx + r * 0.6f, cy + r * 0.8f + dy, false);
+        g.setGradientFill(skirtG);
+        g.fillEllipse(cx - r, cy - r + dy, r * 2.0f, r * 2.0f);
+
+        // Flat satin-white circular top cap (subtle coral tint when pressed!)
+        const float topR = r * 0.86f;
+        juce::ColourGradient capG(down ? juce::Colour(0xFFFFEAEB) : juce::Colour(0xFFFFFFFF),
+                                  cx - topR * 0.5f, cy - topR * 0.6f + dy - 0.8f,
+                                  down ? juce::Colour(0xFFF0C6C8) : juce::Colour(0xFFDFE3E5),
+                                  cx + topR * 0.6f, cy + topR * 0.6f + dy - 0.8f, false);
+        g.setGradientFill(capG);
+        g.fillEllipse(cx - topR, cy - topR + dy - 0.8f, topR * 2.0f, topR * 2.0f);
+
+        g.setColour(juce::Colours::white.withAlpha(0.85f));
+        g.drawEllipse(cx - topR + 0.4f, cy - topR + dy - 0.4f, (topR - 0.4f) * 2.0f, (topR - 0.4f) * 2.0f, 0.85f);
+
+        // Subtle etched note name on cap center
+        g.setColour(down ? juce::Colour(0xFFD93F42) : juce::Colour(0xFF7D8388).withAlpha(0.55f));
+        g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+        g.drawText(kOm1BtnLbl[i], juce::Rectangle<float>(cx - topR, cy - topR + dy - 0.8f, topR * 2.0f, topR * 2.0f),
+                   juce::Justification::centred, false);
+    }
+}
+
+// =================================================================================================
+// Onde Magnetique OM-1: Optional 8" Ondes Martenot Pitch Ribbon Controller (#5, +-12 st)!
+// =================================================================================================
+float Om1PitchRibbon::getVal() const
+{
+    if (auto* v = apvts.getRawParameterValue(ParamID::macro(2)))
+        return juce::jlimit(0.0f, 1.0f, v->load(std::memory_order_relaxed));
+    return 0.5f;
+}
+
+void Om1PitchRibbon::setVal(float v)
+{
+    if (auto* p = apvts.getParameter(ParamID::macro(2)))
+        p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, v));
+}
+
+void Om1PitchRibbon::applyX(float x)
+{
+    const float pad = 18.0f;
+    const float w = std::max(10.0f, static_cast<float>(getWidth()) - 2.0f * pad);
+    setVal(juce::jlimit(0.0f, 1.0f, (x - pad) / w));
+    repaint();
+}
+
+void Om1PitchRibbon::paint(juce::Graphics& g)
+{
+    auto b = getLocalBounds().toFloat().reduced(1.5f);
+    const float val = getVal();
+
+    // Brushed aluminum 8" ribbon enclosure bar
+    juce::ColourGradient frameG(juce::Colour(0xFF282B30), b.getTopLeft(),
+                                juce::Colour(0xFF14161A), b.getBottomLeft(), false);
+    g.setGradientFill(frameG);
+    g.fillRoundedRectangle(b, 4.5f);
+    g.setColour(juce::Colour(0xFF565B62));
+    g.drawRoundedRectangle(b, 4.5f, 1.1f);
+
+    // Left & right machined aluminum end-clamps
+    auto clL = b.removeFromLeft(16.0f).reduced(2.0f, 3.0f);
+    auto clR = b.removeFromRight(16.0f).reduced(2.0f, 3.0f);
+    for (auto cl : { clL, clR })
+    {
+        juce::ColourGradient cg(juce::Colour(0xFFD2D6D8), cl.getTopLeft(),
+                                juce::Colour(0xFF787E84), cl.getBottomLeft(), false);
+        g.setGradientFill(cg);
+        g.fillRoundedRectangle(cl, 2.0f);
+        g.setColour(juce::Colour(0xFF282B30));
+        g.fillEllipse(cl.getCentreX() - 2.0f, cl.getCentreY() - 2.0f, 4.0f, 4.0f);
+    }
+
+    // Matte conductive graphite ribbon surface
+    auto track = b.reduced(4.0f, 5.0f);
+    juce::ColourGradient tg(juce::Colour(0xFF222428), track.getTopLeft(),
+                            juce::Colour(0xFF111215), track.getBottomLeft(), false);
+    g.setGradientFill(tg);
+    g.fillRoundedRectangle(track, 2.5f);
+
+    // Subtle semitone pitch ruler marks (-12 .. 0 .. +12)
+    for (int st = -12; st <= 12; st += 2)
+    {
+        const float u = static_cast<float>(st + 12) / 24.0f;
+        const float tx = track.getX() + u * track.getWidth();
+        const bool isZero = (st == 0);
+        g.setColour(isZero ? juce::Colour(0xFFE24C4E).withAlpha(0.85f) : juce::Colours::white.withAlpha(0.18f));
+        g.drawVerticalLine(static_cast<int>(tx), track.getY() + (isZero ? 2.0f : 5.0f), track.getBottom() - (isZero ? 2.0f : 5.0f));
+    }
+
+    // Active glowing pitch-ribbon touch strip from center to finger position!
+    const float cx0 = track.getCentreX();
+    const float px  = track.getX() + val * track.getWidth();
+    if (std::abs(val - 0.5f) > 0.008f || touching)
+    {
+        const float xMin = std::min(cx0, px);
+        const float xW   = std::max(2.0f, std::abs(px - cx0));
+        g.setColour(juce::Colour(0xFFE24C4E).withAlpha(touching ? 0.45f : 0.28f));
+        g.fillRoundedRectangle(xMin, track.getY() + 2.0f, xW, track.getHeight() - 4.0f, 1.5f);
+    }
+
+    // Glowing cursor bar
+    g.setColour(touching ? juce::Colours::white : juce::Colour(0xFFFF686A));
+    g.fillRoundedRectangle(px - 2.0f, track.getY() + 1.0f, 4.0f, track.getHeight() - 2.0f, 1.5f);
+
+    // Clean engraved caption on left & live semitone readout on right
+    const float semi = (val - 0.5f) * 24.0f;
+    const juce::String semiStr = (std::abs(semi) < 0.05f) ? "0.0 st"
+                               : ((semi > 0.0f ? "+" : "") + juce::String(semi, 1) + " st");
+    g.setColour(juce::Colour(0xFFD2D8DC).withAlpha(0.75f));
+    g.setFont(juce::FontOptions(7.0f, juce::Font::bold));
+    g.drawText("8\" PITCH RIBBON (SHIFT=HOLD)", track.reduced(6.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.drawText(semiStr, track.reduced(6.0f, 0.0f), juce::Justification::centredRight, false);
 }
 
 } // namespace larus

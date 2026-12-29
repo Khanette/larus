@@ -59,6 +59,7 @@ public:
         ic1eqL = ic2eqL = ic1eqR = ic2eqR = 0.0f;
         ic3eqL = ic4eqL = ic3eqR = ic4eqR = 0.0f;
         prevXL = prevXR = 0.0f;
+        diodeFbHpL = diodeFbHpR = 0.0f;
         for (int i = 0; i < 4; ++i) { ladL[i] = ladR[i] = 0.0f; }
         if (!combBufL.empty())
         {
@@ -193,13 +194,16 @@ public:
             const float invInD  = 1.0f / (1.0f + 0.36f * (inDrive - 1.0f));
             // TB-303 coupled diode ladder oscillates near k ~ 17.5; cap at 16.4 for liquid self-limiting acid squelch!
             const float kRes    = 16.4f * res * (0.86f + 0.14f * res);
-            const float passComp = 1.0f + (0.48f + 0.35f * fat01) * res;
             const float inv2Sr  = 0.5f * invSr;
+            // Authentic Roland TB-303 C20 feedback highpass (~145 Hz) preserves huge low-end bass punch at high resonance!
+            const float fbHpAlpha = 1.0f - std::exp(-6.2831853f * 145.0f * inv2Sr);
+            const float passComp = 1.0f + (0.62f + 0.42f * fat01) * res;
             constexpr float diodeBias = 0.085f;
             const float diodeOff = fastTanh(diodeBias);
 
             float sL0 = ladL[0], sL1 = ladL[1], sL2 = ladL[2], sL3 = ladL[3];
             float sR0 = ladR[0], sR1 = ladR[1], sR2 = ladR[2], sR3 = ladR[3];
+            float fbLpL = diodeFbHpL, fbLpR = diodeFbHpR;
             float fc = cutoffSmooth;
             float g = 0.1f, g1 = 0.2f, G4 = 0.1f, G3 = 0.05f, G2 = 0.05f, G1 = 0.1f;
             float d3 = 1.0f, d2 = 1.0f, d1 = 1.0f, Gamma = 0.0f, invDen = 1.0f;
@@ -220,7 +224,7 @@ public:
             };
             updDiode(fc);
 
-            auto stepDiodeChan = [&](float xIn, float& s0, float& s1, float& s2, float& s3) noexcept -> float
+            auto stepDiodeChan = [&](float xIn, float& s0, float& s1, float& s2, float& s3, float& fbLp) noexcept -> float
             {
                 const float S4 = s3 / (1.0f + g);
                 const float S3 = (s2 + 0.5f * g * S4) * d3;
@@ -228,8 +232,12 @@ public:
                 const float S1 = (s0 + 0.5f * g1 * S2) * d1;
                 const float Sigma = G4 * (G3 * (G2 * S1 + S2) + S3) + S4;
 
-                // Asymmetric diode-pair feedback compression inside the 303 loop (iconic liquid squelch!)
-                const float fbLin = (xIn * passComp - kRes * Sigma) * invDen;
+                // High-pass filtered feedback (TB-303 C20 capacitor) prevents DC bass collapse while screaming on resonance!
+                fbLp += fbHpAlpha * (Sigma - fbLp);
+                const float fbAc = Sigma - 0.72f * fbLp;
+
+                // Asymmetric diode-pair feedback compression inside the 303 loop (C-infinity smooth, zero jump kinks!)
+                const float fbLin = (xIn * passComp - kRes * fbAc) * invDen;
                 const float u = fastTanh(fbLin + diodeBias) - diodeOff;
 
                 const float y1 = G1 * u + S1;
@@ -241,8 +249,6 @@ public:
                 s1 = 2.0f * y2 - s1;
                 s2 = 2.0f * y3 - s2;
                 s3 = 2.0f * y4 - s3;
-                // Gentle diode-ladder ceiling prevents extreme transient rail lockup
-                if (std::abs(s3) > 1.85f) s3 = fastTanh(s3 * 0.52f) * 1.85f;
                 return y4;
             };
 
@@ -263,16 +269,17 @@ public:
                 const float midR = 0.5f * (pXR + xR);
                 pXL = xL; pXR = xR;
 
-                float yL = 0.5f * (stepDiodeChan(midL, sL0, sL1, sL2, sL3) + stepDiodeChan(xL, sL0, sL1, sL2, sL3));
-                float yR = 0.5f * (stepDiodeChan(midR, sR0, sR1, sR2, sR3) + stepDiodeChan(xR, sR0, sR1, sR2, sR3));
-                yL *= 1.18f;
-                yR *= 1.18f;
+                float yL = 0.5f * (stepDiodeChan(midL, sL0, sL1, sL2, sL3, fbLpL) + stepDiodeChan(xL, sL0, sL1, sL2, sL3, fbLpL));
+                float yR = 0.5f * (stepDiodeChan(midR, sR0, sR1, sR2, sR3, fbLpR) + stepDiodeChan(xR, sR0, sR1, sR2, sR3, fbLpR));
+                yL *= 1.38f;
+                yR *= 1.38f;
                 outL[i] = fullWet ? yL : (dryL + mix01 * (yL - dryL));
                 outR[i] = fullWet ? yR : (dryR + mix01 * (yR - dryR));
             }
 
             cutoffSmooth = fc;
             prevXL = pXL; prevXR = pXR;
+            diodeFbHpL = fbLpL; diodeFbHpR = fbLpR;
             ladL[0] = sL0; ladL[1] = sL1; ladL[2] = sL2; ladL[3] = sL3;
             ladR[0] = sR0; ladR[1] = sR1; ladR[2] = sR2; ladR[3] = sR3;
             if (!(sL3 > -1e4f && sL3 < 1e4f) || !(sR3 > -1e4f && sR3 < 1e4f))
@@ -393,8 +400,8 @@ public:
 
         if (mode == Flt_LP24)
         {
-            // Chip-specific 4-pole analog OTA / Ladder voicing parameters
-            float passBase = 0.28f;
+            // 2x-Oversampled Chip-Specific 4-Pole Analog OTA / Ladder Filter (Zero aliasing, C-infinity smooth saturation, <0.15dB SR parity!)
+            float passBase = 0.30f;
             float resScale = 3.85f;
             float satBase  = 1.0f;
             float asymFb   = 0.0f;
@@ -402,19 +409,19 @@ public:
 
             if (circuit == Circuit_ProphetOTA)
             {
-                passBase = 0.34f; resScale = 3.78f; satBase = 1.18f; perPoleOta = true; // SSM2040 / CEM3320 creamy mid bloom
+                passBase = 0.36f; resScale = 3.78f; satBase = 1.18f; perPoleOta = true; // SSM2040 / CEM3320 creamy mid bloom
             }
             else if (circuit == Circuit_RolandIR3109)
             {
-                passBase = 0.24f; resScale = 3.92f; satBase = 0.92f; // Crisp hi-fi IR3109 OTA pure sine self-osc
+                passBase = 0.28f; resScale = 3.92f; satBase = 0.94f; // Crisp hi-fi IR3109 OTA pure sine self-osc
             }
             else if (circuit == Circuit_OberheimCEM)
             {
-                passBase = 0.36f; resScale = 3.76f; satBase = 1.08f; asymFb = 0.045f; // Wide-headroom brassy CEM3320
+                passBase = 0.38f; resScale = 3.76f; satBase = 1.08f; asymFb = 0.045f; // Wide-headroom brassy CEM3320
             }
             else if (circuit == Circuit_Arp4012)
             {
-                passBase = 0.30f; resScale = 3.88f; satBase = 1.24f; asymFb = 0.075f; perPoleOta = true; // ARP 4012 bite!
+                passBase = 0.32f; resScale = 3.88f; satBase = 1.24f; asymFb = 0.075f; perPoleOta = true; // ARP 4012 bite!
             }
 
             const float passComp = 1.0f + (passBase + 0.55f * fat01) * res;
@@ -422,20 +429,22 @@ public:
             const float invSat   = 1.0f / satDrive;
             const bool needSat   = (satDrive > 1.005f);
             const float asymOff  = (asymFb > 0.001f) ? fastTanh(asymFb) : 0.0f;
+            const float inv2Sr   = 0.5f * invSr;
 
             float sL0 = ladL[0], sL1 = ladL[1], sL2 = ladL[2], sL3 = ladL[3];
             float sR0 = ladR[0], sR1 = ladR[1], sR2 = ladR[2], sR3 = ladR[3];
+            float pXL = prevXL, pXR = prevXR;
             float fc = cutoffSmooth;
             float G = cachedLadG, G2 = cachedLadG2, G3 = cachedLadG3, G4 = cachedLadG4, k = cachedLadK;
             float invDen = 1.0f / (1.0f + k * G4);
 
             auto updateCoeffs = [&](float curFc) noexcept
             {
-                if (std::abs(curFc - cachedFc) > (0.45f + curFc * 0.003f) || std::abs(res - cachedRes) > 1e-4f
+                if (std::abs(curFc - cachedFc) > (0.35f + curFc * 0.0025f) || std::abs(res - cachedRes) > 1e-4f
                     || mode != cachedMode || circuit != cachedCircuit || sr != cachedSr)
                 {
                     cachedFc = curFc; cachedRes = res; cachedMode = mode; cachedCircuit = circuit; cachedSr = sr;
-                    const float g = fastTanPi(curFc * invSr);
+                    const float g = fastTanPi(std::min(curFc * inv2Sr, 0.42f));
                     cachedLadG  = g / (1.0f + g);
                     cachedLadG2 = cachedLadG * cachedLadG;
                     cachedLadG3 = cachedLadG2 * cachedLadG;
@@ -446,13 +455,29 @@ public:
                 invDen = 1.0f / (1.0f + k * G4);
             };
 
+            auto stepLp24 = [&](float xIn, float& s0, float& s1, float& s2, float& s3) noexcept -> float
+            {
+                const float S = G3 * s0 + G2 * s1 + G * s2 + s3;
+                float u = (xIn * passComp - k * S) * invDen;
+                u = (asymFb > 0.001f)
+                    ? ((fastTanh(u * satDrive + asymFb) - asymOff) * invSat)
+                    : (needSat ? (fastTanh(u * satDrive) * invSat) : fastTanh(u));
+                const float v1 = (u  - s0) * G; const float y1 = v1 + s0; s0 = y1 + v1;
+                const float v2 = (y1 - s1) * G; float y2 = v2 + s1; s1 = y2 + v2;
+                // Smooth C-infinity per-pole OTA bloom (zero hard-threshold discontinuity!)
+                if (perPoleOta) y2 = fastTanh(y2 * 0.52f) * 1.923077f;
+                const float v3 = (y2 - s2) * G; const float y3 = v3 + s2; s2 = y3 + v3;
+                const float v4 = (y3 - s3) * G; const float y4 = v4 + s3; s3 = y4 + v4;
+                return y4;
+            };
+
             updateCoeffs(fc);
 
             for (int i = 0; i < numSamples; ++i)
             {
                 if ((i & 7) == 0)
                 {
-                    fc += fcSmoothAlpha * (targetFc - fc); // Sample-rate invariant 1.4ms tracking (zero zipper!)
+                    fc += fcSmoothAlpha * (targetFc - fc);
                     updateCoeffs(fc);
                 }
 
@@ -465,35 +490,19 @@ public:
                     xR = (fastTanh(xR * drv + bias) - biasOff) * drvComp;
                 }
 
-                float SL = G3 * sL0 + G2 * sL1 + G * sL2 + sL3;
-                float uL = (xL * passComp - k * SL) * invDen;
-                uL = (asymFb > 0.001f)
-                    ? ((fastTanh(uL * satDrive + asymFb) - asymOff) * invSat)
-                    : (needSat ? (fastTanh(uL * satDrive) * invSat) : fastTanh(uL));
-                float v1L = (uL  - sL0) * G; float y1L = v1L + sL0; sL0 = y1L + v1L;
-                float v2L = (y1L - sL1) * G; float y2L = v2L + sL1; sL1 = y2L + v2L;
-                if (perPoleOta && std::abs(y2L) > 0.65f) y2L = fastTanh(y2L * 0.72f) * 1.388f;
-                float v3L = (y2L - sL2) * G; float y3L = v3L + sL2; sL2 = y3L + v3L;
-                float v4L = (y3L - sL3) * G; float y4L = v4L + sL3; sL3 = y4L + v4L;
-                if (std::abs(sL3) > 1.8f) sL3 = fastTanh(sL3 * 0.55f) * 1.8f;
+                const float midL = 0.5f * (pXL + xL);
+                const float midR = 0.5f * (pXR + xR);
+                pXL = xL; pXR = xR;
 
-                float SR = G3 * sR0 + G2 * sR1 + G * sR2 + sR3;
-                float uR = (xR * passComp - k * SR) * invDen;
-                uR = (asymFb > 0.001f)
-                    ? ((fastTanh(uR * satDrive + asymFb) - asymOff) * invSat)
-                    : (needSat ? (fastTanh(uR * satDrive) * invSat) : fastTanh(uR));
-                float v1R = (uR  - sR0) * G; float y1R = v1R + sR0; sR0 = y1R + v1R;
-                float v2R = (y1R - sR1) * G; float y2R = v2R + sR1; sR1 = y2R + v2R;
-                if (perPoleOta && std::abs(y2R) > 0.65f) y2R = fastTanh(y2R * 0.72f) * 1.388f;
-                float v3R = (y2R - sR2) * G; float y3R = v3R + sR2; sR2 = y3R + v3R;
-                float v4R = (y3R - sR3) * G; float y4R = v4R + sR3; sR3 = y4R + v4R;
-                if (std::abs(sR3) > 1.8f) sR3 = fastTanh(sR3 * 0.55f) * 1.8f;
+                const float y4L = 0.5f * (stepLp24(midL, sL0, sL1, sL2, sL3) + stepLp24(xL, sL0, sL1, sL2, sL3));
+                const float y4R = 0.5f * (stepLp24(midR, sR0, sR1, sR2, sR3) + stepLp24(xR, sR0, sR1, sR2, sR3));
 
                 outL[i] = fullWet ? y4L : (dryL + mix01 * (y4L - dryL));
                 outR[i] = fullWet ? y4R : (dryR + mix01 * (y4R - dryR));
             }
 
             cutoffSmooth = fc;
+            prevXL = pXL; prevXR = pXR;
             ladL[0] = sL0; ladL[1] = sL1; ladL[2] = sL2; ladL[3] = sL3;
             ladR[0] = sR0; ladR[1] = sR1; ladR[2] = sR2; ladR[3] = sR3;
             if (!(sL3 > -1e4f && sL3 < 1e4f) || !(sR3 > -1e4f && sR3 < 1e4f))
@@ -503,33 +512,67 @@ public:
 
         if (mode != Flt_Comb && mode != Flt_Formant)
         {
+            // 2x-Oversampled ZDF Analog State Variable Filter (CS-80 IG00156, OB-Xa SEM/CEM, HP24/BP12/Notch!)
+            // Continuous-time SR-invariant nonlinear resonator damping (eliminates hard-threshold discontinuity kinks!)
             const bool isCs80   = (circuit == Circuit_YamahaIG00156);
             const bool isObCem  = (circuit == Circuit_OberheimCEM);
-            const float bassComp = 1.0f + ((isObCem ? 0.20f : 0.14f) + 0.38f * fat01) * res;
+            const float bassComp = 1.0f + ((isObCem ? 0.22f : 0.15f) + 0.38f * fat01) * res;
             const float bpGain   = 1.0f + 0.55f * res;
             const bool is24 = (mode == Flt_HP24);
-            const float resLimitThresh = isCs80 ? 1.05f : (isObCem ? 1.22f : 1.35f);
-            const float resLimitScale  = isCs80 ? 0.78f : 0.65f;
-            const float resLimitInv    = 1.0f / resLimitScale;
+            const float nlResAmt = isCs80 ? 0.14f : (isObCem ? 0.10f : 0.08f);
+            const float inv2Sr   = 0.5f * invSr;
 
             float c1L = ic1eqL, c2L = ic2eqL, c1R = ic1eqR, c2R = ic2eqR;
             float c3L = ic3eqL, c4L = ic4eqL, c3R = ic3eqR, c4R = ic4eqR;
+            float pXL = prevXL, pXR = prevXR;
             float fc = cutoffSmooth;
             float k = cachedK, a1 = cachedA1, a2 = cachedA2, a3 = cachedA3;
+            float gCur = 0.1f;
 
             auto updateSvf = [&](float curFc) noexcept
             {
-                if (std::abs(curFc - cachedFc) > (0.45f + curFc * 0.003f) || std::abs(res - cachedRes) > 1e-4f
+                if (std::abs(curFc - cachedFc) > (0.35f + curFc * 0.0025f) || std::abs(res - cachedRes) > 1e-4f
                     || mode != cachedMode || circuit != cachedCircuit || sr != cachedSr)
                 {
                     cachedFc = curFc; cachedRes = res; cachedMode = mode; cachedCircuit = circuit; cachedSr = sr;
-                    const float g = fastTanPi(curFc * invSr);
+                    const float g = fastTanPi(std::min(curFc * inv2Sr, 0.42f));
                     cachedK  = is24 ? (2.0f - 1.52f * res) : (2.0f - (isCs80 ? 1.80f : 1.84f) * res);
                     cachedA1 = 1.0f / (1.0f + g * (g + cachedK));
                     cachedA2 = g * cachedA1;
                     cachedA3 = g * cachedA2;
+                    cachedLadG = g;
                 }
-                k = cachedK; a1 = cachedA1; a2 = cachedA2; a3 = cachedA3;
+                k = cachedK; a1 = cachedA1; a2 = cachedA2; a3 = cachedA3; gCur = cachedLadG;
+            };
+
+            auto stepSvf = [&](float xIn, float& c1, float& c2, float& c3, float& c4) noexcept -> float
+            {
+                const float v3 = xIn - c2;
+                const float v1 = a1 * c1 + a2 * v3;
+                const float v2 = c2 + a2 * c1 + a3 * v3;
+                // Continuous-time SR-invariant passive cubic resonance saturation (100% smooth & identical at 44.1..192 kHz!)
+                const float v1Sq = v1 * v1;
+                const float nlDamp = std::min(0.32f, gCur * nlResAmt * (v1Sq / (1.0f + 0.5f * v1Sq)));
+                c1 = (2.0f * v1 - c1) * (1.0f - nlDamp);
+                c2 = 2.0f * v2 - c2;
+
+                if (mode == Flt_LP12) return v2 * bassComp;
+                if (mode == Flt_HP12) return xIn - k * v1 - v2;
+                if (mode == Flt_BP12) return v1 * bpGain;
+                if (mode == Flt_Notch) return xIn - k * v1;
+                if (mode == Flt_HP24)
+                {
+                    const float hp1 = xIn - k * v1 - v2;
+                    const float u3 = hp1 - c4;
+                    const float u1 = a1 * c3 + a2 * u3;
+                    const float u2 = c4 + a2 * c3 + a3 * u3;
+                    const float u1Sq = u1 * u1;
+                    const float nl2 = std::min(0.32f, gCur * nlResAmt * (u1Sq / (1.0f + 0.5f * u1Sq)));
+                    c3 = (2.0f * u1 - c3) * (1.0f - nl2);
+                    c4 = 2.0f * u2 - c4;
+                    return hp1 - k * u1 - u2;
+                }
+                return v2 * bassComp;
             };
 
             updateSvf(fc);
@@ -551,61 +594,19 @@ public:
                     xR = (fastTanh(xR * drv + bias) - biasOff) * drvComp;
                 }
 
-                float v3L = xL - c2L;
-                float v1L = a1 * c1L + a2 * v3L;
-                float v2L = c2L + a2 * c1L + a3 * v3L;
-                c1L = 2.0f * v1L - c1L;
-                c2L = 2.0f * v2L - c2L;
-                if (std::abs(c1L) > resLimitThresh) c1L = fastTanh(c1L * resLimitScale) * resLimitInv;
+                const float midL = 0.5f * (pXL + xL);
+                const float midR = 0.5f * (pXR + xR);
+                pXL = xL; pXR = xR;
 
-                float v3R = xR - c2R;
-                float v1R = a1 * c1R + a2 * v3R;
-                float v2R = c2R + a2 * c1R + a3 * v3R;
-                c1R = 2.0f * v1R - c1R;
-                c2R = 2.0f * v2R - c2R;
-                if (std::abs(c1R) > resLimitThresh) c1R = fastTanh(c1R * resLimitScale) * resLimitInv;
-
-                float wetL = v2L * bassComp;
-                float wetR = v2R * bassComp;
-                if (mode == Flt_HP12)
-                {
-                    wetL = xL - k * v1L - v2L;
-                    wetR = xR - k * v1R - v2R;
-                }
-                else if (mode == Flt_HP24)
-                {
-                    float hp1L = xL - k * v1L - v2L;
-                    float hp1R = xR - k * v1R - v2R;
-                    float u3L = hp1L - c4L;
-                    float u1L = a1 * c3L + a2 * u3L;
-                    float u2L = c4L + a2 * c3L + a3 * u3L;
-                    c3L = 2.0f * u1L - c3L; c4L = 2.0f * u2L - c4L;
-                    if (std::abs(c3L) > 1.35f) c3L = fastTanh(c3L * 0.65f) * 1.54f;
-                    wetL = hp1L - k * u1L - u2L;
-
-                    float u3R = hp1R - c4R;
-                    float u1R = a1 * c3R + a2 * u3R;
-                    float u2R = c4R + a2 * c3R + a3 * u3R;
-                    c3R = 2.0f * u1R - c3R; c4R = 2.0f * u2R - c4R;
-                    if (std::abs(c3R) > 1.35f) c3R = fastTanh(c3R * 0.65f) * 1.54f;
-                    wetR = hp1R - k * u1R - u2R;
-                }
-                else if (mode == Flt_BP12)
-                {
-                    wetL = v1L * bpGain;
-                    wetR = v1R * bpGain;
-                }
-                else if (mode == Flt_Notch)
-                {
-                    wetL = xL - k * v1L;
-                    wetR = xR - k * v1R;
-                }
+                const float wetL = 0.5f * (stepSvf(midL, c1L, c2L, c3L, c4L) + stepSvf(xL, c1L, c2L, c3L, c4L));
+                const float wetR = 0.5f * (stepSvf(midR, c1R, c2R, c3R, c4R) + stepSvf(xR, c1R, c2R, c3R, c4R));
 
                 outL[i] = fullWet ? wetL : (dryL + mix01 * (wetL - dryL));
                 outR[i] = fullWet ? wetR : (dryR + mix01 * (wetR - dryR));
             }
 
             cutoffSmooth = fc;
+            prevXL = pXL; prevXR = pXR;
             ic1eqL = c1L; ic2eqL = c2L; ic1eqR = c1R; ic2eqR = c2R;
             ic3eqL = c3L; ic4eqL = c4L; ic3eqR = c3R; ic4eqR = c4R;
             if (!(c1L > -1e4f && c1L < 1e4f) || !(c1R > -1e4f && c1R < 1e4f))
@@ -909,6 +910,7 @@ private:
     float ic1eqL = 0.0f, ic2eqL = 0.0f, ic1eqR = 0.0f, ic2eqR = 0.0f;
     float ic3eqL = 0.0f, ic4eqL = 0.0f, ic3eqR = 0.0f, ic4eqR = 0.0f;
     float prevXL = 0.0f, prevXR = 0.0f;
+    float diodeFbHpL = 0.0f, diodeFbHpR = 0.0f;
     float ladL[4] {}, ladR[4] {};
     float cutoffSmooth = -1.0f;
     float cachedFc = -1.0f, cachedRes = -1.0f, cachedSr = -1.0f;

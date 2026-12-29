@@ -115,6 +115,62 @@ public:
         g.drawImage(strip, dstX, dstY, dstS, dstS, 0, frameIdx * frameH, frameW, frameH);
     }
 
+    // Draw one frame from a 31-frame Blender Cycles knob filmstrip with cached chromatic cap tint (e.g. UDO Super Gemini vermilion-orange!)
+    static void drawTintedKnob(juce::Graphics& g,
+                               float cx, float cy, float diam,
+                               KnobId baseId, juce::Colour tintCol, float norm01,
+                               float shadowPadScale = 1.24f)
+    {
+        const auto& baseStrip = getKnobStrip(baseId);
+        if (!baseStrip.isValid()) return;
+
+        const int64_t hash = (static_cast<int64_t>(0x5AB0 + static_cast<int>(baseId)) << 32) | static_cast<int64_t>(tintCol.getARGB());
+        juce::Image strip = juce::ImageCache::getFromHashCode(hash);
+        if (!strip.isValid())
+        {
+            strip = baseStrip.createCopy();
+            juce::Image::BitmapData bd(strip, juce::Image::BitmapData::readWrite);
+            const float tr = juce::jlimit(0.08f, 1.15f, tintCol.getFloatRed());
+            const float tg = juce::jlimit(0.08f, 1.15f, tintCol.getFloatGreen());
+            const float tb = juce::jlimit(0.08f, 1.15f, tintCol.getFloatBlue());
+            for (int y = 0; y < bd.height; ++y)
+            {
+                auto* row = reinterpret_cast<juce::PixelARGB*>(bd.getLinePointer(y));
+                for (int x = 0; x < bd.width; ++x)
+                {
+                    auto p = row[x];
+                    const uint8_t a = p.getAlpha();
+                    if (a < 220) continue; // Preserve transparent shadow-catcher halo untouched!
+                    const float af = static_cast<float>(a);
+                    const float lum = static_cast<float>(p.getRed() + p.getGreen() + p.getBlue()) / (3.0f * std::max(1.0f, af));
+                    // Tint pearlescent top cap & highlights toward vermilion-orange while preserving dark fluted rim & indicator!
+                    if (lum < 0.30f) continue;
+                    const float mask = juce::jlimit(0.0f, 1.0f, (lum - 0.30f) * 2.4f);
+                    const uint8_t nr = static_cast<uint8_t>(juce::jlimit(0, static_cast<int>(a), static_cast<int>(p.getRed()   * (1.0f + mask * (tr - 1.0f)))));
+                    const uint8_t ng = static_cast<uint8_t>(juce::jlimit(0, static_cast<int>(a), static_cast<int>(p.getGreen() * (1.0f + mask * (tg - 1.0f)))));
+                    const uint8_t nb = static_cast<uint8_t>(juce::jlimit(0, static_cast<int>(a), static_cast<int>(p.getBlue()  * (1.0f + mask * (tb - 1.0f)))));
+                    row[x] = juce::PixelARGB(a, nr, ng, nb);
+                }
+            }
+            juce::ImageCache::addImageToCache(strip, hash);
+        }
+
+        const int frameW = strip.getWidth();
+        const int frameH = frameW;
+        const int numFrames = std::max(1, strip.getHeight() / std::max(1, frameH));
+        const int frameIdx = juce::jlimit(0, numFrames - 1,
+            static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, norm01) * static_cast<float>(numFrames - 1))));
+
+        const float drawSize = diam * shadowPadScale;
+        const int dstX = static_cast<int>(std::round(cx - drawSize * 0.5f));
+        const int dstY = static_cast<int>(std::round(cy - drawSize * 0.5f));
+        const int dstS = std::max(4, static_cast<int>(std::round(drawSize)));
+
+        g.setOpacity(1.0f);
+        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+        g.drawImage(strip, dstX, dstY, dstS, dstS, 0, frameIdx * frameH, frameW, frameH);
+    }
+
     // Draw a sculpted 3D console fader cap (matching exact preset color or auto-tinting neutral white!)
     static void drawSaddleFader(juce::Graphics& g, juce::Rectangle<float> capRect, juce::Colour accentCol)
     {

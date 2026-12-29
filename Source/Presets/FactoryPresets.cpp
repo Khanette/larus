@@ -1600,6 +1600,756 @@ const std::vector<PresetData>& FactoryPresets::getAll()
             list.push_back(p);
         }
 
+        // === PHASE Z1 (1984 Casio CZ-101 Phase Distortion Digital Synthesizer) SIGNATURE PRESETS (96..99) ===
+        // 96. Phase Z1: CZ Brass Ensemble (Iconic 1984 Casio CZ-101 Patch #01 Warm PD Brass!)
+        {
+            PresetData p;
+            p.name = "Phase Z1 CZ Brass"; p.category = "Phase Z1";
+            p.description = "Legendary 1984 Casio CZ-101 Patch #01 Brass Ensemble: Phase Distortion Sawtooth + Resonance I alternating waves in LINE 1+1' detuned mode with expressive DCW brass swell.";
+            p.macroNames = { "DCW", "DCW ENV", "DETUNE", "HALL" };
+            p.params = getClassicInitParams(Model_PhaseZ1);
+            list.push_back(p);
+        }
+        // 97. Phase Z1: CZ Electric Piano (Crystalline 80s Phase Distortion Tine Rhodes / DX Rival!)
+        {
+            PresetData p;
+            p.name = "Phase Z1 Electric Piano"; p.category = "Phase Z1";
+            p.description = "Iconic 1984 Casio CZ-101 Electric Piano: Double-Sine + Saw-Pulse Phase Distortion in LINE 1+2' mode with sparkling crystalline DCW tine decay and lush stereo chorus.";
+            p.macroNames = { "DCW", "DCW ENV", "DETUNE", "CHORUS" };
+            p.params = getClassicInitParams(Model_PhaseZ1);
+            p.params["osca_wt"] = 3.0f;       // DBL (Double Sine)
+            p.params["oscb_wt"] = 4.0f;       // S-P (Saw-Pulse)
+            p.params["flt_mode"] = 2.0f;      // LINE 1+2'
+            p.params["osca_wt_pos"] = 0.14f;
+            p.params["oscb_wt_pos"] = 0.24f;
+            p.params["osca_warp_amt"] = 0.72f;
+            p.params["osca_blend"] = 0.0f;
+            p.params["osca_detune"] = 0.22f;
+            p.params["oscb_semi"] = 12.0f;
+            p.params["oscb_level"] = 0.42f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 2.20f; p.params["env1_sustain"] = 0.16f; p.params["env1_release"] = 0.65f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.48f; p.params["env2_sustain"] = 0.08f; p.params["env2_release"] = 0.30f;
+            p.params["fx_chorus_mix"] = 0.36f;
+            p.params["fx_reverb_size"] = 0.78f; p.params["fx_reverb_mix"] = 0.30f;
+            list.push_back(p);
+        }
+        // 98. Phase Z1: CZ Fairy Tale Bell (Classic Casio CZ-101 Ring-Modulated Glass Chime & Pad!)
+        {
+            PresetData p;
+            p.name = "Phase Z1 Fairy Tale Bell"; p.category = "Phase Z1";
+            p.description = "Signature 1984 Casio CZ-101 Fairy Tale bell-chime: Resonance II Triangle + Double-Sine through authentic LINE 1+2' Ring Modulation with shimmering octave/fifth metallic sidebands.";
+            p.macroNames = { "DCW", "RING", "DETUNE", "DELAY" };
+            p.params = getClassicInitParams(Model_PhaseZ1);
+            p.params["osca_wt"] = 6.0f;       // RS2 (Resonance II Triangle)
+            p.params["oscb_wt"] = 3.0f;       // DBL (Double Sine)
+            p.params["flt_mode"] = 2.0f;      // LINE 1+2'
+            p.params["flt2_on"] = 1.0f;       // RING MODULATION ON!
+            p.params["osca_wt_pos"] = 0.26f;
+            p.params["oscb_wt_pos"] = 0.48f;
+            p.params["osca_warp_amt"] = 0.76f;
+            p.params["oscb_semi"] = 19.0f;    // Octave + Fifth metallic bell ratio!
+            p.params["oscb_level"] = 0.74f;
+            p.params["osca_detune"] = 0.16f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 1.85f; p.params["env1_sustain"] = 0.26f; p.params["env1_release"] = 1.60f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.72f; p.params["env2_sustain"] = 0.16f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.26f;
+            p.params["fx_reverb_size"] = 0.88f; p.params["fx_reverb_mix"] = 0.40f;
+            list.push_back(p);
+        }
+        // 99. Phase Z1: CZ Synth Slap Bass (Classic 80s Electro/House Resonant PD Slap Bass!)
+        {
+            PresetData p;
+            p.name = "Phase Z1 Synth Slap Bass"; p.category = "Phase Z1";
+            p.description = "Punchy 1984 Casio CZ-101 electro/house bass: Resonance I Sawtooth + Square in LINE 1+2' mode with ultra-snappy DCW resonant pluck, sub-octave weight & DCO pitch snap.";
+            p.macroNames = { "DCW", "DCW ENV", "SNAP", "DRIVE" };
+            p.params = getClassicInitParams(Model_PhaseZ1);
+            p.params["poly_mode"] = 1.0f;     // SOLO Mono!
+            p.params["osca_wt"] = 5.0f;       // RS1 (Resonance I Saw!)
+            p.params["oscb_wt"] = 1.0f;       // SQR (Square!)
+            p.params["flt_mode"] = 2.0f;      // LINE 1+2'
+            p.params["osca_oct"] = -1.0f;
+            p.params["osca_wt_pos"] = 0.16f;
+            p.params["oscb_wt_pos"] = 0.46f;
+            p.params["osca_warp_amt"] = 0.84f;// Punchy resonant DCW pluck!
+            p.params["osca_blend"] = 0.22f;   // Snappy DCO pitch transient!
+            p.params["oscb_semi"] = -12.0f;   // Tight sub octave!
+            p.params["oscb_level"] = 0.54f;
+            p.params["osca_detune"] = 0.10f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 0.36f; p.params["env1_sustain"] = 0.34f; p.params["env1_release"] = 0.12f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.18f; p.params["env2_sustain"] = 0.06f; p.params["env2_release"] = 0.08f;
+            p.params["fx_chorus_on"] = 0.0f;
+            p.params["fx_reverb_mix"] = 0.12f;
+            list.push_back(p);
+        }
+
+        // === HYPER TWIN (Modern UDO Super Gemini 20-Voice Dual-Layer Binaural FPGA + SSI2144 Hybrid) SIGNATURE PRESETS (100..103) ===
+        // 100. Hyper Twin: Binaural SuperPad (Iconic 7-Core Super-Wave + 180-deg L/R Phase Binaural SSI2144 Pad!)
+        {
+            PresetData p;
+            p.name = "Hyper Twin Binaural SuperPad"; p.category = "Hyper Twin";
+            p.description = "Signature modern UDO Super Gemini 20-voice binaural hybrid pad: 7-core FPGA Super-Wave detune, 180-deg L/R phase-offset LFO, dual Upper+Lower layer & dual 2x-OS SSI2144 analog filters.";
+            p.macroNames = { "SUPER", "LR PHS", "LPF CUT", "DELAY" };
+            p.params = getClassicInitParams(Model_HyperTwin);
+            list.push_back(p);
+        }
+        // 101. Hyper Twin: Celestial Dual Brass (Monumental Bi-Timbral Upper+Lower Analog-Hybrid Brass!)
+        {
+            PresetData p;
+            p.name = "Hyper Twin Celestial Brass"; p.category = "Hyper Twin";
+            p.description = "Huge dual-layer modern polyphonic brass: Upper 7-core FPGA Super-Saw layered with Lower octave warm analog layer through driven stereo SSI2144 24dB ladders & Chorus I.";
+            p.macroNames = { "LYR MIX", "LPF CUT", "DRIVE", "HALL" };
+            p.params = getClassicInitParams(Model_HyperTwin);
+            p.params["osca_wt"] = 0.0f;       // SUPER SAW
+            p.params["osca_detune"] = 0.36f;
+            p.params["osca_wt_pos"] = 0.48f;
+            p.params["osca_blend"] = 0.65f;   // Rich Lower Layer weight!
+            p.params["oscb_oct"] = -1.0f;     // Lower Layer -1 octave brass foundation!
+            p.params["oscb_wt_pos"] = 0.72f;
+            p.params["flt_cutoff"] = 1450.0f;
+            p.params["flt_res"] = 0.28f;
+            p.params["flt_drive"] = 0.42f;
+            p.params["mod2_amt"] = 0.66f;
+            p.params["env1_attack"] = 0.035f; p.params["env1_decay"] = 0.90f; p.params["env1_sustain"] = 0.86f; p.params["env1_release"] = 0.65f;
+            p.params["env2_attack"] = 0.065f; p.params["env2_decay"] = 0.85f; p.params["env2_sustain"] = 0.34f; p.params["env2_release"] = 0.50f;
+            p.params["fx_delay_mix"] = 0.18f;
+            p.params["fx_reverb_size"] = 0.82f; p.params["fx_reverb_mix"] = 0.28f;
+            list.push_back(p);
+        }
+        // 102. Hyper Twin: Glass Cross-Mod Keys (PPG Glass FPGA Wave + Exponential DDS2->DDS1 Cross-Mod Bell!)
+        {
+            PresetData p;
+            p.name = "Hyper Twin Glass Cross-Mod"; p.category = "Hyper Twin";
+            p.description = "Shimmering modern binaural digital-analog hybrid keys: FPGA PPG Glass wavetable with DDS 2 exponential Cross-Mod, 180-deg binaural LFO wave morph, Chorus II & stereo ping-pong echo.";
+            p.macroNames = { "X-MOD", "WAVE", "LR PHS", "DELAY" };
+            p.params = getClassicInitParams(Model_HyperTwin);
+            p.params["osca_wt"] = 4.0f;       // PPG GLASS
+            p.params["osca_detune"] = 0.28f;
+            p.params["osca_wt_pos"] = 0.58f;
+            p.params["osca_warp_amt"] = 0.46f;// Exponential Cross-Mod sparkle!
+            p.params["oscb_semi"] = 12.0f;
+            p.params["oscb_level"] = 0.62f;
+            p.params["oscb_detune"] = 0.50f;  // 180-deg Binaural L/R Phase!
+            p.params["flt_cutoff"] = 4800.0f;
+            p.params["flt_res"] = 0.18f;
+            p.params["env1_attack"] = 0.008f; p.params["env1_decay"] = 1.95f; p.params["env1_sustain"] = 0.34f; p.params["env1_release"] = 1.80f;
+            p.params["env2_attack"] = 0.006f; p.params["env2_decay"] = 1.10f; p.params["env2_sustain"] = 0.24f;
+            p.params["fx_chorus_mix"] = 0.54f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.34f;
+            p.params["fx_reverb_size"] = 0.90f; p.params["fx_reverb_mix"] = 0.40f;
+            list.push_back(p);
+        }
+        // 103. Hyper Twin: Deep Dual Analog Bass (Driven SSI2144 24dB Ladder + Sub Osc + Dual Layer Punch!)
+        {
+            PresetData p;
+            p.name = "Hyper Twin Deep Dual Bass"; p.category = "Hyper Twin";
+            p.description = "Monumental modern hybrid mono bass: Pulse/PWM Super-Wave + Sub Oscillator + Lower Layer analog body pushed into driven SSI2144 4-pole ladder resonance with bass-preserving fatness.";
+            p.macroNames = { "LPF CUT", "RES", "DRIVE", "SUB" };
+            p.params = getClassicInitParams(Model_HyperTwin);
+            p.params["poly_mode"] = 1.0f;     // Punchy Mono Bass!
+            p.params["osca_wt"] = 1.0f;       // SUPER SQR / PWM
+            p.params["osca_oct"] = -1.0f;
+            p.params["osca_detune"] = 0.22f;
+            p.params["osca_wt_pos"] = 0.32f;
+            p.params["osca_blend"] = 0.58f;
+            p.params["sub_on"] = 1.0f; p.params["sub_level"] = 0.54f;
+            p.params["flt_cutoff"] = 780.0f;
+            p.params["flt_res"] = 0.38f;
+            p.params["flt_drive"] = 0.52f;
+            p.params["flt_fat"] = 0.58f;
+            p.params["mod2_amt"] = 0.64f;
+            p.params["env1_attack"] = 0.004f; p.params["env1_decay"] = 0.45f; p.params["env1_sustain"] = 0.56f; p.params["env1_release"] = 0.16f;
+            p.params["env2_attack"] = 0.003f; p.params["env2_decay"] = 0.26f; p.params["env2_sustain"] = 0.12f; p.params["env2_release"] = 0.12f;
+            p.params["fx_chorus_on"] = 0.0f;
+            p.params["fx_delay_on"] = 0.0f;
+            p.params["fx_reverb_mix"] = 0.10f;
+            list.push_back(p);
+        }
+
+        // === CLAV (1971 Hohner Clavinet D6 Physical-Modeling Waveguide String) SIGNATURE PRESETS (104..108) ===
+        // 104. Clav: 72 Superstition Funk (Iconic D+B Out-Of-Phase + Brilliant/Treble + Yarn Mute!)
+        {
+            PresetData p;
+            p.name = "Clav 72 Superstition Funk"; p.category = "Clav";
+            p.description = "Iconic 1972 Hohner Clavinet D6 funk pocket: D+B out-of-phase dual pickup bite, Brilliant + Treble parallel rocker EQ, mechanical cotton-yarn mute & subtle Fender Twin warmth.";
+            p.macroNames = { "MUTE BAR", "TANGENT", "TWIN AMP", "WAH FREQ" };
+            p.params = getClassicInitParams(Model_Clav);
+            list.push_back(p);
+        }
+        // 105. Clav: Mu-Tron Auto-Wah (Juicy 1973 Envelope Filter Funk "Bow-Chicka-Wow"!)
+        {
+            PresetData p;
+            p.name = "Clav Mu-Tron Auto-Wah"; p.category = "Clav";
+            p.description = "Classic 1973 Stevie Wonder & Bootsy funk Clavinet D6 through a Mu-Tron III optical envelope auto-wah: D+B out-of-phase quack, snappy velocity-driven filter sweep & funky yarn mute.";
+            p.macroNames = { "WAH SENS", "WAH PEAK", "WAH FREQ", "MUTE BAR" };
+            p.params = getClassicInitParams(Model_Clav);
+            p.params["osca_wt"] = 3.0f;       // D+B Out-Of-Phase
+            p.params["sub_on"] = 1.0f; p.params["oscb_on"] = 1.0f; p.params["flt2_on"] = 1.0f; p.params["flt2_parallel"] = 0.0f;
+            p.params["osca_detune"] = 0.30f;  // Tight funk mute
+            p.params["flt_on"] = 1.0f;        // Mu-Tron III Auto-Wah ON!
+            p.params["flt_cutoff"] = 410.0f;
+            p.params["flt_res"] = 0.64f;      // Juicy vocal quack!
+            p.params["flt_drive"] = 0.78f;    // Expressive envelope sensitivity
+            p.params["sub_direct"] = 0.0f;    // UP sweep!
+            p.params["flt_fat"] = 0.32f;
+            list.push_back(p);
+        }
+        // 106. Clav: Trampled Rock Amp (D+A In-Phase + Driven Fender Twin 2x12 Tube Overdrive!)
+        {
+            PresetData p;
+            p.name = "Clav Trampled Rock Amp"; p.category = "Clav";
+            p.description = "Roaring 1975 rock-funk Clavinet D6 (Led Zeppelin / Billy Preston style): D+A in-phase full dual-pickup power driving a cranked Fender Twin 2x12 tube amplifier.";
+            p.macroNames = { "TWIN AMP", "MUTE BAR", "TWANG", "REVERB" };
+            p.params = getClassicInitParams(Model_Clav);
+            p.params["osca_wt"] = 2.0f;       // D+A Both In-Phase (fat full power!)
+            p.params["sub_on"] = 0.0f; p.params["oscb_on"] = 1.0f; p.params["flt2_on"] = 1.0f; p.params["flt2_parallel"] = 0.0f;
+            p.params["osca_detune"] = 0.22f;
+            p.params["osca_wt_pos"] = 0.72f;  // Hard biting tangent
+            p.params["flt_fat"] = 0.82f;      // Cranked Twin tube breakup!
+            p.params["sub_level"] = 0.62f;
+            p.params["fx_reverb_mix"] = 0.16f;
+            list.push_back(p);
+        }
+        // 107. Clav: Reggae Phaser Dub (C+A Warm Lower Pickup + Small Stone Phaser + Dub Delay!)
+        {
+            PresetData p;
+            p.name = "Clav Reggae Phaser Dub"; p.category = "Clav";
+            p.description = "Authentic Kingston 1974 dub-reggae Clavinet D6: warm C+A lower pickup with Medium + Soft parallel rockers, deep liquid Small Stone phaser swirl & syncopated stereo tape dub delay.";
+            p.macroNames = { "MUTE BAR", "PHASER", "DELAY", "BASS" };
+            p.params = getClassicInitParams(Model_Clav);
+            p.params["osca_wt"] = 0.0f;       // C+A Lower Pickup Only (warm woody reggae skank!)
+            p.params["sub_on"] = 0.0f; p.params["oscb_on"] = 0.0f; p.params["flt2_on"] = 1.0f; p.params["flt2_parallel"] = 1.0f;
+            p.params["osca_detune"] = 0.44f;  // Punchy muted skank
+            p.params["flt_fat"] = 0.26f;
+            p.params["sub_level"] = 0.66f;
+            p.params["fx_phaser_on"] = 1.0f; p.params["fx_phaser_rate"] = 0.34f; p.params["fx_phaser_depth"] = 0.62f; p.params["fx_phaser_fb"] = 0.48f; p.params["fx_phaser_mix"] = 0.40f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_time_l"] = 0.375f; p.params["fx_delay_time_r"] = 0.50f; p.params["fx_delay_fb"] = 0.44f; p.params["fx_delay_mix"] = 0.28f;
+            list.push_back(p);
+        }
+        // 108. Clav: Baroque Harpsichord (C+B Bright Bridge Pickup + Open 0.0 Mute + Brilliant!)
+        {
+            PresetData p;
+            p.name = "Clav Baroque Harpsichord"; p.category = "Clav";
+            p.description = "Sparkling un-muted Hohner Clavinet D6 baroque & prog-rock harpsichord: C+B upper bridge pickup, zero yarn mute for long ringing steel sustain, crisp steel dispersion & studio hall.";
+            p.macroNames = { "TWANG", "TANGENT", "CLICK", "REVERB" };
+            p.params = getClassicInitParams(Model_Clav);
+            p.params["osca_wt"] = 1.0f;       // C+B Upper/Bridge Pickup Only (sparkling harpsichord!)
+            p.params["sub_on"] = 1.0f; p.params["oscb_on"] = 0.0f; p.params["flt2_on"] = 0.0f; p.params["flt2_parallel"] = 0.0f;
+            p.params["osca_detune"] = 0.0f;   // Completely open mute bar (long ringing strings!)
+            p.params["osca_wt_pos"] = 0.74f;
+            p.params["oscb_wt_pos"] = 0.64f;  // Crisp metallic harpsichord stiffness!
+            p.params["flt_fat"] = 0.12f;      // Clean studio DI clarity
+            p.params["fx_reverb_size"] = 0.64f; p.params["fx_reverb_mix"] = 0.24f;
+            list.push_back(p);
+        }
+
+        // === TITAN X8 (2022 Oberheim OB-X8 — 8-Voice Discrete SEM & CEM3320 Modern Flagship Analog) SIGNATURE PRESETS (109..113) ===
+        // 109. Titan X8: 1984 Brass (Iconic OB-X8 Discrete SEM 12dB LP Stadium Brass!)
+        {
+            PresetData p;
+            p.name = "Titan X8 1984 Brass"; p.category = "Titan X8";
+            p.description = "Legendary 2022 Oberheim OB-X8 stadium poly brass: dual discrete Saw VCOs with OSC 2 Detune, authentic 2x-OS OB-X SEM 12dB Lowpass shimmer, Vintage component spread & wide stereo voice-card panning.";
+            p.macroNames = { "SEM CUT", "VINTAGE", "OSC2 DET", "HALL" };
+            p.params = getClassicInitParams(Model_TitanX8);
+            list.push_back(p);
+        }
+        // 110. Titan X8: Lush SEM Strings (Monumental Bi-Timbral DOUBLE Layer OB-X8 String Pad!)
+        {
+            PresetData p;
+            p.name = "Titan X8 Lush SEM Strings"; p.category = "Titan X8";
+            p.description = "Monumental bi-timbral DOUBLE-layer Oberheim OB-X8 analog string ensemble: Saw+Pulse PWM shimmer through wide-panned discrete SEM 12dB LP filters, Vintage drift & lush stereo FDN hall.";
+            p.macroNames = { "SEM CUT", "BALANCE", "PWM LFO", "HALL" };
+            p.params = getClassicInitParams(Model_TitanX8);
+            p.params["osca_wt"] = 2.0f;       // SAW + PULSE
+            p.params["oscb_wt"] = 0.0f;       // SAW
+            p.params["osca_detune"] = 0.34f;
+            p.params["flt2_parallel"] = 1.0f; // BI-TIMBRAL DOUBLE LAYER ON!
+            p.params["osca_blend"] = 0.62f;
+            p.params["sub_oct"] = 1.0f;       // +1 Octave shimmering upper string layer!
+            p.params["osca_width"] = 0.92f;
+            p.params["flt_cutoff"] = 2500.0f;
+            p.params["flt_res"] = 0.18f;
+            p.params["mod4_amt"] = 0.32f;     // LFO Depth 2 -> Lush PWM!
+            p.params["lfo1_rate"] = 0.52f;
+            p.params["env1_attack"] = 0.42f; p.params["env1_sustain"] = 0.90f; p.params["env1_release"] = 1.65f;
+            p.params["env2_attack"] = 0.55f; p.params["env2_sustain"] = 0.48f; p.params["env2_release"] = 1.35f;
+            p.params["fx_chorus_on"] = 1.0f; p.params["fx_chorus_mix"] = 0.28f;
+            p.params["fx_reverb_size"] = 0.86f; p.params["fx_reverb_mix"] = 0.34f;
+            list.push_back(p);
+        }
+        // 111. Titan X8: CEM3320 Sync Lead (Screaming Hard-Sync + X-Mod Lead through 24dB Curtis Ladder!)
+        {
+            PresetData p;
+            p.name = "Titan X8 CEM3320 Sync Lead"; p.category = "Titan X8";
+            p.description = "Screaming OB-X8 Unison Hard-Sync lead: OSC 1 locking OSC 2 (+7 st) with subtle OB-X Cross-Mod driven through the 2x-OS Curtis CEM3320 24dB Lowpass filter and stereo echo.";
+            p.macroNames = { "CEM CUT", "X-MOD", "RES", "DELAY" };
+            p.params = getClassicInitParams(Model_TitanX8);
+            p.params["poly_mode"] = 2.0f;     // Expressive Legato!
+            p.params["glide_time"] = 0.055f;
+            p.params["osca_unison"] = 4.0f;   // Unison Power!
+            p.params["osca_warp_mode"] = 1.0f;// HARD SYNC ON!
+            p.params["osca_warp_amt"] = 0.16f;
+            p.params["oscb_semi"] = 7.0f;     // Fifth sync harmonic bite!
+            p.params["flt_mode"] = 1.0f;      // CEM3320 24dB LP!
+            p.params["flt_cutoff"] = 1480.0f;
+            p.params["flt_res"] = 0.42f;
+            p.params["flt_drive"] = 0.40f;
+            p.params["mod1_amt"] = 0.68f;
+            p.params["env1_attack"] = 0.004f; p.params["env1_sustain"] = 0.88f; p.params["env1_release"] = 0.34f;
+            p.params["env2_attack"] = 0.006f; p.params["env2_decay"] = 0.48f; p.params["env2_sustain"] = 0.25f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.24f;
+            p.params["fx_reverb_mix"] = 0.22f;
+            list.push_back(p);
+        }
+        // 112. Titan X8: Notch Sweep Pad (Signature Page 2 Discrete SEM 12dB Notch Filter Sweep!)
+        {
+            PresetData p;
+            p.name = "Titan X8 Notch Sweep Pad"; p.category = "Titan X8";
+            p.description = "Signature OB-X8 Page 2 discrete SEM 12dB Notch sweeping pad: swirling phaser-like resonant comb motion driven by slow LFO Depth 1, Bi-Timbral Double warmth & wide voice-card panning.";
+            p.macroNames = { "NOTCH", "LFO FLT", "RES", "DELAY" };
+            p.params = getClassicInitParams(Model_TitanX8);
+            p.params["flt_mode"] = 5.0f;      // OB-X SEM 12dB NOTCH!
+            p.params["osca_wt"] = 2.0f;       // SAW+PLS
+            p.params["oscb_wt"] = 1.0f;       // PULSE
+            p.params["flt2_parallel"] = 1.0f; // DOUBLE ON!
+            p.params["osca_blend"] = 0.54f;
+            p.params["osca_width"] = 0.96f;
+            p.params["flt_cutoff"] = 1150.0f;
+            p.params["flt_res"] = 0.56f;
+            p.params["lfo1_rate"] = 0.32f;
+            p.params["mod3_dst"] = 11.0f;     // LFO DEPTH 1 -> FILTER!
+            p.params["mod3_amt"] = 0.44f;
+            p.params["env1_attack"] = 0.48f; p.params["env1_sustain"] = 0.88f; p.params["env1_release"] = 1.75f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.26f;
+            p.params["fx_reverb_size"] = 0.86f; p.params["fx_reverb_mix"] = 0.32f;
+            list.push_back(p);
+        }
+        // 113. Titan X8: X-Mod Funk Bass (Punchy CEM3320 24dB Unison Bass with Triangle Cross-Mod!)
+        {
+            PresetData p;
+            p.name = "Titan X8 X-Mod Funk Bass"; p.category = "Titan X8";
+            p.description = "Punchy Oberheim OB-X8 Unison funk & synthwave bass: Triangle X-Mod growl driven into the 2x-OS Curtis CEM3320 24dB Lowpass ladder with snappy filter decay & analog weight.";
+            p.macroNames = { "CEM CUT", "X-MOD", "RES", "DRIVE" };
+            p.params = getClassicInitParams(Model_TitanX8);
+            p.params["poly_mode"] = 1.0f;     // Mono Punch!
+            p.params["osca_oct"] = -1.0f;
+            p.params["oscb_oct"] = -1.0f;
+            p.params["osca_wt"] = 0.0f;       // SAW
+            p.params["oscb_wt"] = 1.0f;       // PULSE
+            p.params["osca_unison"] = 4.0f;
+            p.params["osca_detune"] = 0.16f;
+            p.params["osca_warp_amt"] = 0.22f;// Punchy Triangle X-Mod edge!
+            p.params["osca_width"] = 0.25f;
+            p.params["flt_mode"] = 1.0f;      // CEM3320 24dB LP!
+            p.params["flt_cutoff"] = 440.0f;
+            p.params["flt_res"] = 0.38f;
+            p.params["flt_drive"] = 0.36f;
+            p.params["mod1_amt"] = 0.72f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 0.42f; p.params["env1_sustain"] = 0.52f; p.params["env1_release"] = 0.18f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.24f; p.params["env2_sustain"] = 0.08f; p.params["env2_release"] = 0.14f;
+            p.params["fx_reverb_on"] = 0.0f;
+            list.push_back(p);
+        }
+
+        // === GRAND M (2018 MOOG GRANDMOTHER — SEMI-MODULAR ANALOG + CP3 MIXER + 904A LADDER + 905 SPRING REVERB!) ===
+        // 114. Grand M: CP3 Spring Bass (Iconic Overdriven CP3 Mixer Bass + 904A 24dB Ladder + Built-In 905 Spring Drip!)
+        {
+            PresetData p;
+            p.name = "Grand M CP3 Spring Bass"; p.category = "Grand M";
+            p.description = "Signature 2018 Moog Grandmother semi-modular analog bass: dual 921B/Minimoog oscillators pushed hot into the asymmetric CP3 discrete-transistor mixer, sculpted by the 904A 24dB ladder filter & splashed with the built-in 905 Accutronics 3-spring reverb tank.";
+            p.macroNames = { "904A CUT", "RES", "CP3 DRV", "905 SPRG" };
+            p.params = getClassicInitParams(Model_GrandM);
+            list.push_back(p);
+        }
+        // 115. Grand M: Hard Sync Spring Lead (Screaming Red-Button SYNC Lead + Spring Splash!)
+        {
+            PresetData p;
+            p.name = "Grand M Hard Sync Lead"; p.category = "Grand M";
+            p.description = "Searing Grandmother hard-synced mono lead: OSC 2 hard-synced to OSC 1 with 911 Envelope patched to OSC 2 pitch, screaming through the 904A ladder and drenched in metallic 905 spring reverb.";
+            p.macroNames = { "CUTOFF", "SYNC ENV", "RES", "SPRING" };
+            p.params = getClassicInitParams(Model_GrandM);
+            p.params["poly_mode"] = 2.0f;     // Smooth Legato Glide!
+            p.params["glide_time"] = 0.08f;
+            p.params["osca_oct"] = 0.0f;
+            p.params["oscb_oct"] = 0.0f;
+            p.params["osca_wt"] = 1.0f;       // SAW
+            p.params["oscb_wt"] = 1.0f;       // SAW
+            p.params["oscb_semi"] = 7.0f;     // Fifth sync bite!
+            p.params["osca_warp_mode"] = 1.0f;// Iconic Red SYNC Button ON!
+            p.params["flt_mode"] = 4.0f;      // Semi-Modular Patch 4: 911 ENV -> OSC 2 Pitch!
+            p.params["osca_blend"] = 0.82f;   // Positive Attenuverter depth!
+            p.params["osca_level"] = 0.70f;
+            p.params["oscb_level"] = 0.86f;
+            p.params["flt_cutoff"] = 2200.0f;
+            p.params["flt_res"] = 0.36f;
+            p.params["flt_drive"] = 0.44f;
+            p.params["mod4_amt"] = 0.48f;
+            p.params["osca_width"] = 0.46f;   // Rich 905 Spring Reverb splash!
+            p.params["env1_attack"] = 0.008f; p.params["env1_decay"] = 0.65f; p.params["env1_sustain"] = 0.68f; p.params["env1_release"] = 0.45f;
+            list.push_back(p);
+        }
+        // 116. Grand M: Audio-Rate FM Pluck (True Audio-Rate Mod Osc -> OSC 2 Linear FM + Spring Tail!)
+        {
+            PresetData p;
+            p.name = "Grand M Audio-Rate FM"; p.category = "Grand M";
+            p.description = "Experimental semi-modular Grandmother patch: Modulation Oscillator pushed into audio rate and hard-patched into OSC 2 Linear FM for metallic West-meets-East-Coast bell percussion bathed in 905 Spring Reverb.";
+            p.macroNames = { "FM RATE", "ATTEN", "CUTOFF", "SPRING" };
+            p.params = getClassicInitParams(Model_GrandM);
+            p.params["poly_mode"] = 0.0f;     // Paraphonic/Poly harmonic bells!
+            p.params["osca_oct"] = 0.0f;
+            p.params["oscb_oct"] = 1.0f;
+            p.params["osca_wt"] = 0.0f;       // TRI
+            p.params["oscb_wt"] = 0.0f;       // TRI
+            p.params["flt_mode"] = 1.0f;      // Semi-Modular Patch 1: Audio-Rate Mod -> OSC 2 FM!
+            p.params["osca_blend"] = 0.88f;   // High FM Attenuator!
+            p.params["lfo1_rate"] = 18.5f;    // True Audio-Rate Modulation!
+            p.params["lfo1_shape"] = 0.0f;    // Sine FM carrier!
+            p.params["mod1_amt"] = 0.14f;
+            p.params["flt_cutoff"] = 1450.0f;
+            p.params["flt_res"] = 0.44f;
+            p.params["mod4_amt"] = 0.72f;
+            p.params["osca_width"] = 0.62f;   // Lush splashy 905 Spring tank!
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 0.48f; p.params["env1_sustain"] = 0.12f; p.params["env1_release"] = 0.65f;
+            list.push_back(p);
+        }
+        // 117. Grand M: CP3 Feedback Acid (Roaring CP3 Mixer Feedback Loop + Tight -6dB HPF + 904A Squelch!)
+        {
+            PresetData p;
+            p.name = "Grand M CP3 Feedback Acid"; p.category = "Grand M";
+            p.description = "Classic Moog headphone-to-mixer feedback trick: Output patched back into CP3 Audio In, tightened by the Utilities -6dB/oct High-Pass filter and snarling through a resonant 904A ladder.";
+            p.macroNames = { "904A CUT", "RES", "HPF", "CP3 FB" };
+            p.params = getClassicInitParams(Model_GrandM);
+            p.params["poly_mode"] = 1.0f;
+            p.params["osca_oct"] = -1.0f;
+            p.params["oscb_oct"] = -1.0f;
+            p.params["osca_wt"] = 1.0f;       // SAW
+            p.params["oscb_wt"] = 3.0f;       // NARROW PULSE
+            p.params["flt_mode"] = 2.0f;      // Semi-Modular Patch 2: CP3 External Feedback Loop!
+            p.params["osca_blend"] = 0.80f;
+            p.params["osca_level"] = 0.88f;
+            p.params["oscb_level"] = 0.74f;
+            p.params["flt2_cutoff"] = 95.0f;  // Utilities -6dB/oct HPF tightens sub rumble!
+            p.params["flt_cutoff"] = 580.0f;
+            p.params["flt_res"] = 0.72f;
+            p.params["flt_drive"] = 0.62f;
+            p.params["mod4_amt"] = 0.78f;
+            p.params["osca_width"] = 0.16f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 0.28f; p.params["env1_sustain"] = 0.22f; p.params["env1_release"] = 0.16f;
+            list.push_back(p);
+        }
+        // 118. Grand M: Dub Spring Wash (Dark 905 Spring Reverb Tank + S&H Filter Modulation + KB RLS!)
+        {
+            PresetData p;
+            p.name = "Grand M Dub Spring Wash"; p.category = "Grand M";
+            p.description = "Hypnotic psychedelic analog dub texture: deep Triangle+Pulse foundation, S&H stepped 904A filter movement, KB RLS organ gate and cavernous dark 905 Spring Reverb drips.";
+            p.macroNames = { "CUTOFF", "S&H AMT", "RES", "905 SPRG" };
+            p.params = getClassicInitParams(Model_GrandM);
+            p.params["poly_mode"] = 0.0f;
+            p.params["osca_oct"] = 0.0f;
+            p.params["oscb_oct"] = -1.0f;
+            p.params["osca_wt"] = 3.0f;       // NARROW PULSE
+            p.params["oscb_wt"] = 0.0f;       // TRIANGLE SUB
+            p.params["flt_mode"] = 5.0f;      // Patch 5: Dark Dubby Spring Tank Voicing!
+            p.params["flt2_mode"] = 1.0f;     // VCA MODE = KB RLS (instant gate + release, 911 ADSR sweeps 904A!)
+            p.params["lfo1_shape"] = 5.0f;    // True S&H Random (matches Parameters.h LFO index 5!)
+            p.params["lfo1_rate"] = 5.8f;
+            p.params["mod2_amt"] = 0.28f;     // S&H -> 904A Cutoff!
+            p.params["flt_cutoff"] = 920.0f;
+            p.params["flt_res"] = 0.56f;
+            p.params["mod4_amt"] = 0.55f;
+            p.params["osca_width"] = 0.78f;   // Deep cavernous 905 Spring Tank!
+            p.params["env1_attack"] = 0.015f; p.params["env1_decay"] = 0.55f; p.params["env1_sustain"] = 0.35f; p.params["env1_release"] = 0.60f;
+            list.push_back(p);
+        }
+
+        // === BRUTE 12 (2024 ARTURIA POLYBRUTE 12 — 12-VOICE ANALOG MORPHING + STEINER + LADDER + METALIZER + FULLTOUCH!) ===
+        // 119. Brute 12: Velvet Morph Pad (Lush Cinematic Dual-Filter A<->B Morphing Pad with Stereo Spread!)
+        {
+            PresetData p;
+            p.name = "Brute 12 Velvet Morph Pad"; p.category = "Brute 12";
+            p.description = "Flagship 2024 Arturia PolyBrute 12 12-voice analog morphing pad: parallel Steiner-Parker 12dB & 24dB Ladder panned wide in stereo, Metalizer wavefolder sheen, FullTouch MPE pressure bloom & live 3D Morphee A<->B transformation.";
+            p.macroNames = { "MORPH", "STEINER", "METALZR", "BRUTE" };
+            p.params = getClassicInitParams(Model_Brute12);
+            list.push_back(p);
+        }
+        // 120. Brute 12: Metalizer Brass (Aggressive French Wavefolded Triangle Brass + Brute Factor Growl!)
+        {
+            PresetData p;
+            p.name = "Brute 12 Metalizer Brass"; p.category = "Brute 12";
+            p.description = "Bold PolyBrute 12 analog brass: VCO 1 Triangle pushed through the Arturia Metalizer wavefolder, routed in series through Steiner-Parker LP into the 24dB Ladder with Brute Factor harmonic crunch.";
+            p.macroNames = { "METALZR", "BRUTE", "LADDER", "MORPH" };
+            p.params = getClassicInitParams(Model_Brute12);
+            p.params["osca_wt_pos"] = 0.45f;   // Triangle core for maximum Metalizer fold!
+            p.params["osca_warp_amt"] = 0.58f; // Heavy Arturia Metalizer wavefolder!
+            p.params["osca_blend"] = 0.35f;
+            p.params["flt_mix"] = 0.25f;       // Mostly Series (Steiner -> Ladder)!
+            p.params["flt_cutoff"] = 3200.0f;
+            p.params["flt_res"] = 0.32f;
+            p.params["flt_drive"] = 0.48f;     // Brute Factor warmth!
+            p.params["flt2_cutoff"] = 1450.0f;
+            p.params["flt2_res"] = 0.28f;
+            p.params["mod1_amt"] = 0.68f;
+            p.params["env1_attack"] = 0.018f; p.params["env1_decay"] = 0.72f; p.params["env1_sustain"] = 0.76f; p.params["env1_release"] = 0.48f;
+            p.params["env2_attack"] = 0.028f; p.params["env2_decay"] = 0.54f; p.params["env2_sustain"] = 0.34f; p.params["env2_release"] = 0.42f;
+            list.push_back(p);
+        }
+        // 121. Brute 12: Steiner Liquid Keys (Expressive FullTouch Notch/BP Steiner Keys + Stereo Delay!)
+        {
+            PresetData p;
+            p.name = "Brute 12 Steiner Liquid Keys"; p.category = "Brute 12";
+            p.description = "Liquid expressive FullTouch MPE analog keys: parallel Steiner-Parker continuous Notch/BP filter singing opposite the warm 24dB Ladder, animated by MOD ENV and stereo ping-pong delay.";
+            p.macroNames = { "ST MODE", "MORPH", "F.TOUCH", "DELAY" };
+            p.params = getClassicInitParams(Model_Brute12);
+            p.params["osca_wt_pos"] = 0.62f;   // Tri+Pulse
+            p.params["oscb_wt_pos"] = 0.48f;   // Pure Triangle
+            p.params["osca_warp_amt"] = 0.26f;
+            p.params["oscb_blend"] = 0.36f;    // Steiner Notch/HP liquid sweet spot!
+            p.params["flt_mix"] = 0.88f;       // Parallel stereo filters!
+            p.params["flt_cutoff"] = 1850.0f;
+            p.params["flt_res"] = 0.52f;
+            p.params["flt2_cutoff"] = 1150.0f;
+            p.params["flt_fat"] = 0.85f;       // Deep FullTouch expression!
+            p.params["osca_width"] = 0.90f;
+            p.params["env1_attack"] = 0.005f; p.params["env1_decay"] = 0.65f; p.params["env1_sustain"] = 0.32f; p.params["env1_release"] = 0.58f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.28f;
+            list.push_back(p);
+        }
+        // 122. Brute 12: Brute Factor Bass (Sub-Heavy 24dB Ladder + Roaring Internal Feedback Crunch!)
+        {
+            PresetData p;
+            p.name = "Brute 12 Brute Factor Bass"; p.category = "Brute 12";
+            p.description = "Monstrous analog mono bass: dual Brute VCOs + -1 octave Sub slammed into the 24dB Transistor Ladder with cranked Brute Factor feedback and tight snappy VCF decay.";
+            p.macroNames = { "LADDER", "BRUTE", "SYNC", "SUB" };
+            p.params = getClassicInitParams(Model_Brute12);
+            p.params["poly_mode"] = 1.0f;
+            p.params["osca_oct"] = -1.0f;
+            p.params["oscb_oct"] = -1.0f;
+            p.params["osca_wt_pos"] = 0.08f;   // Raw Saw
+            p.params["oscb_wt_pos"] = 0.82f;   // Fat Square
+            p.params["osca_detune"] = 0.35f;   // Partial Hard Sync edge!
+            p.params["sub_level"] = 0.65f;
+            p.params["flt_mix"] = 0.10f;       // Series Steiner -> 24dB Ladder!
+            p.params["flt_cutoff"] = 2400.0f;
+            p.params["flt_drive"] = 0.76f;     // Heavy Brute Factor feedback!
+            p.params["flt2_cutoff"] = 520.0f;
+            p.params["flt2_res"] = 0.42f;
+            p.params["flt2_drive"] = 0.55f;
+            p.params["mod1_amt"] = 0.74f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 0.38f; p.params["env1_sustain"] = 0.54f; p.params["env1_release"] = 0.16f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.22f; p.params["env2_sustain"] = 0.08f; p.params["env2_release"] = 0.14f;
+            p.params["fx_chorus_on"] = 0.0f; p.params["fx_reverb_on"] = 0.0f;
+            list.push_back(p);
+        }
+        // 123. Brute 12: Morphee Cosmic Cinema (State B Crystalline FM + Steiner BP + Lush Hall!)
+        {
+            PresetData p;
+            p.name = "Brute 12 Morphee Cinema"; p.category = "Brute 12";
+            p.description = "Evolving widescreen 12-voice PolyBrute 12 cinematic soundscape: State B Morph engages glassy VCO2->VCO1 FM, shimmering Metalizer overtones, sweeping Steiner Bandpass & wide lush hall.";
+            p.macroNames = { "MORPH", "FM", "STEINER", "HALL" };
+            p.params = getClassicInitParams(Model_Brute12);
+            p.params["osca_blend"] = 0.78f;    // Deep into Morph State B!
+            p.params["osca_warp_amt"] = 0.44f; // Shimmering Metalizer
+            p.params["oscb_warp_amt"] = 0.38f; // Glassy VCO2->VCO1 FM!
+            p.params["oscb_semi"] = 7.0f;      // Fifth FM shimmer!
+            p.params["oscb_blend"] = 0.72f;    // Steiner HP/BP halo!
+            p.params["flt_mix"] = 0.92f;       // Parallel wide stereo!
+            p.params["osca_width"] = 0.95f;
+            p.params["env1_attack"] = 0.45f; p.params["env1_decay"] = 1.60f; p.params["env1_sustain"] = 0.85f; p.params["env1_release"] = 1.85f;
+            p.params["env2_attack"] = 0.55f; p.params["env2_decay"] = 1.80f; p.params["env2_sustain"] = 0.48f; p.params["env2_release"] = 1.40f;
+            p.params["fx_reverb_on"] = 1.0f; p.params["fx_reverb_size"] = 0.88f; p.params["fx_reverb_mix"] = 0.42f;
+            p.params["fx_delay_on"] = 1.0f;  p.params["fx_delay_mix"] = 0.24f;
+            list.push_back(p);
+        }
+
+        // === MAGNE OM-1 (2023 ONDE MAGNETIQUE OM-1 ALUMINUM — EXPERIMENTAL CASSETTE TAPE & AM/FM RADIO SYNTH!) ===
+        // 124. OM-1: Tape 01 Flute (Signature Sound Tape 01 Wooden Flute + DC Capstan Motor Inertia + Wow/Flutter!)
+        {
+            PresetData p;
+            p.name = "OM-1 Tape 01 Flute"; p.category = "Magne OM-1";
+            p.description = "Signature Onde Magnetique OM-1 Aluminum Sound Tape 01 wooden flute: authentic varispeed cassette playback with physical DC capstan motor inertia, gentle wow/flutter, ferric oxide saturation & FSVC swell.";
+            p.macroNames = { "FSVC PAD", "RIBBON", "OXIDE", "HALL" };
+            p.params = getClassicInitParams(Model_MagneOM1);
+            list.push_back(p);
+        }
+        // 125. OM-1: Haunted Male Vox (Sound Tape 01 Side B Baritone Choir + Slow Ondes Martenot Motor Swoop + Shimmer!)
+        {
+            PresetData p;
+            p.name = "OM-1 Haunted Choir"; p.category = "Magne OM-1";
+            p.description = "Melancholic Onde Magnetique OM-1 Tape 01 Side B Male Vox choir: dusty ferric cassette patina, syrupy capstan motor lag, sensitive FSVC swell response & ethereal shimmer halo.";
+            p.macroNames = { "FSVC PAD", "RIBBON", "WOW", "SHIMMER" };
+            p.params = getClassicInitParams(Model_MagneOM1);
+            p.params["osca_wt"] = 1.0f;       // Tape 01 Side B: MALE VOX!
+            p.params["glide_time"] = 0.16f;   // Syrupy DC motor pitch swoop!
+            p.params["osca_detune"] = 0.42f;  // Nostalgic cassette wow & flutter!
+            p.params["flt_drive"] = 0.44f;    // Warm ferric oxide age!
+            p.params["flt_cutoff"] = 4800.0f;
+            p.params["flt_mode"] = 1.0f;      // Sensitive FSVC Swell!
+            p.params["env1_attack"] = 0.24f; p.params["env1_sustain"] = 0.88f; p.params["env1_release"] = 1.25f;
+            p.params["fx_reverb_size"] = 0.86f; p.params["fx_reverb_mix"] = 0.36f;
+            p.params["fx_shimmer_on"] = 1.0f; p.params["fx_shimmer_amt"] = 0.48f; p.params["fx_shimmer_mix"] = 0.22f;
+            list.push_back(p);
+        }
+        // 126. OM-1: Mello Tape Strings (Sound Tape 02 3-Violin Mellotron Tape Chords in 6-Voice Poly Mode!)
+        {
+            PresetData p;
+            p.name = "OM-1 Mello Strings"; p.category = "Magne OM-1";
+            p.description = "Lush 6-voice polyphonic Sound Tape 02 Mello Strings: authentic Mellotron-meets-cassette bowed string section with warm ferric head bump, subtle tape hiss & vintage studio hall.";
+            p.macroNames = { "FSVC PAD", "RIBBON", "OXIDE", "HALL" };
+            p.params = getClassicInitParams(Model_MagneOM1);
+            p.params["poly_mode"] = 0.0f;     // 6-voice lush tape chords!
+            p.params["osca_wt"] = 2.0f;       // Tape 02: MELLO STRINGS!
+            p.params["osca_detune"] = 0.32f;
+            p.params["osca_width"] = 0.72f;
+            p.params["flt_drive"] = 0.34f;
+            p.params["flt_cutoff"] = 6200.0f;
+            p.params["env1_attack"] = 0.32f; p.params["env1_sustain"] = 0.90f; p.params["env1_release"] = 1.15f;
+            p.params["fx_reverb_size"] = 0.82f; p.params["fx_reverb_mix"] = 0.32f;
+            list.push_back(p);
+        }
+        // 127. OM-1: AM Radio Ghost (Sound Tape 03 Worn Tape + Built-In AM Superheterodyne Radio Receiver + Delay!)
+        {
+            PresetData p;
+            p.name = "OM-1 AM Radio Ghost"; p.category = "Magne OM-1";
+            p.description = "Surreal experimental OM-1 collage blending Sound Tape 03 Worn Tape with the built-in AM Superheterodyne Radio receiver tuned between phantom stations, heterodyne carrier shimmer & tape echo.";
+            p.macroNames = { "FSVC PAD", "RADIO", "TAPE/RAD", "DELAY" };
+            p.params = getClassicInitParams(Model_MagneOM1);
+            p.params["osca_wt"] = 3.0f;       // Tape 03: WORN TAPE!
+            p.params["osca_blend"] = 0.48f;   // 50/50 Tape + Built-In AM Radio Ghost blend!
+            p.params["oscb_wt_pos"] = 0.34f;  // Tuned near Station #2 with faint heterodyne whistle!
+            p.params["flt2_on"] = 0.0f;       // AM Band (gritty 3.4 kHz)!
+            p.params["osca_detune"] = 0.56f;  // Warbly aged cassette transport!
+            p.params["flt_drive"] = 0.58f;    // Heavy oxide patina + micro-dropouts!
+            p.params["flt_cutoff"] = 3600.0f;
+            p.params["noise_level"] = 0.24f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_time_l"] = 0.375f; p.params["fx_delay_time_r"] = 0.50f; p.params["fx_delay_fb"] = 0.46f; p.params["fx_delay_mix"] = 0.30f;
+            p.params["fx_reverb_size"] = 0.84f; p.params["fx_reverb_mix"] = 0.34f;
+            list.push_back(p);
+        }
+        // 128. OM-1: Cristal Baschet Bowl (Sound Tape 08 Bowed Glass & Singing Bowl + Ondes Martenot Ribbon Glide!)
+        {
+            PresetData p;
+            p.name = "OM-1 Cristal Baschet"; p.category = "Magne OM-1";
+            p.description = "Hypnotic Sound Tape 08 Cristal Baschet bowed glass rods & Tibetan singing bowl: shimmering varispeed glass harmonics, expressive Ondes Martenot pitch ribbon glide, FSVC swell & celestial hall.";
+            p.macroNames = { "FSVC PAD", "RIBBON", "LAG", "SHIMMER" };
+            p.params = getClassicInitParams(Model_MagneOM1);
+            p.params["osca_wt"] = 6.0f;       // Tape 08: CRISTAL BASCHET!
+            p.params["poly_mode"] = 0.0f;
+            p.params["glide_time"] = 0.22f;   // Expressive glass motor glide!
+            p.params["osca_detune"] = 0.20f;
+            p.params["osca_width"] = 0.84f;
+            p.params["flt_drive"] = 0.22f;
+            p.params["flt_cutoff"] = 9800.0f;
+            p.params["env1_attack"] = 0.18f; p.params["env1_sustain"] = 0.86f; p.params["env1_release"] = 1.65f;
+            p.params["fx_reverb_size"] = 0.90f; p.params["fx_reverb_mix"] = 0.40f;
+            p.params["fx_shimmer_on"] = 1.0f; p.params["fx_shimmer_amt"] = 0.54f; p.params["fx_shimmer_mix"] = 0.26f;
+            list.push_back(p);
+        }
+
+        // === SUB STATION II (NOVATION BASS STATION II SWIFTY EDITION — MODERN ANALOG MONO / PARAPHONIC + ACID/CLASSIC + AFX MODE!) ===
+        // 129. Sub Station II: Swifty UK Sub Bass (Signature Punchy 24dB Classic LP + Phase-Locked Sine Sub + Pre-Filter Overdrive!)
+        {
+            PresetData p;
+            p.name = "Swifty UK Sub Bass"; p.category = "Sub Station II";
+            p.description = "Signature Novation Bass Station II Swifty Edition UK club sub-bass: dual analog DCOs, phase-locked -1 oct sine sub, creamy Classic 24dB lowpass, pre-filter overdrive & razor-snappy Mod Env.";
+            p.macroNames = { "CUTOFF", "OVERDRIVE", "SUB LVL", "DISTORT" };
+            p.params = getClassicInitParams(Model_SubStationII);
+            list.push_back(p);
+        }
+        // 130. Sub Station II: Swifty 303 Acid Rave (Screaming Acid 24dB Diode-Ladder + Pre-Filter Overdrive + Post-Filter Distortion!)
+        {
+            PresetData p;
+            p.name = "Swifty 303 Acid Rave"; p.category = "Sub Station II";
+            p.description = "Liquid 90s UK rave acid bassline powered by the Bass Station II 24dB Diode-Ladder Acid filter, high resonance, hot pre-filter overdrive, post-filter analog distortion & portamento glide.";
+            p.macroNames = { "ACID CUT", "RESO", "DISTORT", "GLIDE" };
+            p.params = getClassicInitParams(Model_SubStationII);
+            p.params["poly_mode"] = 2.0f;     // Legato Autoglide!
+            p.params["glide_time"] = 0.085f;
+            p.params["osca_wt"] = 2.0f;       // Saw
+            p.params["oscb_wt"] = 2.0f;       // Saw (+5c fat)
+            p.params["oscb_fine"] = 5.0f;
+            p.params["oscb_level"] = 0.52f;
+            p.params["sub_shape"] = 2.0f;     // Square sub!
+            p.params["sub_level"] = 0.42f;
+            p.params["flt_mode"] = 6.0f;      // ACID 24dB Diode Ladder!
+            p.params["flt_cutoff"] = 360.0f;
+            p.params["flt_res"] = 0.78f;      // Screaming liquid acid squelch!
+            p.params["flt_drive"] = 0.58f;    // Pre-Filter Overdrive!
+            p.params["flt_fat"] = 0.48f;      // Post-Filter Analog Distortion!
+            p.params["mod1_amt"] = 0.78f;     // Deep snappy Mod Env sweep!
+            p.params["env2_decay"] = 0.24f; p.params["env2_sustain"] = 0.08f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_time_l"] = 0.375f; p.params["fx_delay_time_r"] = 0.25f; p.params["fx_delay_fb"] = 0.38f; p.params["fx_delay_mix"] = 0.18f;
+            list.push_back(p);
+        }
+        // 131. Sub Station II: Swifty AFX Key Kit (Aphex Twin Firmware v4.14 AFX Mode Per-Key Timbral Overlay + Ring Mod!)
+        {
+            PresetData p;
+            p.name = "Swifty AFX Key Kit"; p.category = "Sub Station II";
+            p.description = "Aphex Twin v4.14 AFX Mode showcase: every chromatic key dynamically shifts cutoff, resonance, ring-mod & sub balance to turn the Bass Station II into a morphing analog IDM/electro rig.";
+            p.macroNames = { "CUTOFF", "RING MOD", "OSC FM", "DISTORT" };
+            p.params = getClassicInitParams(Model_SubStationII);
+            p.params["sub_direct"] = 1.0f;    // AFX MODE ON!
+            p.params["osca_oct"] = 0.0f;
+            p.params["oscb_semi"] = 7.0f;     // Fifth ring-mod interval!
+            p.params["osca_warp_amt"] = 0.28f;// Ring Mod!
+            p.params["oscb_warp_amt"] = 0.24f;// Audio-rate Osc Filter Mod!
+            p.params["flt_mode"] = 6.0f;      // Acid filter!
+            p.params["flt_cutoff"] = 620.0f;
+            p.params["flt_res"] = 0.52f;
+            p.params["flt_drive"] = 0.46f;
+            p.params["flt_fat"] = 0.36f;
+            p.params["mod4_amt"] = 0.18f;     // Snappy analog percussive pitch transient!
+            p.params["env1_decay"] = 0.28f; p.params["env1_sustain"] = 0.42f; p.params["env1_release"] = 0.12f;
+            p.params["env2_decay"] = 0.16f; p.params["env2_sustain"] = 0.05f;
+            list.push_back(p);
+        }
+        // 132. Sub Station II: Swifty Osc-FM Growl (Audio-Rate OSC FILTER MOD + Hard Sync 1-2 + Heavy Analog Distortion!)
+        {
+            PresetData p;
+            p.name = "Swifty Osc-FM Growl"; p.category = "Sub Station II";
+            p.description = "Snarling DnB & neuro-electro lead/bass using audio-rate OSC 2 -> Filter Cutoff FM (OSC FILTER MOD), Hard Sync 1-2, Classic 12dB resonant bite & stacked overdrive/distortion.";
+            p.macroNames = { "OSC FM", "CUTOFF", "DISTORT", "SYNC" };
+            p.params = getClassicInitParams(Model_SubStationII);
+            p.params["osca_wt"] = 2.0f;       // Saw
+            p.params["oscb_wt"] = 2.0f;       // Saw
+            p.params["oscb_semi"] = 12.0f;    // +1 Oct slave for ripping Sync & Filter FM!
+            p.params["osca_warp_mode"] = 1.0f;// SYNC 1-2 ON!
+            p.params["oscb_warp_amt"] = 0.68f;// Heavy Audio-Rate OSC FILTER MOD!
+            p.params["flt_mode"] = 0.0f;      // Classic 12dB LP (raw aggressive bite!)
+            p.params["flt_cutoff"] = 980.0f;
+            p.params["flt_res"] = 0.54f;
+            p.params["flt_drive"] = 0.62f;
+            p.params["flt_fat"] = 0.66f;      // Heavy Post-Filter Analog Distortion!
+            p.params["mod1_amt"] = 0.55f;
+            p.params["mod2_amt"] = 0.24f;     // LFO 2 rhythmic growl wobble!
+            p.params["lfo2_rate"] = 3.2f;
+            list.push_back(p);
+        }
+        // 133. Sub Station II: Swifty Paraphonic Duo (2-Voice Paraphonic Mode + Legowelt 90s Rave Chord Stabs!)
+        {
+            PresetData p;
+            p.name = "Swifty Paraphonic Duo"; p.category = "Sub Station II";
+            p.description = "Legowelt-inspired 2-voice Paraphonic Mode rave chord stab & warm analog lead: dual detuned pulse/saw oscillators, Classic 12dB lowpass, gentle LFO PWM, tape echo & hall.";
+            p.macroNames = { "CUTOFF", "OVERDRIVE", "PWM", "DELAY" };
+            p.params = getClassicInitParams(Model_SubStationII);
+            p.params["poly_mode"] = 0.0f;     // 2-Voice Paraphonic Mode!
+            p.params["osca_oct"] = 0.0f;
+            p.params["osca_wt"] = 3.0f;       // Pulse
+            p.params["osca_wt_pos"] = 0.34f;
+            p.params["oscb_oct"] = 0.0f;
+            p.params["oscb_wt"] = 2.0f;       // Saw
+            p.params["oscb_fine"] = 12.0f;
+            p.params["sub_level"] = 0.38f;
+            p.params["flt_mode"] = 0.0f;      // Classic 12dB LP!
+            p.params["flt_cutoff"] = 1250.0f;
+            p.params["flt_res"] = 0.36f;
+            p.params["flt_drive"] = 0.32f;
+            p.params["flt_fat"] = 0.14f;
+            p.params["mod1_amt"] = 0.48f;
+            p.params["env1_attack"] = 0.004f; p.params["env1_decay"] = 0.65f; p.params["env1_sustain"] = 0.58f; p.params["env1_release"] = 0.38f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_time_l"] = 0.375f; p.params["fx_delay_time_r"] = 0.50f; p.params["fx_delay_fb"] = 0.42f; p.params["fx_delay_mix"] = 0.24f;
+            p.params["fx_reverb_on"] = 1.0f; p.params["fx_reverb_size"] = 0.72f; p.params["fx_reverb_mix"] = 0.22f;
+            list.push_back(p);
+        }
+
         return list;
     }();
     return presets;
@@ -1830,7 +2580,12 @@ static int parseSynthModelFuzzy(const juce::String& s)
     if (low.contains("helios") || low.contains("jupiter") || low.contains("jp8")) return Model_Helios8;
     if (low.contains("solstice") || low.contains("cs80")) return Model_Solstice80;
     if (low.contains("aurelia") || low.contains("juno") || low.contains("106") || low.contains("juno60")) return Model_Aurelia106;
+    if (low.contains("titanx8") || low.contains("obx8") || low.contains("oberheimx8") || low.contains("cem3320")) return Model_TitanX8;
     if (low.contains("titan") || low.contains("obxa") || low.contains("oberheim")) return Model_TitanXa;
+    if (low.contains("grandm") || low.contains("grandmother") || low.contains("grandmodular") || low.contains("905spring")) return Model_GrandM;
+    if (low.contains("brute12") || low.contains("polybrute") || low.contains("arturiapoly") || low.contains("morphee") || low.contains("metalizer") || low.contains("steinerparker") || low.contains("fulltouch")) return Model_Brute12;
+    if (low.contains("magneom1") || low.contains("ondemagnetique") || low == "om1" || low.contains("om1cassette") || low.contains("cassettesynth") || low.contains("kasetsynth")) return Model_MagneOM1;
+    if (low.contains("substation") || low.contains("bassstation") || low.contains("novation") || low.contains("swifty") || low.contains("afxstation") || low.contains("afxmode") || low == "bs2" || low == "bsii") return Model_SubStationII;
     if (low.contains("colossus") || low.contains("system55") || low.contains("moogmodular") || low.contains("modular55") || low.contains("914ffb") || low.contains("960seq")) return Model_Colossus55;
     if (low.contains("monolith") || low.contains("minimoog") || low.contains("moog") || low.contains("modeld")) return Model_MonolithD;
     if (low.contains("patchwerk") || low.contains("2600") || low.contains("arp2600")) return Model_Patchwerk2600;
@@ -1847,6 +2602,9 @@ static int parseSynthModelFuzzy(const juce::String& s)
     if (low.contains("linear50") || low.contains("d50") || low.contains("fantasia") || low.contains("pizzagogo")) return Model_Linear50;
     if (low.contains("virtuoso") || low.contains("vl1") || low.contains("yamahavl") || low.contains("virtualacoustic")) return Model_VirtuosoVL1;
     if (low.contains("cobalt") || low.contains("ppg") || low.contains("wave22") || low.contains("wave2.2") || low.contains("wolfgangpalm")) return Model_Cobalt22;
+    if (low.contains("phasez1") || low.contains("cz101") || low.contains("casio")) return Model_PhaseZ1;
+    if (low.contains("hypertwin") || low.contains("supergemini") || low.contains("udo")) return Model_HyperTwin;
+    if (low.contains("clavinet") || low.contains("hohner") || low == "clav" || low.contains("clavd6") || low.contains("superstition")) return Model_Clav;
     if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
     return -1;
 }
@@ -2085,7 +2843,9 @@ bool FactoryPresets::applyFromJson(const juce::var& json,
         setParamDirect(ParamID::oscBOn, 1.0f);
     if (!wasExplicitlyOff(ParamID::subOn) && hasPositive(ParamID::subLevel, 0.05f))
         setParamDirect(ParamID::subOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::flt2On) && (hasAnyKey(ParamID::flt2Cutoff) || hasAnyKey(ParamID::flt2Mode)))
+    const int activeSmForAuto = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::synthModel)->load()));
+    if (activeSmForAuto != Model_HyperTwin && activeSmForAuto != Model_PhaseZ1 && activeSmForAuto != Model_Clav && activeSmForAuto != Model_TitanX8 && activeSmForAuto != Model_GrandM && activeSmForAuto != Model_Brute12
+        && !wasExplicitlyOff(ParamID::flt2On) && (hasAnyKey(ParamID::flt2Cutoff) || hasAnyKey(ParamID::flt2Mode)))
         setParamDirect(ParamID::flt2On, 1.0f);
     if (!wasExplicitlyOff(ParamID::fxChorusOn) && hasPositive(ParamID::fxChorusMix))
         setParamDirect(ParamID::fxChorusOn, 1.0f);
