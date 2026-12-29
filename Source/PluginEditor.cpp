@@ -8,7 +8,7 @@ namespace larus
 LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
     : AudioProcessorEditor(&p),
       audioProcessor(p),
-      hwWheels(p.getEngine()),
+      hwWheels(p.getEngine(), &p.getAPVTS()),
       midiKeyboard(p.getKeyboardState())
 {
     // Larus Default uses flagship Obsidian Dark hardware; each classic synth transforms the hardware UI automatically!

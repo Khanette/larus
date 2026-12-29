@@ -1,4 +1,6 @@
 #include "SynthwaveLookAndFeel.h"
+#include "ArturiaButtonSprites.h"
+#include "ArturiaHardwareSprites.h"
 #include "../DSP/SynthModelProfiles.h"
 #include <melatonin_blur/melatonin_blur.h>
 #include <cmath>
@@ -309,7 +311,8 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
         keybedFelt = juce::Colour(0xFF2B3038);
     }
     else if (activeSynthModel == Model_OracleV || activeSynthModel == Model_Solstice80
-          || activeSynthModel == Model_MonolithD || activeSynthModel == Model_ModelV)
+          || activeSynthModel == Model_MonolithD || activeSynthModel == Model_ModelV
+          || activeSynthModel == Model_VirtuosoVL1 || activeSynthModel == Model_Colossus55)
     {
         // Walnut/rosewood-cabinet synths (Prophet-5, CS-80, Minimoog, Model V): Warm satin anodized bronze-charcoal bridge
         headerTop  = juce::Colour(0xFF24211E);
@@ -326,7 +329,7 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
         screwMetal = juce::Colour(0xFFACA090);
         keybedFelt = juce::Colour(0xFF8E1820);
     }
-    else if (activeSynthModel == Model_TitanXa)
+    else if (activeSynthModel == Model_TitanXa || activeSynthModel == Model_Cobalt22)
     {
         // Oberheim OB-Xa: Deep obsidian-slate studio chrome with royal cobalt velvet felt!
         headerTop  = juce::Colour(0xFF1C2029);
@@ -345,8 +348,8 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
     }
     else
     {
-        // Japanese / Modular aluminum & black-steel classics (Jupiter-8, Juno-106, ARP 2600, MS-20, SH-101)
-        const bool matteBlack = (activeSynthModel == Model_Patchwerk2600 || activeSynthModel == Model_Viper20);
+        // Japanese / Modular aluminum & black-steel classics (Jupiter-8, Juno-106, ARP 2600, MS-20, SH-101, Meridian M1)
+        const bool matteBlack = (activeSynthModel == Model_Patchwerk2600 || activeSynthModel == Model_Viper20 || activeSynthModel == Model_MeridianM1);
         headerTop  = matteBlack ? juce::Colour(0xFF1E2025) : faceTop.darker(0.18f);
         headerBot  = matteBlack ? juce::Colour(0xFF111216) : faceBot.darker(0.28f);
         deckTop    = matteBlack ? juce::Colour(0xFF191B20) : faceTop.darker(0.22f);
@@ -461,24 +464,7 @@ void SynthwaveLookAndFeel::syncJuceColours()
 
 void SynthwaveLookAndFeel::drawHardwareScrew(juce::Graphics& g, float cx, float cy, float r)
 {
-    // Recessed counterbore shadow ring
-    g.setColour(juce::Colours::black.withAlpha(0.75f));
-    g.fillEllipse(cx - r - 0.8f, cy - r - 0.4f, r * 2.0f + 1.6f, r * 2.0f + 1.6f);
-
-    // 3D domed screw head with top-left studio light
-    juce::ColourGradient sg(LarusColors::screwMetal.brighter(0.38f), cx - r * 0.7f, cy - r * 0.7f,
-                            LarusColors::screwMetal.darker(0.55f), cx + r * 0.8f, cy + r * 0.8f, false);
-    g.setGradientFill(sg);
-    g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
-
-    // Phillips cross slot
-    g.setColour(juce::Colours::black.withAlpha(0.65f));
-    g.drawLine(cx - r * 0.58f, cy - r * 0.35f, cx + r * 0.58f, cy + r * 0.35f, 1.1f);
-    g.drawLine(cx - r * 0.35f, cy + r * 0.58f, cx + r * 0.35f, cy - r * 0.58f, 1.0f);
-
-    // Subtle specular rim highlight
-    g.setColour(juce::Colours::white.withAlpha(0.28f));
-    g.drawEllipse(cx - r + 0.3f, cy - r + 0.3f, r * 2.0f - 0.6f, r * 2.0f - 0.6f, 0.7f);
+    ArturiaHardwareSprites::drawScrew(g, cx, cy, r);
 }
 
 void SynthwaveLookAndFeel::drawThemeBackground(juce::Graphics& g, juce::Rectangle<float> bounds)
@@ -844,85 +830,28 @@ void SynthwaveLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int
         g.strokePath(valArc, juce::PathStrokeType(2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
-    float skirtR = radius * 0.75f;
-    float capR   = radius * 0.56f;
+    // 4. Real Blender 4.3 Cycles OptiX 31-Frame Ray-Traced 3D Machined Hardware Knob!
+    const float skirtR = radius * 0.78f;
+    using Hw = ArturiaHardwareSprites;
+    const auto kid = LarusColors::silverKnobCap ? Hw::KnobMoog : Hw::KnobLarusDark;
+    Hw::drawKnob(g, centre.x, centre.y, skirtR * 2.0f, kid, sliderPos, 1.22f);
 
-    // 4. Directional 3D Cast Drop Shadow onto the faceplate (from studio key-light top-left!)
-    g.setColour(juce::Colours::black.withAlpha(0.55f));
-    g.fillEllipse(centre.x - skirtR + 1.8f, centre.y - skirtR + 3.4f, skirtR * 2.0f, skirtR * 2.0f);
-    g.setColour(juce::Colours::black.withAlpha(0.35f));
-    g.fillEllipse(centre.x - skirtR + 3.0f, centre.y - skirtR + 5.0f, skirtR * 2.0f, skirtR * 2.0f);
-
-    // 5. 3D Tapered Knurled / Fluted Hardware Knob Skirt
-    juce::ColourGradient skirtG(LarusColors::knobSkirtTop.brighter(0.15f), centre.x - skirtR * 0.5f, centre.y - skirtR * 0.6f,
-                                LarusColors::knobSkirtBot, centre.x + skirtR * 0.6f, centre.y + skirtR * 0.7f, false);
-    g.setGradientFill(skirtG);
-    g.fillEllipse(centre.x - skirtR, centre.y - skirtR, skirtR * 2.0f, skirtR * 2.0f);
-
-    // 12 Machined Grip Flutes that physically rotate with the knob!
-    g.setColour(juce::Colours::white.withAlpha(0.13f));
-    for (int f = 0; f < 12; ++f)
+    // Hover highlight ring around anodized rim
+    if (slider.isMouseOverOrDragging())
     {
-        float fa = angle + static_cast<float>(f) * (juce::MathConstants<float>::twoPi / 12.0f);
-        g.drawLine(centre.x + std::cos(fa) * (capR * 0.95f), centre.y + std::sin(fa) * (capR * 0.95f),
-                   centre.x + std::cos(fa) * (skirtR - 0.5f), centre.y + std::sin(fa) * (skirtR - 0.5f), 1.0f);
+        g.setColour(accent.withAlpha(0.75f));
+        g.drawEllipse(centre.x - skirtR, centre.y - skirtR, skirtR * 2.0f, skirtR * 2.0f, 1.15f);
     }
 
-    // Skirt outer chamfer edge highlight/hover ring
-    g.setColour(slider.isMouseOverOrDragging() ? accent : juce::Colours::black.withAlpha(0.75f));
-    g.drawEllipse(centre.x - skirtR, centre.y - skirtR, skirtR * 2.0f, skirtR * 2.0f,
-                  slider.isMouseOverOrDragging() ? 1.3f : 1.0f);
-
-    // 6. Raised 3D Cylindrical Top Cap with Lathe-Turned Anisotropic Metal Bowtie Sheen!
-    // Inner cap elevation shadow
-    g.setColour(juce::Colours::black.withAlpha(0.58f));
-    g.fillEllipse(centre.x - capR + 0.7f, centre.y - capR + 1.4f, capR * 2.0f, capR * 2.0f);
-
-    juce::ColourGradient capG(LarusColors::knobCapTop.brighter(0.08f), centre.x - capR * 0.55f, centre.y - capR * 0.65f,
-                              LarusColors::knobCapBot.darker(0.10f), centre.x + capR * 0.60f, centre.y + capR * 0.70f, false);
-    capG.addColour(0.46, LarusColors::knobCapTop.interpolatedWith(LarusColors::knobCapBot, 0.35f));
-    g.setGradientFill(capG);
-    g.fillEllipse(centre.x - capR, centre.y - capR, capR * 2.0f, capR * 2.0f);
-
-    // Anisotropic spun-metal conical reflection wedges (Arturia / Moog machined aluminum sheen!)
-    if (capR >= 8.0f)
+    // Precision luminous accent pointer bar inlaid into obsidian titanium cap (KnobLarusDark)
+    if (!LarusColors::silverKnobCap)
     {
-        juce::Path sheen1, sheen2;
-        sheen1.addPieSegment(centre.x - capR, centre.y - capR, capR * 2.0f, capR * 2.0f, -0.82f, -0.22f, 0.0f);
-        sheen2.addPieSegment(centre.x - capR, centre.y - capR, capR * 2.0f, capR * 2.0f,  2.32f,  2.92f, 0.0f);
-        g.setColour(juce::Colours::white.withAlpha(LarusColors::silverKnobCap ? 0.34f : 0.14f));
-        g.fillPath(sheen1);
-        g.setColour(juce::Colours::white.withAlpha(LarusColors::silverKnobCap ? 0.20f : 0.08f));
-        g.fillPath(sheen2);
-    }
-
-    // Machined metallic specular ring, CNC concentric lathe groove & chamfer around top cap crown
-    g.setColour(juce::Colours::black.withAlpha(0.42f));
-    g.drawEllipse(centre.x - capR, centre.y - capR, capR * 2.0f, capR * 2.0f, 0.9f);
-    g.setColour(juce::Colours::white.withAlpha(LarusColors::silverKnobCap ? 0.50f : 0.24f));
-    g.drawEllipse(centre.x - capR + 0.8f, centre.y - capR + 0.8f, capR * 2.0f - 1.6f, capR * 2.0f - 1.6f, 0.8f);
-    if (capR >= 9.0f)
-    {
-        g.setColour(juce::Colours::black.withAlpha(LarusColors::silverKnobCap ? 0.16f : 0.20f));
-        g.drawEllipse(centre.x - capR * 0.54f, centre.y - capR * 0.54f, capR * 1.08f, capR * 1.08f, 0.7f);
-    }
-
-    // 7. Crisp High-Contrast Physical Pointer Indicator Notch
-    juce::Path pointer;
-    float pLen = skirtR * 0.72f;
-    pointer.addRoundedRectangle(-1.35f, -skirtR + 1.2f, 2.7f, pLen, 1.0f);
-    pointer.applyTransform(juce::AffineTransform::rotation(angle).translated(centre.x, centre.y));
-
-    if (LarusColors::silverKnobCap)
-    {
-        // Classic Arturia dark-edged warm ivory indicator stripe!
-        g.setColour(juce::Colours::black.withAlpha(0.55f));
-        g.strokePath(pointer, juce::PathStrokeType(1.4f));
-        g.setColour(juce::Colour(0xFFFFFAF0));
-        g.fillPath(pointer);
-    }
-    else
-    {
+        juce::Path pointer;
+        const float pLen = skirtR * 0.58f;
+        pointer.addRoundedRectangle(-1.35f, -skirtR * 0.76f, 2.7f, pLen, 1.0f);
+        pointer.applyTransform(juce::AffineTransform::rotation(angle).translated(centre.x, centre.y));
+        g.setColour(juce::Colours::black.withAlpha(0.65f));
+        g.strokePath(pointer, juce::PathStrokeType(1.3f));
         g.setColour(accent.brighter(0.35f));
         g.fillPath(pointer);
     }
@@ -959,17 +888,11 @@ void SynthwaveLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int
         g.fillRoundedRectangle(fillRect, 2.0f);
     }
 
-    // 3D sculpted fader cap with cast shadow & white center notch
-    auto cap = juce::Rectangle<float>(clampedPos - 6.0f, track.getCentreY() - 7.5f, 12.0f, 15.0f);
-    g.setColour(juce::Colours::black.withAlpha(0.55f));
-    g.fillRoundedRectangle(cap.translated(1.5f, 2.0f), 2.5f);
-    juce::ColourGradient capG(LarusColors::knobCapTop, cap.getTopLeft(), LarusColors::knobSkirtBot, cap.getBottomLeft(), false);
-    g.setGradientFill(capG);
-    g.fillRoundedRectangle(cap, 2.5f);
+    // Real Blender 4.3 Cycles 3D sculpted horizontal fader cap + accent indicator line!
+    auto cap = juce::Rectangle<float>(clampedPos - 6.5f, track.getCentreY() - 8.0f, 13.0f, 16.0f);
+    ArturiaHardwareSprites::drawHorizFader(g, cap);
     g.setColour(accent);
-    g.drawVerticalLine(static_cast<int>(clampedPos), cap.getY() + 2.5f, cap.getBottom() - 2.5f);
-    g.setColour(juce::Colours::white.withAlpha(0.28f));
-    g.drawRoundedRectangle(cap, 2.5f, 0.8f);
+    g.fillRect(clampedPos - 0.9f, cap.getY() + 2.5f, 1.8f, cap.getHeight() - 5.0f);
 }
 
 void SynthwaveLookAndFeel::drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
@@ -1104,22 +1027,8 @@ void SynthwaveLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button&
 
     if (isMicroChip)
     {
-        // Low-profile tactile studio membrane micro-switch recessed in a metal cutout!
-        g.setColour(juce::Colours::black.withAlpha(0.85f));
-        g.fillRoundedRectangle(bounds.expanded(0.4f), 2.5f);
-
-        auto cap = isDown ? bounds.reduced(0.6f).translated(0.0f, 0.5f) : bounds.reduced(0.6f);
-        juce::ColourGradient mg(
-            (isHighlighted ? LarusColors::bgCard.brighter(0.18f) : LarusColors::bgCard.darker(0.06f)), cap.getTopLeft(),
-            LarusColors::bgInset.brighter(0.04f), cap.getBottomLeft(), false);
-        g.setGradientFill(mg);
-        g.fillRoundedRectangle(cap, 2.0f);
-
-        // Specular machined top bevel + subtle engraved rim
-        g.setColour(juce::Colours::white.withAlpha(isHighlighted ? 0.28f : 0.14f));
-        g.drawHorizontalLine(static_cast<int>(cap.getY()), cap.getX() + 2.0f, cap.getRight() - 2.0f);
-        g.setColour(isHighlighted ? LarusColors::cyan.withAlpha(0.85f) : LarusColors::chassisRim.withAlpha(0.55f));
-        g.drawRoundedRectangle(cap, 2.0f, 0.8f);
+        using Spr = ArturiaButtonSprites;
+        Spr::drawWide3Slice(g, bounds, (isDown || toggled) ? Spr::WideDarkOn : Spr::WideDarkOff, isHighlighted);
         return;
     }
 
@@ -1128,84 +1037,21 @@ void SynthwaveLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button&
         ? LarusColors::forRoleInt(static_cast<int>(button.getProperties()["larusActionRole"]))
         : LarusColors::bgCard;
 
-    // 1. REAL MACHINED PANEL CUTOUT WELL (deep dark recess + bottom metal edge catchlight!)
-    g.setColour(juce::Colour(0xFF040507));
-    g.fillRoundedRectangle(bounds.expanded(0.6f), corner);
-    g.setColour(juce::Colours::white.withAlpha(0.13f));
-    g.drawHorizontalLine(static_cast<int>(bounds.getBottom() + 0.6f), bounds.getX() + 2.0f, bounds.getRight() - 2.0f);
+    // Real Blender 4.3 Cycles OptiX Ray-Traced 3D Molded Console Keycap + Precision Top LED Light-Pipe!
+    using Spr = ArturiaButtonSprites;
+    const auto sprId = (isDown || toggled) ? Spr::WideDarkOn : Spr::WideDarkOff;
+    Spr::drawWide3Slice(g, bounds, sprId, isHighlighted);
 
-    // 2. PHYSICAL 3D SCULPTED HARDWARE KEYCAP (inset inside the metal cutout!)
-    auto cap = bounds.reduced(1.2f, 1.2f);
-    if (isDown) cap = cap.translated(0.0f, 1.0f);
-
-    // Bottom 3D plastic/metal keycap wall thickness (cast shadow when unpressed)
-    if (!isDown)
+    if (toggled || hasActionRole)
     {
-        g.setColour(juce::Colours::black.withAlpha(0.72f));
-        g.fillRoundedRectangle(cap.translated(0.0f, 1.3f), corner * 0.8f);
-    }
-
-    if (toggled)
-    {
-        // Backlit translucent silicone hardware switch (LIT STATE — MPC / Roland / Elektron style!)
-        juce::Colour glowCol = hasActionRole ? actionCol : LarusColors::cyan;
-        juce::ColourGradient grad(glowCol.brighter(0.10f).withAlpha(0.52f), cap.getTopLeft(),
-                                  LarusColors::bgInset.interpolatedWith(glowCol, 0.24f), cap.getBottomLeft(), false);
-        g.setGradientFill(grad);
-        g.fillRoundedRectangle(cap, corner * 0.8f);
-
-        // Glowing recessed horizontal LED light-pipe along top edge!
-        g.setColour(glowCol.withAlpha(0.35f));
-        g.fillRoundedRectangle(cap.getX() + 3.0f, cap.getY() + 0.5f, cap.getWidth() - 6.0f, 4.0f, 1.5f);
-        g.setColour(glowCol.brighter(0.35f));
-        g.fillRoundedRectangle(cap.getX() + 5.0f, cap.getY() + 1.2f, cap.getWidth() - 10.0f, 2.0f, 1.0f);
-
-        g.setColour(glowCol.withAlpha(0.92f));
-        g.drawRoundedRectangle(cap, corner * 0.8f, 1.15f);
-    }
-    else if (hasActionRole)
-    {
-        // Illuminated Hardware Action Pad (AI DESIGN / EVOLVE / REC / DESIGN NEW / MUTATE)
-        juce::Colour base = LarusColors::bgCard.interpolatedWith(actionCol, isHighlighted ? 0.34f : 0.22f);
-        if (isDown) base = base.brighter(0.10f);
-
-        juce::ColourGradient btnG(base.brighter(0.18f), cap.getTopLeft(),
-                                  base.darker(0.34f),   cap.getBottomLeft(), false);
-        g.setGradientFill(btnG);
-        g.fillRoundedRectangle(cap, corner * 0.8f);
-
-        // Recessed top LED accent slit (real translucent hardware light-pipe!)
-        float slitW = std::max(8.0f, cap.getWidth() * 0.52f);
-        float slitX = cap.getCentreX() - slitW * 0.5f;
-        g.setColour(actionCol.withAlpha(isHighlighted ? 0.95f : 0.78f));
-        g.fillRoundedRectangle(slitX, cap.getY() + 1.4f, slitW, 2.0f, 1.0f);
-
-        // Crisp 3D top specular chamfer & inner dark outline
-        g.setColour(juce::Colours::white.withAlpha(0.22f));
-        g.drawHorizontalLine(static_cast<int>(cap.getY()) + 1, cap.getX() + 2.0f, cap.getRight() - 2.0f);
-        g.setColour(actionCol.withAlpha(isHighlighted ? 0.92f : 0.55f));
-        g.drawRoundedRectangle(cap, corner * 0.8f, 1.0f);
-    }
-    else
-    {
-        // Tactile Machined Gunmetal / Bakelite Console Utility Keycap (UNDO / REDO / A/B / API KEY / < / >)
-        juce::Colour base = isHighlighted ? LarusColors::bgCard.brighter(0.18f) : LarusColors::bgCard.brighter(0.04f);
-        if (isDown) base = base.darker(0.10f);
-
-        juce::ColourGradient btnG(base.brighter(0.16f), cap.getTopLeft(),
-                                  base.darker(0.36f),   cap.getBottomLeft(), false);
-        btnG.addColour(0.45, base.darker(0.05f));
-        g.setGradientFill(btnG);
-        g.fillRoundedRectangle(cap, corner * 0.8f);
-
-        // Top machined chamfer highlight & bottom keycap bevel shade
-        g.setColour(juce::Colours::white.withAlpha(isHighlighted ? 0.30f : 0.18f));
-        g.drawHorizontalLine(static_cast<int>(cap.getY()) + 1, cap.getX() + 2.0f, cap.getRight() - 2.0f);
-        g.setColour(juce::Colours::black.withAlpha(0.55f));
-        g.drawHorizontalLine(static_cast<int>(cap.getBottom()) - 1, cap.getX() + 2.0f, cap.getRight() - 2.0f);
-
-        g.setColour(isHighlighted ? LarusColors::cyan.withAlpha(0.75f) : LarusColors::chassisRim.withAlpha(0.70f));
-        g.drawRoundedRectangle(cap, corner * 0.8f, 0.9f);
+        const juce::Colour ledCol = hasActionRole ? actionCol : LarusColors::cyan;
+        const float slitW = std::max(8.0f, bounds.getWidth() * 0.46f);
+        const float slitX = bounds.getCentreX() - slitW * 0.5f;
+        const float slitY = bounds.getY() + (isDown ? 3.2f : 2.6f);
+        g.setColour(ledCol.withAlpha(toggled ? 0.55f : 0.30f));
+        g.fillRoundedRectangle(slitX - 1.5f, slitY - 0.8f, slitW + 3.0f, 3.0f, 1.4f);
+        g.setColour(ledCol.brighter(toggled ? 0.45f : 0.15f).withAlpha(toggled ? 0.98f : 0.85f));
+        g.fillRoundedRectangle(slitX, slitY, slitW, 1.5f, 0.75f);
     }
 }
 

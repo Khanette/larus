@@ -203,6 +203,10 @@ enum SynthModelId
     Model_Hexa6,            // 6-Voice SSM2044 Analog Poly + MN3004 BBD Ensemble (Korg Polysix inspired)
     Model_PageIIx,          // 8-Voice 8-Bit Variable-Rate Sampler + 32H Time-Spectral CRT Synth (Fairlight CMI IIx inspired)
     Model_Linear50,         // 8-Voice Linear Arithmetic PCM+Synth+RingMod Workstation (Roland D-50 inspired)
+    Model_MeridianM1,       // 16-Voice AI Synthesis PCM Music Workstation (Korg M1 inspired)
+    Model_VirtuosoVL1,      // Virtual Acoustic Physical-Modeling Waveguide Synth (Yamaha VL1 inspired)
+    Model_Colossus55,       // 1973 Modular System 55: 921A/B VCO Bank, CP3A Mixer, 904A/B/C Coupler, 914 12-Band FFB & 960 Seq (Moog System 55 inspired)
+    Model_Cobalt22,         // 1982 German Cobalt-Blue Hybrid 8-Bit 64-Wave Wavetable + Analog SSM2044 24dB LPF Synth (PPG Wave 2.2 inspired)
     Model_Count
 };
 
@@ -226,7 +230,11 @@ inline juce::StringArray getSynthModelNames()
         "Clavier II",
         "Hexa 6",
         "Page IIx",
-        "Linear 50"
+        "Linear 50",
+        "Meridian M1",
+        "Virtuoso VL1",
+        "Colossus 55",
+        "Cobalt 2.2"
     };
 }
 

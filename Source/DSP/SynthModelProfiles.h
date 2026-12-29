@@ -167,6 +167,34 @@ inline const SynthModelProfile& getSynthModelProfile(int modelIndex) noexcept
             8, 0.03f, 0.04f, 0.10f, 0.28f, 0.22f, 0.0f, 0.12f,
             0xFF1A1C20u, 0xFF0E1013u, 0xFF15171Bu, 0xFF2B2F36u, 0xFF121418u,
             0xFF28B4F2u, 0xFFFF3A3Au, 0xFFE6ECF2u, 0xFF929CA8u, true, false
+        },
+        // 18: Meridian M1 (Korg M1 1988 inspired — Matte Satin-Black AI Synthesis Music Workstation, Yellow-Green 40x2 LCD & Sky-Blue M1 Badge!)
+        {
+            Model_MeridianM1, "Meridian M1", "M1 WORKSTATION", "16-VOICE AI SYNTHESIS PCM MUSIC WORKSTATION",
+            16, 0.02f, 0.02f, 0.08f, 0.24f, 0.18f, 0.0f, 0.14f,
+            0xFF1D2024u, 0xFF121418u, 0xFF171A1Eu, 0xFF262A30u, 0xFF101216u,
+            0xFF6BA8E5u, 0xFFE82C2Au, 0xFFE8EDF4u, 0xFF95A0AEu, true, false
+        },
+        // 19: Virtuoso VL1 (Yamaha VL1 1994 inspired — Champagne Titanium Wings, Gloss Burl-Walnut Console, Triple Wheels & Amber Graphic LCD!)
+        {
+            Model_VirtuosoVL1, "Virtuoso VL1", "VL1 ACOUSTIC", "VIRTUAL ACOUSTIC PHYSICAL-MODELING WAVEGUIDE SYNTH",
+            8, 0.04f, 0.02f, 0.08f, 0.22f, 0.34f, 0.0f, 0.16f,
+            0xFF432114u, 0xFF220F08u, 0xFF33180Eu, 0xFF9C9284u, 0xFF5C5348u,
+            0xFFF0B44Cu, 0xFFA66CE8u, 0xFFF4EDE4u, 0xFFC2B2A2u, false, false
+        },
+        // 20: Colossus 55 (1973 Moog System 55 inspired — Two-Tier American Walnut Modular Cabinet, 921 VCOs, CP3A, 904A/B/C, 914 FFB & 960 Seq!)
+        {
+            Model_Colossus55, "Colossus 55", "SYSTEM 55 MOD", "1973 MODULAR 921-VCO + 904-LADDER + 914-FFB + 960-SEQ",
+            6, 0.22f, 0.28f, 0.42f, 0.24f, 0.14f, 0.0f, -0.04f,
+            0xFF1A1B1Eu, 0xFF0E0F11u, 0xFF151619u, 0xFF936234u, 0xFF462A12u,
+            0xFFF0E6D4u, 0xFFE83A2Eu, 0xFFF2EFEAu, 0xFFA8A49Cu, false, false
+        },
+        // 21: Cobalt 2.2 (1982 PPG Wave 2.2 inspired — Electric German Cobalt-Blue Steel Panel, Dual 8-Bit 64-Wave Oscillators & Analog SSM2044 24dB LPF!)
+        {
+            Model_Cobalt22, "Cobalt 2.2", "WAVE 2.2 HYBRID", "8-VOICE 8-BIT WAVETABLE + ANALOG SSM2044 24dB SYNTH",
+            8, 0.10f, 0.12f, 0.22f, 0.32f, 0.24f, 0.0f, 0.14f,
+            0xFF1548A8u, 0xFF0A286Eu, 0xFF0F3586u, 0xFF262A32u, 0xFF0E1014u,
+            0xFFFFFFFFu, 0xFF68C8FFu, 0xFFF6F9FFu, 0xFFAEC6F0u, true, false
         }
     }};
 
@@ -181,42 +209,42 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
 
     switch (modelIndex)
     {
-        case Model_OracleV: // Prophet-5 warm analog poly brass/keys
+        case Model_OracleV: // Prophet-5 warm analog poly brass/keys (authentic 5-voice dry Rev 3/4 — NO built-in chorus!)
             p = {
                 {"synth_model", 1.0f}, {"poly_mode", 0.0f}, {"vintage_drift", 0.32f},
-                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 1.0f}, {"osca_level", 0.72f},
-                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.96f}, {"oscb_fine", 7.0f}, {"oscb_level", 0.56f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 1.0f}, {"osca_level", 0.74f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.96f}, {"oscb_fine", 7.0f}, {"oscb_level", 0.58f},
                 {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 1650.0f}, {"flt_res", 0.22f}, {"flt_drive", 0.10f}, {"flt_fat", 0.32f}, {"flt_keytrack", 0.55f},
                 {"env1_attack", 0.014f}, {"env1_decay", 0.75f}, {"env1_sustain", 0.78f}, {"env1_release", 0.55f},
                 {"env2_attack", 0.018f}, {"env2_decay", 0.55f}, {"env2_sustain", 0.28f}, {"env2_release", 0.45f},
                 {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.42f},
                 {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.22f},
-                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.16f},
-                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.68f}, {"fx_reverb_mix", 0.22f}
+                {"fx_chorus_on", 0.0f}, {"fx_chorus_mix", 0.16f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.66f}, {"fx_reverb_mix", 0.20f}
             };
             break;
 
-        case Model_Helios8: // Jupiter-8 lush 8-voice Japanese dual-VCO stereo poly
+        case Model_Helios8: // Jupiter-8 lush 8-voice Japanese dual-VCO stereo poly (authentic 2 VCOs/voice + HPF, NO BBD chorus!)
             p = {
                 {"synth_model", 2.0f}, {"poly_mode", 0.0f}, {"vintage_drift", 0.20f},
-                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 2.0f}, {"osca_detune", 0.18f}, {"osca_width", 0.75f}, {"osca_level", 0.70f},
-                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.66f}, {"oscb_oct", 1.0f}, {"oscb_fine", -6.0f}, {"oscb_level", 0.44f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 1.0f}, {"osca_detune", 0.18f}, {"osca_width", 0.75f}, {"osca_level", 0.74f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.66f}, {"oscb_oct", 1.0f}, {"oscb_fine", -7.0f}, {"oscb_level", 0.56f},
                 {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 2400.0f}, {"flt_res", 0.18f}, {"flt_keytrack", 0.50f},
                 {"flt2_on", 1.0f}, {"flt2_mode", 2.0f}, {"flt2_cutoff", 140.0f}, {"flt2_res", 0.05f},
                 {"env1_attack", 0.08f}, {"env1_decay", 1.10f}, {"env1_sustain", 0.82f}, {"env1_release", 0.95f},
                 {"env2_attack", 0.12f}, {"env2_decay", 0.85f}, {"env2_sustain", 0.35f}, {"env2_release", 0.75f},
                 {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.38f},
                 {"mod2_src", 4.0f}, {"mod2_dst", 2.0f}, {"mod2_amt", 0.20f},
-                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.28f},
-                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.78f}, {"fx_reverb_mix", 0.28f}
+                {"fx_chorus_on", 0.0f}, {"fx_chorus_mix", 0.24f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.76f}, {"fx_reverb_mix", 0.24f}
             };
             break;
 
-        case Model_Solstice80: // Yamaha CS-80 Blade Runner expressive dual-filter brass/pad
+        case Model_Solstice80: // Yamaha CS-80 Blade Runner expressive dual-channel (Ch I + Ch II) IG00156 dual-12dB brass/pad
             p = {
                 {"synth_model", 3.0f}, {"poly_mode", 0.0f}, {"vintage_drift", 0.36f}, {"mpe_enabled", 1.0f},
-                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.68f}, {"osca_unison", 3.0f}, {"osca_detune", 0.24f}, {"osca_width", 0.85f}, {"osca_level", 0.68f},
-                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.92f}, {"oscb_warp_mode", 4.0f}, {"oscb_warp_amt", 0.32f}, {"oscb_fine", 8.0f}, {"oscb_level", 0.48f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.68f}, {"osca_unison", 1.0f}, {"osca_detune", 0.24f}, {"osca_width", 0.85f}, {"osca_level", 0.74f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.92f}, {"oscb_warp_mode", 4.0f}, {"oscb_warp_amt", 0.32f}, {"oscb_fine", 10.0f}, {"oscb_level", 0.62f},
                 {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 920.0f}, {"flt_res", 0.26f}, {"flt_fat", 0.30f}, {"flt_keytrack", 0.45f},
                 {"flt2_on", 1.0f}, {"flt2_mode", 2.0f}, {"flt2_cutoff", 180.0f}, {"flt2_res", 0.18f},
                 {"env1_attack", 0.28f}, {"env1_decay", 1.40f}, {"env1_sustain", 0.85f}, {"env1_release", 1.85f},
@@ -224,8 +252,8 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
                 {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.54f},
                 {"mod2_src", 13.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.42f},
                 {"mod3_src", 7.0f}, {"mod3_dst", 11.0f}, {"mod3_amt", 0.26f},
-                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.26f},
-                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.92f}, {"fx_reverb_damp", 0.28f}, {"fx_reverb_mix", 0.44f}
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.28f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.92f}, {"fx_reverb_damp", 0.28f}, {"fx_reverb_mix", 0.42f}
             };
             break;
 
@@ -246,18 +274,18 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
             };
             break;
 
-        case Model_TitanXa: // Oberheim OB-Xa wide stadium brass poly
+        case Model_TitanXa: // Oberheim OB-Xa wide stadium brass poly (authentic 2 VCOs/voice + per-voice stereo pan, NO chorus!)
             p = {
                 {"synth_model", 5.0f}, {"poly_mode", 0.0f}, {"vintage_drift", 0.26f},
-                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 2.0f}, {"osca_detune", 0.22f}, {"osca_width", 0.85f}, {"osca_level", 0.72f},
-                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.66f}, {"oscb_fine", 9.0f}, {"oscb_level", 0.66f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_unison", 1.0f}, {"osca_detune", 0.22f}, {"osca_width", 0.85f}, {"osca_level", 0.76f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 0.66f}, {"oscb_fine", 9.0f}, {"oscb_level", 0.70f},
                 {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 1850.0f}, {"flt_res", 0.22f}, {"flt_fat", 0.38f}, {"flt_keytrack", 0.45f},
                 {"env1_attack", 0.012f}, {"env1_decay", 0.55f}, {"env1_sustain", 0.85f}, {"env1_release", 0.48f},
                 {"env2_attack", 0.025f}, {"env2_decay", 0.45f}, {"env2_sustain", 0.42f}, {"env2_release", 0.40f},
                 {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.45f},
                 {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.24f},
-                {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.22f},
-                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.72f}, {"fx_reverb_mix", 0.24f}
+                {"fx_chorus_on", 0.0f}, {"fx_chorus_mix", 0.20f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.72f}, {"fx_reverb_mix", 0.22f}
             };
             break;
 
@@ -291,30 +319,30 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
             };
             break;
 
-        case Model_Viper20: // Korg MS-20 screaming dual HPF+LPF semi-modular mono
+        case Model_Viper20: // Korg MS-20 screaming dual 12dB Korg-35 HPF+LPF semi-modular mono (pure Korg-35 diode scream, no digital dist!)
             p = {
                 {"synth_model", 8.0f}, {"poly_mode", 1.0f}, {"glide_time", 0.05f}, {"vintage_drift", 0.22f},
-                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_oct", -1.0f}, {"osca_level", 0.76f},
-                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 1.0f}, {"oscb_oct", 0.0f}, {"oscb_semi", 0.0f}, {"oscb_fine", 10.0f}, {"oscb_level", 0.58f},
-                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 1150.0f}, {"flt_res", 0.54f}, {"flt_drive", 0.34f}, {"flt_fat", 0.24f},
-                {"flt2_on", 1.0f}, {"flt2_mode", 2.0f}, {"flt2_cutoff", 78.0f}, {"flt2_res", 0.52f}, {"flt2_drive", 0.22f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_oct", -1.0f}, {"osca_level", 0.78f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt_pos", 1.0f}, {"oscb_oct", 0.0f}, {"oscb_semi", 0.0f}, {"oscb_fine", 10.0f}, {"oscb_level", 0.60f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 1150.0f}, {"flt_res", 0.56f}, {"flt_drive", 0.44f}, {"flt_fat", 0.24f},
+                {"flt2_on", 1.0f}, {"flt2_mode", 2.0f}, {"flt2_cutoff", 78.0f}, {"flt2_res", 0.52f}, {"flt2_drive", 0.26f},
                 {"env1_attack", 0.003f}, {"env1_decay", 0.42f}, {"env1_sustain", 0.72f}, {"env1_release", 0.18f},
                 {"env2_attack", 0.002f}, {"env2_decay", 0.24f}, {"env2_sustain", 0.14f}, {"env2_release", 0.16f},
                 {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.52f},
-                {"fx_dist_on", 1.0f}, {"fx_dist_type", 2.0f}, {"fx_dist_drive", 0.28f}, {"fx_dist_mix", 0.32f}
+                {"fx_dist_on", 0.0f}, {"fx_dist_type", 2.0f}, {"fx_dist_drive", 0.24f}, {"fx_dist_mix", 0.0f}
             };
             break;
 
-        case Model_Acidline303: // Roland TB-303 squelchy diode-ladder acid bassline
+        case Model_Acidline303: // Roland TB-303 squelchy 18dB diode-ladder acid bassline
             p = {
                 {"synth_model", 9.0f}, {"poly_mode", 2.0f}, {"glide_time", 0.14f}, {"vintage_drift", 0.08f},
                 {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.66f}, {"osca_oct", -1.0f}, {"osca_rand_phase", 0.0f}, {"osca_level", 0.80f},
-                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 260.0f}, {"flt_res", 0.68f}, {"flt_drive", 0.32f}, {"flt_fat", 0.30f}, {"flt_keytrack", 0.30f},
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 260.0f}, {"flt_res", 0.68f}, {"flt_drive", 0.34f}, {"flt_fat", 0.30f}, {"flt_keytrack", 0.30f},
                 {"env1_attack", 0.002f}, {"env1_decay", 0.28f}, {"env1_sustain", 0.15f}, {"env1_release", 0.09f},
                 {"env2_attack", 0.002f}, {"env2_decay", 0.22f}, {"env2_sustain", 0.02f}, {"env2_release", 0.08f},
                 {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.72f},
                 {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.34f},
-                {"fx_dist_on", 1.0f}, {"fx_dist_type", 2.0f}, {"fx_dist_drive", 0.34f}, {"fx_dist_mix", 0.36f}
+                {"fx_dist_on", 1.0f}, {"fx_dist_type", 2.0f}, {"fx_dist_drive", 0.30f}, {"fx_dist_mix", 0.22f}
             };
             break;
 
@@ -488,6 +516,117 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
             };
             break;
 
+        case Model_MeridianM1: // Korg M1 (1988) — Iconic I00 "Universe" (Double-Mode Voice Choir + Lore Shimmer + 12dB VDF + Hall!)
+            p = {
+                {"synth_model", 18.0f}, {"poly_mode", 0.0f}, {"vintage_drift", 0.02f},
+                {"osca_on", 1.0f}, {"osca_engine", 4.0f}, {"osca_wt", 2.0f}, // OSC 1: 2 = UNIVERSE CHOIR!
+                {"osca_wt_pos", 0.64f},   // PCM Attack / Chiff Presence
+                {"osca_warp_amt", 0.14f}, // Pitch Attack Snap EG
+                {"osca_blend", 0.46f},    // OSC 1 <-> OSC 2 Double Mix (0=Single, 0.5=50/50 Double!)
+                {"osca_detune", 0.32f},   // Lush 1988 Double-Mode Stereo Detune
+                {"osca_level", 0.88f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 4.0f}, {"oscb_wt", 3.0f}, // OSC 2: 3 = LORE / BELL SHIMMER!
+                {"oscb_warp_amt", 0.28f}, // OSC 2 Start Delay (0..250 ms — classic M1 Universe staggered choir bloom!)
+                {"oscb_semi", 12.0f},     // OSC 2 Octave Interval (+12 st shimmer!)
+                {"oscb_level", 0.78f},
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 3800.0f}, {"flt_res", 0.06f}, // Authentic 12dB Digital VDF!
+                {"flt_drive", 0.24f},     // 1988 Burr-Brown PCM54HP 16-bit/32kHz DAC Punch & Presence!
+                {"flt_keytrack", 0.55f},
+                {"env1_attack", 0.16f},  {"env1_decay", 1.90f}, {"env1_sustain", 0.84f}, {"env1_release", 1.65f}, // VDA
+                {"env2_attack", 0.24f},  {"env2_decay", 1.50f}, {"env2_sustain", 0.45f}, {"env2_release", 1.25f}, // VDF EG
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 4.6f}, // Pitch/VDF MG
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.36f}, // VDF EG Intensity!
+                {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.22f}, // Velocity -> VDF Brightness!
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.46f}, {"fx_chorus_depth", 0.48f}, {"fx_chorus_mix", 0.34f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.88f}, {"fx_reverb_damp", 0.32f}, {"fx_reverb_mix", 0.40f},
+                {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.50f}, {"fx_delay_fb", 0.32f}, {"fx_delay_mix", 0.20f}
+            };
+            break;
+
+        case Model_VirtuosoVL1: // Yamaha VL1 (1994) — Iconic Virtual Acoustic Breathy Tenor Saxophone (Conical Single-Reed Waveguide!)
+            p = {
+                {"synth_model", 19.0f}, {"poly_mode", 2.0f}, {"glide_time", 0.045f}, {"vintage_drift", 0.06f},
+                {"osca_on", 1.0f}, {"osca_engine", 3.0f}, {"osca_wt", 0.0f}, // 0 = BREATHY TENOR SAX!
+                {"osca_wt_pos", 0.68f},   // CS1: Breath Pressure / Bow Velocity
+                {"osca_warp_amt", 0.52f}, // CS2: Embouchure (Reed Stiffness / Lip Tension / Jet Offset / Bow Pressure)
+                {"osca_blend", 0.46f},    // Bore Damping / Wall Absorption (0=dark warm wood -> 1=bright open brass!)
+                {"osca_detune", 0.50f},   // Instrument Body Size / Formant Scale (0.5=neutral)
+                {"osca_level", 0.90f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 3.0f},
+                {"oscb_wt_pos", 0.14f},   // Growl (28 Hz throat-flutter modulation!)
+                {"oscb_warp_amt", 0.28f}, // Breath / Rosin Air Turbulence
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 2600.0f}, {"flt_res", 0.32f}, // Throat / Body Formant!
+                {"flt_drive", 0.22f},     // Scream / Overblow Nonlinearity!
+                {"flt_keytrack", 0.35f},
+                {"env1_attack", 0.042f}, {"env1_decay", 0.55f}, {"env1_sustain", 0.88f}, {"env1_release", 0.26f}, // Acoustic Amp
+                {"env2_attack", 0.055f}, {"env2_decay", 0.45f}, {"env2_sustain", 0.72f}, {"env2_release", 0.20f}, // Breath Contour!
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 5.2f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.24f}, // Breath Env -> Throat Formant
+                {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.28f}, // Velocity -> Breath Brightness
+                {"fx_chorus_on", 0.0f}, {"fx_chorus_mix", 0.16f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.76f}, {"fx_reverb_damp", 0.38f}, {"fx_reverb_mix", 0.30f},
+                {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.25f}, {"fx_delay_time_r", 0.375f}, {"fx_delay_fb", 0.28f}, {"fx_delay_mix", 0.18f}
+            };
+            break;
+
+        case Model_Colossus55: // 1973 Moog System 55 — Monumental 3x 921B VCO + CP3A + 904A/B/C Ladder + 914 12-Band Fixed Filter Bank + 960 Seq!
+            p = {
+                {"synth_model", 20.0f}, {"poly_mode", 1.0f}, {"glide_time", 0.032f}, {"vintage_drift", 0.22f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt", 1.0f}, // 921B Combo: 0=Triple Saw, 1=Saw+Sq+Sub, 2=Pulse+Tri+Saw, 3=Hollow Tri/Sine
+                {"osca_wt_pos", 0.50f},   // 921B Pulse Width / Harmonic Symmetry
+                {"osca_warp_amt", 0.22f}, // 921A Clamping / Hard-Sync Punch!
+                {"osca_detune", 0.24f},   // 921B Triple-VCO Analog Detune
+                {"osca_blend", 0.34f},    // 914 Fixed Filter Bank Wet/Dry Depth
+                {"osca_level", 0.88f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 0.0f}, {"oscb_wt", 1.0f}, // 914 FFB Profile (0=Bypass, 1=Carlos Cello..7=Deep Sub)
+                {"oscb_wt_pos", 0.50f},   // 914 FFB Spectral Tilt (125Hz <-> 5.6kHz)
+                {"oscb_warp_amt", 0.08f}, // 921B #3 -> VCO1/904A Audio-Rate Modular FM!
+                {"oscb_semi", 0.0f}, {"oscb_level", 0.72f},
+                {"sub_on", 1.0f}, {"sub_shape", 2.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.62f}, // 921B #3 Sub / Bass!
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, // 904C Filter Coupler: 0=904A LP, 1=Series BP, 2=Parallel Notch, 3=904B HP
+                {"flt_cutoff", 1380.0f}, {"flt_res", 0.28f}, // 904A 24dB Ladder LPF
+                {"flt_drive", 0.42f},     // CP3A Discrete Transistor Mixer Asymmetrical Overdrive!
+                {"flt_fat", 0.46f}, {"flt_keytrack", 0.45f},
+                {"flt2_on", 1.0f}, {"flt2_mode", 3.0f}, {"flt2_cutoff", 85.0f}, {"flt2_res", 0.12f}, // 904B 24dB HPF
+                {"env1_attack", 0.004f}, {"env1_decay", 0.65f}, {"env1_sustain", 0.82f}, {"env1_release", 0.32f}, // 911 EG1 -> 902 VCA
+                {"env2_attack", 0.008f}, {"env2_decay", 0.58f}, {"env2_sustain", 0.28f}, {"env2_release", 0.38f}, // 911 EG2 -> 904A/B VCF
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 4.6f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.52f}, // 911 EG2 -> 904A/B Cutoff Contour!
+                {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.24f}, // Velocity -> 904A Brightness
+                {"fx_chorus_on", 0.0f}, {"fx_chorus_mix", 0.18f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.78f}, {"fx_reverb_damp", 0.36f}, {"fx_reverb_mix", 0.26f},
+                {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.25f}, {"fx_delay_fb", 0.36f}, {"fx_delay_mix", 0.24f}
+            };
+            break;
+
+        case Model_Cobalt22: // 1982 PPG Wave 2.2 — Iconic German 8-Bit 64-Wave Glass Choir + Liquid Analog SSM2044 24dB Lowpass!
+            p = {
+                {"synth_model", 21.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.0f}, {"vintage_drift", 0.12f},
+                {"osca_on", 1.0f}, {"osca_engine", 1.0f}, {"osca_wt", 1.0f}, // WT 01 = GLASS CHOIR (0..7 PPG Wavetables!)
+                {"osca_wt_pos", 0.28f},   // Starting Wave Position (0..63)
+                {"osca_warp_amt", 0.56f}, // Waves Env (ENV2 -> Wavetable Scan Depth!)
+                {"osca_detune", 0.28f},   // Dual-Osc Analog Stereo Detune
+                {"osca_blend", 0.35f},    // LFO 1 -> Wavetable Sweep Depth!
+                {"osca_level", 0.88f},
+                {"oscb_on", 1.0f}, {"oscb_engine", 1.0f}, {"oscb_wt", 1.0f},
+                {"oscb_semi", 12.0f},     // OSC B Octave Shimmer (+12 st, or 0 / +7)
+                {"oscb_level", 0.56f},
+                {"oscb_warp_amt", 0.52f}, // TRUE PPG 8-Bit Stepped Quantization & Digital Sparkle!
+                {"sub_on", 0.0f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.0f}, // Authentic dual-osc PPG Wave 2.2!
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 2950.0f}, {"flt_res", 0.26f}, // Analog SSM2044 24dB LPF!
+                {"flt_drive", 0.24f},     // Warm SSM2044 +/-5V Analog OTA Drive
+                {"flt_fat", 0.30f}, {"flt_keytrack", 0.52f}, // KF Keyfollow!
+                {"env1_attack", 0.095f}, {"env1_decay", 1.40f}, {"env1_sustain", 0.84f}, {"env1_release", 1.25f}, // VCA Env
+                {"env2_attack", 0.140f}, {"env2_decay", 1.65f}, {"env2_sustain", 0.42f}, {"env2_release", 1.10f}, // VCF + Waves Env!
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 0.62f},
+                {"mod1_src", 2.0f}, {"mod1_dst", 11.0f}, {"mod1_amt", 0.44f}, // VCF Env -> SSM2044 Cutoff!
+                {"mod2_src", 7.0f}, {"mod2_dst", 11.0f}, {"mod2_amt", 0.22f}, // Velocity -> SSM2044 Brightness
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.42f}, {"fx_chorus_depth", 0.46f}, {"fx_chorus_mix", 0.34f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_damp", 0.32f}, {"fx_reverb_mix", 0.36f},
+                {"fx_delay_on", 0.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.50f}, {"fx_delay_fb", 0.36f}, {"fx_delay_mix", 0.22f}
+            };
+            break;
+
         case Model_LarusDefault:
         default:
             p = {
@@ -616,6 +755,121 @@ inline void getFairlight32Harmonics(int voiceIdx, float time01, std::array<float
             }
         }
         outH[static_cast<size_t>(i)] = juce::jlimit(0.0f, 1.0f, amp);
+    }
+}
+
+// Shared 1973 Moog 914 Fixed Filter Bank (12 Authentic Half-Octave Resonant Bandpass Frequencies: 125 Hz .. 5.6 kHz)!
+// Used identically by BOTH the real-time 12-band ZDF SVF DSP bank AND the 914 FFB module panel UI!
+inline constexpr float kMoog914BandHz[12] = {
+    125.0f, 175.0f, 250.0f, 350.0f, 500.0f, 700.0f,
+    1000.0f, 1400.0f, 2000.0f, 2800.0f, 4000.0f, 5600.0f
+};
+
+inline void getMoog914BandGains(int profileIdx, float tilt01, std::array<float, 12>& outGains) noexcept
+{
+    static constexpr float kProfiles[8][12] = {
+        // 0: FLAT / DIRECT (All bands balanced)
+        { 0.78f, 0.78f, 0.78f, 0.78f, 0.78f, 0.78f, 0.78f, 0.78f, 0.78f, 0.78f, 0.78f, 0.78f },
+        // 1: CARLOS CELLO (Switched-On Bach wooden string body formants @ 175/350/700/2000 Hz!)
+        { 0.92f, 1.28f, 0.86f, 1.32f, 0.72f, 1.18f, 0.65f, 0.88f, 1.12f, 0.74f, 0.56f, 0.42f },
+        // 2: BERLIN PULSE (Tangerine Dream / Klaus Schulze rhythmic sequence cut @ 250/1k/2.8k Hz!)
+        { 0.95f, 0.62f, 1.24f, 0.54f, 0.88f, 0.58f, 1.34f, 0.66f, 0.92f, 1.30f, 0.82f, 0.68f },
+        // 3: VOCAL FORMANT (Choir / Clockwork Orange singing formants @ 500/1.4k/2.8k Hz!)
+        { 0.45f, 0.55f, 0.78f, 1.05f, 1.38f, 0.85f, 0.52f, 1.35f, 0.78f, 1.28f, 0.55f, 0.40f },
+        // 4: EMERSON BRASS (Monumental progressive-rock modular horn @ 350/1k/2k/4k Hz!)
+        { 0.84f, 0.92f, 1.04f, 1.28f, 0.88f, 1.08f, 1.32f, 1.14f, 1.28f, 1.02f, 1.22f, 0.88f },
+        // 5: HOLLOW WOOD (Odd-band comb sculpture @ 125/500/2000/5600 Hz — spooky modular resonance!)
+        { 1.30f, 0.26f, 0.44f, 0.30f, 1.36f, 0.28f, 0.46f, 0.32f, 1.34f, 0.28f, 0.48f, 1.18f },
+        // 6: COSMIC SHIMMER (Deep 125 Hz sub foundation + airy 1.4k..5.6k Hz halo!)
+        { 1.22f, 0.72f, 0.42f, 0.38f, 0.52f, 0.74f, 0.98f, 1.26f, 1.32f, 1.36f, 1.30f, 1.24f },
+        // 7: DEEP SUB WALL (Massive 125/175/250 Hz Moog bass chest + smooth 1.4k presence!)
+        { 1.40f, 1.34f, 1.22f, 0.86f, 0.64f, 0.52f, 0.68f, 0.96f, 0.62f, 0.44f, 0.32f, 0.24f }
+    };
+
+    const int p = juce::jlimit(0, 7, profileIdx);
+    const float t = (juce::jlimit(0.0f, 1.0f, tilt01) - 0.5f) * 2.0f; // -1 (dark/low) .. +1 (bright/high)
+    for (int i = 0; i < 12; ++i)
+    {
+        const float pos = (static_cast<float>(i) / 11.0f) * 2.0f - 1.0f; // -1..+1 across 125Hz..5.6kHz
+        const float tiltGain = std::pow(2.0f, pos * t * 0.68f);
+        outGains[static_cast<size_t>(i)] = juce::jlimit(0.10f, 1.60f, kProfiles[p][i] * tiltGain);
+    }
+}
+
+// Shared 1982 PPG Wave 2.2 8-Bit 64-Wave Wavetable Harmonic Profiles (used by BOTH DSP & Cobalt 2.2 LCD Waveform Scope!)
+inline void getCobalt22WaveHarmonics(int wtIdx, float pos01, std::array<float, 16>& outH) noexcept
+{
+    const int wt = juce::jlimit(0, 7, wtIdx);
+    const float t = juce::jlimit(0.0f, 1.0f, pos01);
+    for (int i = 0; i < 16; ++i)
+    {
+        const float k = static_cast<float>(i + 1);
+        float a = 0.0f;
+        switch (wt)
+        {
+            case 0: // WT 00: PPG RESONANT SWEEP (Sine -> sweeping resonant digital peak across harmonics 2..14!)
+            {
+                const float pk = 1.5f + t * 11.5f;
+                const float res = std::exp(-0.22f * (k - pk) * (k - pk));
+                a = (i == 0 ? 0.92f : (0.18f * t / std::pow(k, 0.7f))) + 0.85f * res;
+                break;
+            }
+            case 1: // WT 01: GLASS CHOIR (Iconic ethereal metallic PPG vocal choir morphing Aah -> Icy Shimmer!)
+            {
+                const float f1 = 2.4f + 1.2f * t;
+                const float f2 = 6.0f + 4.8f * t;
+                const float g1 = 0.82f * std::exp(-0.42f * (k - f1) * (k - f1));
+                const float g2 = 0.68f * std::exp(-0.18f * (k - f2) * (k - f2));
+                const float bell = (i == 6 || i == 9 || i == 13) ? (0.34f * t) : 0.0f;
+                a = (i == 0 ? 0.96f : 0.0f) + g1 + g2 + bell;
+                break;
+            }
+            case 2: // WT 02: METALLIC BELL (Glassy German 8-bit FM-like steel chime & tubular harmonics!)
+            {
+                const bool chime = (i == 0 || i == 2 || i == 5 || i == 8 || i == 11 || i == 14);
+                const float shimmer = 0.25f + 0.75f * t;
+                a = (i == 0 ? 0.90f : (chime ? (0.85f * shimmer / std::pow(k, 0.45f)) : (0.08f * t / k)));
+                break;
+            }
+            case 3: // WT 03: ANALOG BRASS (Bold hybrid PPG saw-brass harmonic sweep!)
+            {
+                const float cutoffH = 2.0f + t * 13.0f;
+                const float roll = 1.0f / (1.0f + std::pow(k / cutoffH, 2.6f));
+                a = (1.0f / std::pow(k, 0.68f)) * roll * (i == 1 ? 1.15f : 1.0f);
+                break;
+            }
+            case 4: // WT 04: PPG STRINGS (Icy-warm 80s synth-pop shimmering digital string ensemble!)
+            {
+                const float comb = 0.68f + 0.32f * std::cos(k * 0.95f + t * 4.2f);
+                a = (1.0f / std::pow(k, 0.76f)) * comb * (0.38f + 0.62f * t);
+                if (i == 0) a = 0.96f;
+                break;
+            }
+            case 5: // WT 05: DIGITAL ORGAN (Hollow reed/drawbar digital pipe organ!)
+            {
+                const bool draw = (i == 0 || i == 1 || i == 2 || i == 3 || i == 5 || i == 7 || i == 11 || i == 15);
+                a = draw ? (0.90f / std::pow(k, 0.55f) * (i < 3 ? 1.0f : (0.20f + 0.80f * t))) : (0.04f * t);
+                break;
+            }
+            case 6: // WT 06: SLAP / CLAV (Funky metallic PPG clavinet & crisp bass pop!)
+            {
+                const bool odd = ((i & 1) == 0);
+                const float bite = std::exp(-0.14f * (k - (4.0f + 6.0f * t)) * (k - (4.0f + 6.0f * t)));
+                a = (odd ? 0.76f : 0.42f) / std::pow(k, 0.62f) + 0.55f * bite * t;
+                break;
+            }
+            case 7: // WT 07: FORMANT VOX (Sweeping Ooh -> Aah -> Eeh vocal wavetable!)
+            default:
+            {
+                const float f1 = 2.0f + 2.8f * t;
+                const float f2 = 4.5f + 8.5f * t;
+                a = (i == 0 ? 0.88f : 0.0f)
+                  + 0.90f * std::exp(-0.50f * (k - f1) * (k - f1))
+                  + 0.75f * std::exp(-0.22f * (k - f2) * (k - f2));
+                break;
+            }
+        }
+        outH[static_cast<size_t>(i)] = juce::jlimit(0.0f, 1.0f, a);
     }
 }
 

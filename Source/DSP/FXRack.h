@@ -18,7 +18,7 @@ public:
     void prepare(double sampleRate)
     {
         sr = static_cast<float>(std::max(8000.0, sampleRate));
-        const float srScale = juce::jlimit(0.5f, 2.5f, sr / 44100.0f);
+        const float srScale = juce::jlimit(0.5f, 5.0f, sr / 44100.0f);
 
         auto nextPow2 = [](int v) -> int
         {
@@ -288,7 +288,7 @@ public:
     void prepare(double sampleRate, int maxBlockSize)
     {
         sr = static_cast<float>(std::max(8000.0, sampleRate));
-        const float srScale = juce::jlimit(0.5f, 2.5f, sr / 44100.0f);
+        const float srScale = juce::jlimit(0.5f, 5.0f, sr / 44100.0f);
 
         // 2x OS Distortion state
         distPrevL = distPrevR = distToneL = distToneR = 0.0f;
@@ -352,8 +352,10 @@ public:
         shimmerInL.assign(static_cast<size_t>(std::max(256, maxBlockSize)), 0.0f);
         shimmerInR.assign(static_cast<size_t>(std::max(256, maxBlockSize)), 0.0f);
 
-        // Diffused Celestial Shimmer Reverb (+1 Oct Signalsmith Stretch + 3-Stage Allpass Halo)
+        // Diffused Celestial Shimmer Reverb (+1 Oct Signalsmith Stretch + 3-Stage Allpass Halo — scales cleanly up to 192 kHz!)
         shimmerBufSize = 16384;
+        const int minShimSamples = static_cast<int>(sr * 0.28f) + 256;
+        while (shimmerBufSize < minShimSamples) shimmerBufSize <<= 1;
         shimmerBufL.assign(static_cast<size_t>(shimmerBufSize), 0.0f);
         shimmerBufR.assign(static_cast<size_t>(shimmerBufSize), 0.0f);
         shimmerWrite = 0;
@@ -441,7 +443,7 @@ public:
             const float cabAlpha = (p.distType == 2) ? (1.0f - std::exp(-6.2831853f * 6200.0f / sr))
                                                      : (1.0f - std::exp(-6.2831853f * 9200.0f / sr));
             const float crushSteps = 32.0f - p.distDrive * 25.0f;
-            const float srDiv = 1.0f + p.distDrive * p.distDrive * 11.0f;
+            const float srDiv = std::max(1.0f, (sr / 44100.0f) * (1.0f + p.distDrive * p.distDrive * 11.0f));
 
             for (int i = 0; i < numSamples; ++i)
             {
@@ -726,7 +728,8 @@ public:
             const float targetDR = juce::jlimit(24.0f, static_cast<float>(delayBufSize - 24), p.delayTimeR * sr);
             if (delaySmoothL < 0.0f) { delaySmoothL = targetDL; delaySmoothR = targetDR; }
 
-            const float toneAlpha = 0.08f + 0.82f * p.delayTone * p.delayTone;
+            const float toneHz    = 700.0f + 13500.0f * p.delayTone * p.delayTone;
+            const float toneAlpha = 1.0f - std::exp(-6.2831853f * toneHz / sr);
             const float hpAlpha   = 1.0f - std::exp(-6.2831853f * 135.0f / sr);
             const float fb        = juce::jlimit(0.0f, 0.82f, p.delayFb);
             const float dryG      = 1.0f - p.delayMix * 0.32f;
@@ -788,7 +791,8 @@ public:
             const int mask = vhsBufSize - 1;
             const float wowInc   = 0.55f / sr;
             const float flutInc  = 6.20f / sr;
-            const float lpAlpha  = juce::jlimit(0.10f, 0.96f, 0.92f - p.vhsAge * 0.72f);
+            const float vhsCutHz = 14000.0f * std::pow(0.12f, juce::jlimit(0.0f, 1.0f, p.vhsAge));
+            const float lpAlpha  = 1.0f - std::exp(-6.2831853f * vhsCutHz / sr);
             const float bumpA    = 1.0f - std::exp(-6.2831853f * 165.0f / sr);
             const float drv      = 1.0f + p.vhsAge * 1.45f;
             const float invSqrtD = 1.0f / std::sqrt(drv);
@@ -894,7 +898,8 @@ public:
         {
             const int mask = shimmerBufSize - 1;
             const float fb = juce::jlimit(0.05f, 0.70f, 0.16f + p.shimmerAmt * 0.48f);
-            const float lpAlpha = juce::jlimit(0.08f, 0.88f, 0.14f + p.shimmerTone * 0.68f);
+            const float shimCutHz = 1100.0f + 11500.0f * p.shimmerTone * p.shimmerTone;
+            const float lpAlpha = 1.0f - std::exp(-6.2831853f * shimCutHz / sr);
             const float hpAlpha = 1.0f - std::exp(-6.2831853f * 220.0f / sr);
             static constexpr float kShimG[3] = { 0.62f, 0.58f, 0.54f };
             const int dTapL = juce::jlimit(64, shimmerBufSize - 8, static_cast<int>(sr * 0.17f));

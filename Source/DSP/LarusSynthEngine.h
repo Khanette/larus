@@ -74,6 +74,15 @@ struct SynthVoice
     float laRingPrevR = 0.0f;
     float laRingDcL = 0.0f;
     float laRingDcR = 0.0f;
+    // Dedicated Yamaha VL1 Virtual Acoustic Physical Waveguide State (zero extra heap allocations!)
+    int   vlWriteIdx = 0;
+    float vlStepPhase = 0.0f;
+    float vlPrevSample = 0.0f;
+    float vlCurrSample = 0.0f;
+    float vlJetState = 0.0f;
+    float vlApPrev = 0.0f;
+    float vlApState = 0.0f;
+    float vlAirLpHi = 0.0f;
 };
 
 class LarusSynthEngine
@@ -263,6 +272,11 @@ private:
     std::array<float, 16> mpeChanBend {};
     std::array<float, 16> mpeChanPressure {};
     std::array<float, 16> mpeChanSlide {};
+    std::array<int, 16> rpnMsb {};
+    std::array<int, 16> rpnLsb {};
+    bool hostMpeZoneActive = false;
+    float hostMpeMemberRangeSemis = 48.0f;
+    int lastChimeraChannel = 1;
     std::atomic<float> livePitchBend { 0.0f }; // Unified global/Ch 1 Pitch Wheel (-1..+1)
     std::atomic<float> liveModWheel  { 0.0f }; // Unified MIDI CC #1 + UI Mod Wheel (0..1)
     float modWheelSmooth = 0.0f;
@@ -451,6 +465,95 @@ private:
         }
     };
     PolysixBbdUnit polysixBbd;
+
+    // Dedicated 1973 Moog 914 Fixed Filter Bank (12 Half-Octave Resonant LC Bandpass Filters: 125 Hz .. 5.6 kHz + LP/HP Shelves!)
+    // Zero-alloc, 100% sample-rate invariant (44.1..192 kHz), runs on master modular bus just like the single hardware 914 module!
+    struct Moog914FixedFilterBank
+    {
+        float ic1L[12] {}, ic2L[12] {};
+        float ic1R[12] {}, ic2R[12] {};
+        float lp125L = 0.0f, lp125R = 0.0f;
+        float hp5600L = 0.0f, hp5600R = 0.0f;
+
+        void reset() noexcept
+        {
+            for (int b = 0; b < 12; ++b) ic1L[b] = ic2L[b] = ic1R[b] = ic2R[b] = 0.0f;
+            lp125L = lp125R = hp5600L = hp5600R = 0.0f;
+        }
+
+        void process(float* outL, float* outR, int numSamples, float sr, int profileIdx, float mix01, float tilt01) noexcept
+        {
+            const float wet = juce::jlimit(0.0f, 1.0f, mix01);
+            if (profileIdx <= 0 || wet < 0.004f || numSamples <= 0) return;
+
+            std::array<float, 12> gains {};
+            getMoog914BandGains(profileIdx, tilt01, gains);
+
+            const float invSr = 1.0f / std::max(8000.0f, sr);
+            constexpr float kDamp = 0.36f; // Authentic 1973 Moog 914 LC resonator Q ≈ 2.8!
+            float a1[12], a2[12], a3[12];
+            for (int b = 0; b < 12; ++b)
+            {
+                const float fc = std::min(kMoog914BandHz[b], 0.42f * sr);
+                const float g = std::tan(3.14159265f * fc * invSr);
+                a1[b] = 1.0f / (1.0f + g * (g + kDamp));
+                a2[b] = g * a1[b];
+                a3[b] = g * a2[b];
+            }
+            const float lpA = 1.0f - std::exp(-6.2831853f * 105.0f * invSr);
+            const float hpA = 1.0f - std::exp(-6.2831853f * 6200.0f * invSr);
+            const float lowShelfG  = gains[0] * 0.42f;
+            const float highShelfG = gains[11] * 0.36f;
+            const float dryG = 1.0f - wet;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float xL = outL[i];
+                const float xR = outR[i];
+                float sumL = 0.0f, sumR = 0.0f;
+
+                for (int b = 0; b < 12; ++b)
+                {
+                    const float v3L = xL - ic2L[b];
+                    const float v1L = a1[b] * ic1L[b] + a2[b] * v3L;
+                    const float v2L = ic2L[b] + a2[b] * ic1L[b] + a3[b] * v3L;
+                    ic1L[b] = 2.0f * v1L - ic1L[b];
+                    ic2L[b] = 2.0f * v2L - ic2L[b];
+                    sumL += (v1L * kDamp) * gains[static_cast<size_t>(b)];
+
+                    const float v3R = xR - ic2R[b];
+                    const float v1R = a1[b] * ic1R[b] + a2[b] * v3R;
+                    const float v2R = ic2R[b] + a2[b] * ic1R[b] + a3[b] * v3R;
+                    ic1R[b] = 2.0f * v1R - ic1R[b];
+                    ic2R[b] = 2.0f * v2R - ic2R[b];
+                    sumR += (v1R * kDamp) * gains[static_cast<size_t>(b)];
+                }
+
+                lp125L  += lpA * (xL - lp125L);
+                lp125R  += lpA * (xR - lp125R);
+                hp5600L += hpA * (xL - hp5600L);
+                hp5600R += hpA * (xR - hp5600R);
+                const float wL = (sumL * 0.46f) + lp125L * lowShelfG + (xL - hp5600L) * highShelfG;
+                const float wR = (sumR * 0.46f) + lp125R * lowShelfG + (xR - hp5600R) * highShelfG;
+
+                // Soft analog headroom guard so resonant 914 clusters never clip
+                auto softC = [](float v) noexcept -> float
+                {
+                    v = juce::jlimit(-2.85f, 2.85f, v);
+                    const float v2 = v * v;
+                    return v * (27.0f + v2) / (27.0f + 9.0f * v2);
+                };
+                outL[i] = xL * dryG + softC(wL * 1.12f) * wet;
+                outR[i] = xR * dryG + softC(wR * 1.12f) * wet;
+            }
+            for (int b = 0; b < 12; ++b)
+            {
+                if (!(ic2L[b] > -1e4f && ic2L[b] < 1e4f)) ic1L[b] = ic2L[b] = 0.0f;
+                if (!(ic2R[b] > -1e4f && ic2R[b] < 1e4f)) ic1R[b] = ic2R[b] = 0.0f;
+            }
+        }
+    };
+    Moog914FixedFilterBank moog914Ffb;
 };
 
 } // namespace larus

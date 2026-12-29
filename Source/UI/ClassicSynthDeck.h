@@ -61,6 +61,7 @@ public:
         slider.onValueChange = [this]() { repaint(); };
         slider.setAlpha(0.0f);
         addAndMakeVisible(slider);
+        setPaintingIsUnclipped(true);
 
         attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(apvts, paramId, slider);
         if (auto* p = apvts.getParameter(paramId))
@@ -97,7 +98,7 @@ class VintageHardwareSwitch : public juce::Component
 {
 public:
     enum SwitchStyle { RockerMoog = 0, ChicletRoland, ToggleMetal, ProphetButton, JupiterChiclet, Cs80ToneButton,
-                       ButtonTB303, ButtonSH101, SlideSH101, ButtonDx7Membrane, ButtonOrkRed };
+                       ButtonTB303, ButtonSH101, SlideSH101, ButtonDx7Membrane, ButtonOrkRed, ButtonRoundLed, ButtonCursorM1, ButtonPillVL1, ButtonPpgWhite };
 
     VintageHardwareSwitch(const juce::String& labelIn,
                           SwitchStyle styleIn,
@@ -110,16 +111,21 @@ public:
           textCol(textColIn), stateGetter(std::move(stateGetterIn)), onClick(std::move(onClickIn))
     {
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        setPaintingIsUnclipped(true);
     }
 
     void setLabelText(const juce::String& t) { labelText = t; repaint(); }
     void paint(juce::Graphics& g) override;
+    void mouseEnter(const juce::MouseEvent&) override { hovered = true; repaint(); }
+    void mouseExit(const juce::MouseEvent&) override  { hovered = false; pressed = false; repaint(); }
     void mouseDown(const juce::MouseEvent&) override
     {
+        pressed = true;
         if (onClick) onClick();
         if (auto* p = getParentComponent()) p->repaint();
         repaint();
     }
+    void mouseUp(const juce::MouseEvent&) override { pressed = false; repaint(); }
 
 private:
     juce::String labelText;
@@ -127,6 +133,8 @@ private:
     juce::Colour bodyCol, ledCol, textCol;
     std::function<bool()> stateGetter;
     std::function<void()> onClick;
+    bool hovered = false;
+    bool pressed = false;
 };
 
 // Photorealistic Yamaha CS-80 / Solstice 80 Expressive Touch Ribbon Controller with Metal End-Clamps & Amber LED Bar!
@@ -277,6 +285,57 @@ private:
     bool dragging = false;
 };
 
+// Photorealistic 1988 Korg M1 Recessed Oval 4-Way Vector Joystick (Left/Right = Spring Pitch Bend, Up = Mod/Vib, Down = VDF Sweep!)
+class MeridianM1Joystick : public juce::Component
+{
+public:
+    MeridianM1Joystick(LarusSynthEngine& engRef, juce::AudioProcessorValueTreeState& apvtsRef)
+        : engine(engRef), apvts(apvtsRef)
+    {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override { applyPos(e.position); }
+    void mouseUp(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
+
+private:
+    void applyPos(juce::Point<float> pt);
+    LarusSynthEngine& engine;
+    juce::AudioProcessorValueTreeState& apvts;
+    bool dragging = false;
+    float joyX = 0.0f; // -1..+1 pitch bend (spring-returns to 0!)
+    float joyY = 0.0f; // +1 = mod wheel, -1 = VDF sweep
+    float savedCutoffNorm = 0.5f;
+};
+
+// Photorealistic 1994 Yamaha VL1 Recessed Oval Triple-Wheel Bay (PITCH + MODULATION 1 + MODULATION 2 Breath!)
+class VirtuosoVL1Wheels : public juce::Component
+{
+public:
+    VirtuosoVL1Wheels(LarusSynthEngine& engRef, juce::AudioProcessorValueTreeState& apvtsRef)
+        : engine(engRef), apvts(apvtsRef)
+    {
+        setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+    }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent&) override;
+    void mouseDoubleClick(const juce::MouseEvent& e) override;
+
+private:
+    void applyWheelDrag(float curY);
+    LarusSynthEngine& engine;
+    juce::AudioProcessorValueTreeState& apvts;
+    int activeWheel = -1; // 0=PITCH, 1=MOD1, 2=MOD2(Breath)
+    float dragStartY = 0.0f;
+    float dragStartVal = 0.0f;
+};
+
 // Museum-Grade Photorealistic Desktop Hardware Deck for all 10 Legendary Classic Synth Emulations!
 class ClassicSynthDeck : public juce::Component
 {
@@ -290,6 +349,7 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
     void mouseDown(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
 
 private:
     struct ControlSlot
@@ -327,6 +387,11 @@ private:
     void drawClavier2Monitor(juce::Graphics& g, juce::Rectangle<float> mon);
     void drawLinear50Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
     void drawLinear50Schematics(juce::Graphics& g, juce::Rectangle<float> panel);
+    void drawMeridianM1Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
+    void drawVirtuosoVL1Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
+    void drawColossus914Bank(juce::Graphics& g, juce::Rectangle<float> bank);
+    void drawColossus960Sequencer(juce::Graphics& g, juce::Rectangle<float> seq);
+    void drawCobalt22Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
     void drawHelios8Lcd(juce::Graphics& g, juce::Rectangle<float> lcd);
 
     void addCtrl(const juce::String& paramId, const juce::String& lbl,
@@ -359,6 +424,7 @@ private:
     int juno60PatchNum = 11; // Live 2-digit red 7-segment Juno-60 MEMORY readout!
     int obXaProgIdx = 0;     // Active OB-Xa Programmer slot (0..7)!
     int hexa6ProgIdx = 0;    // Active Korg Polysix Programmer slot (0..7)!
+    int activePpcPad = -1;   // Active Nomad II ARP Odyssey PPC pad (-1=none, 0=Down, 1=Vib, 2=Up)
     int lastModelVMode = -1;
     int   lastDx7Alg  = -1;
     float lastDx7Fm   = -1.0f;
@@ -374,6 +440,8 @@ private:
     std::unique_ptr<ChimeraAnatomyCRT> anatomyCrt;
     std::unique_ptr<FairlightCrtMonitor> fairlightCrt;
     std::unique_ptr<Linear50Joystick> linear50Joy;
+    std::unique_ptr<MeridianM1Joystick> meridianM1Joy;
+    std::unique_ptr<VirtuosoVL1Wheels> virtuosoVL1Wheels;
     std::unique_ptr<juce::TextEditor> lyricsEdit;
     std::unique_ptr<juce::ComboBox> beatPresetBox;
     juce::Rectangle<float> acidStripBounds;
@@ -381,6 +449,14 @@ private:
     juce::Rectangle<float> clavierMonBounds;
     juce::Rectangle<float> linear50LcdBounds;
     juce::Rectangle<float> linear50StructBounds;
+    juce::Rectangle<float> meridianM1LcdBounds;
+    juce::Rectangle<float> virtuosoVL1LcdBounds;
+    juce::Rectangle<float> colossus914Bounds;
+    juce::Rectangle<float> colossus960Bounds;
+    juce::Rectangle<float> cobalt22LcdBounds;
+    int colossus960PatternIdx = 0;
+    int lastColossus960Step = -2;
+    int meridianM1ProgNum = 0; // Active M1 Program number shown in LCD (I00..I44)!
     juce::Rectangle<float> oracle5LedBounds;
     juce::Rectangle<float> helios8LcdBounds;
     juce::Rectangle<float> juno60LedBounds;

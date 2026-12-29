@@ -831,9 +831,10 @@ private:
         float delL = combBufL[static_cast<size_t>(r0)] + dFrac * (combBufL[static_cast<size_t>(r1)] - combBufL[static_cast<size_t>(r0)]);
         float delR = combBufR[static_cast<size_t>(r0)] + dFrac * (combBufR[static_cast<size_t>(r1)] - combBufR[static_cast<size_t>(r0)]);
 
-        // Warm 1-pole loop damping eliminates harsh high-frequency ringing
-        combLpL += 0.52f * (delL - combLpL);
-        combLpR += 0.52f * (delR - combLpR);
+        // Warm SR-invariant 1-pole loop damping eliminates harsh high-frequency ringing across 44.1..192 kHz
+        const float combDampAlpha = 1.0f - std::exp(-6.2831853f * 5500.0f / sr);
+        combLpL += combDampAlpha * (delL - combLpL);
+        combLpR += combDampAlpha * (delR - combLpR);
 
         float fb = 0.14f + 0.72f * res;
         float yL = fastTanh((inL + fb * combLpL) * (1.0f - 0.30f * fb));

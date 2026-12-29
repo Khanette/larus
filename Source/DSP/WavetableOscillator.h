@@ -87,6 +87,8 @@ public:
     }
 
     float getPrimaryPhase() const noexcept { return phases[0]; }
+    float* getDelayLinePtr() noexcept { return ksBuffer.size() == kMaxKsDelay ? ksBuffer.data() : nullptr; }
+    void clearDelayLine() noexcept { std::fill(ksBuffer.begin(), ksBuffer.end(), 0.0f); }
 
     void reset(int activeEngine, float randPhaseAmount, uint32_t& rngState, float freqHz = 261.63f, float sampleRate = 44100.0f, float velocity = 0.8f) noexcept
     {

@@ -136,6 +136,21 @@ else()
     message(WARNING "Larus: FST headers not found; building VST3 and Standalone only")
 endif()
 
+# Real Blender 4.3 Cycles OptiX Ray-Traced 3D Hardware Button & Control PNG Sprites (Arturia V-Collection Pipeline!)
+file(GLOB LARUS_BUTTON_PNGS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Assets/Buttons/*.png")
+juce_add_binary_data(LarusButtonAssets
+    HEADER_NAME "LarusButtonAssets.h"
+    NAMESPACE LarusBtnAssets
+    SOURCES ${LARUS_BUTTON_PNGS}
+)
+
+file(GLOB LARUS_HARDWARE_PNGS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Assets/Hardware/*.png")
+juce_add_binary_data(LarusHardwareAssets
+    HEADER_NAME "LarusHardwareAssets.h"
+    NAMESPACE LarusHwAssets
+    SOURCES ${LARUS_HARDWARE_PNGS}
+)
+
 juce_add_plugin(Larus
     COMPANY_NAME "Larus Audio"
     BUNDLE_ID "com.larusaudio.larus"
@@ -184,6 +199,8 @@ set(LARUS_CORE_SOURCES
     Source/UI/MainSynthPage.h
     Source/UI/ClassicSynthDeck.h
     Source/UI/ClassicSynthDeck.cpp
+    Source/UI/ArturiaButtonSprites.h
+    Source/UI/ArturiaHardwareSprites.h
     Source/UI/ArpChordPage.h
     Source/UI/FXRackPage.h
     Source/UI/ModMatrixPage.h
@@ -220,6 +237,8 @@ target_include_directories(Larus PRIVATE
 
 target_link_libraries(Larus
     PRIVATE
+        LarusButtonAssets
+        LarusHardwareAssets
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_dsp
@@ -316,6 +335,8 @@ target_include_directories(LarusTests PRIVATE
 )
 
 target_link_libraries(LarusTests PRIVATE
+    LarusButtonAssets
+    LarusHardwareAssets
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_dsp

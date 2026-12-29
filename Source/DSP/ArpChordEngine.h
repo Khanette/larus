@@ -266,6 +266,7 @@ public:
             auto msg = meta.getMessage();
             if (msg.isNoteOn())
             {
+                lastInputChannel = juce::jlimit(1, 16, msg.getChannel());
                 int note = quantizeToScale(msg.getNoteNumber(), scaleLock, scaleRoot);
                 bool wasEmpty = heldNotes.empty();
                 if (std::find(heldNotes.begin(), heldNotes.end(), note) == heldNotes.end())
@@ -284,7 +285,7 @@ public:
                 if (heldNotes.empty())
                 {
                     for (int n : activeOutputNotes)
-                        outMidi.addEvent(juce::MidiMessage::noteOff(1, n), meta.samplePosition);
+                        outMidi.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
                     activeOutputNotes.clear();
                     currentPlayStep.store(-1, std::memory_order_relaxed);
                 }
@@ -293,7 +294,7 @@ public:
             {
                 heldNotes.clear();
                 for (int n : activeOutputNotes)
-                    outMidi.addEvent(juce::MidiMessage::noteOff(1, n), meta.samplePosition);
+                    outMidi.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
                 activeOutputNotes.clear();
                 outMidi.addEvent(msg, meta.samplePosition);
                 currentPlayStep.store(-1, std::memory_order_relaxed);
@@ -324,7 +325,7 @@ public:
             if (!activeOutputNotes.empty() && samplesUntilGateOff <= 0.0)
             {
                 for (int n : activeOutputNotes)
-                    outMidi.addEvent(juce::MidiMessage::noteOff(1, n), pos);
+                    outMidi.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
                 activeOutputNotes.clear();
             }
 
@@ -332,7 +333,7 @@ public:
             {
                 // Turn off previous notes
                 for (int n : activeOutputNotes)
-                    outMidi.addEvent(juce::MidiMessage::noteOff(1, n), pos);
+                    outMidi.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
                 activeOutputNotes.clear();
 
                 int stepIdx = stepCounter % kNumSteps;
@@ -398,9 +399,9 @@ public:
                         float vel = juce::jlimit(0.10f, 1.0f, baseVel * (1.0f + randSigned() * humanize * 0.22f));
                         int offset = pos + static_cast<int>(ni) * strumStepSamples;
                         if (offset < numSamples)
-                            outMidi.addEvent(juce::MidiMessage::noteOn(1, n, vel), offset);
+                            outMidi.addEvent(juce::MidiMessage::noteOn(lastInputChannel, n, vel), offset);
                         else
-                            pendingStrumNotes.push_back({ 1, n, vel, offset - numSamples });
+                            pendingStrumNotes.push_back({ lastInputChannel, n, vel, offset - numSamples });
                         activeOutputNotes.push_back(n);
                     }
                 }
@@ -430,6 +431,7 @@ private:
     double sampleRate = 44100.0;
     std::vector<int> heldNotes;
     std::vector<int> activeOutputNotes;
+    int lastInputChannel = 1;
     float lastVelocity = 0.85f;
     int stepCounter = 0;
     double samplesUntilNextStep = 0.0;

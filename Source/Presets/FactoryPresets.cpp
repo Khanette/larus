@@ -1277,6 +1277,329 @@ const std::vector<PresetData>& FactoryPresets::getAll()
             list.push_back(p);
         }
 
+        // === MERIDIAN M1 (Korg M1 1988 AI Synthesis Music Workstation) SIGNATURE PRESETS (80..83) ===
+        // 80. Meridian M1: I00 Universe (Iconic Double-Mode Choir + Lore Shimmer Pad)
+        {
+            PresetData p;
+            p.name = "Meridian M1 00 Universe"; p.category = "Meridian M1";
+            p.description = "Legendary 1988 Korg M1 Program I00 Universe: ethereal AI Synthesis choir layered with delayed octave Lore shimmer, silky 12dB VDF & cavernous Hall.";
+            p.macroNames = { "OSC MIX", "VDF CUT", "DAC P54", "HALL" };
+            p.params = getClassicInitParams(Model_MeridianM1);
+            list.push_back(p);
+        }
+        // 81. Meridian M1: I01 Piano 16' (Iconic 90s House Acoustic Piano!)
+        {
+            PresetData p;
+            p.name = "Meridian M1 Piano 16'"; p.category = "Meridian M1";
+            p.description = "World-famous 90s House Korg M1 Piano 16': bright, punchy compressed PCM hammer bite with Burr-Brown PCM54HP midrange cut and studio hall.";
+            p.macroNames = { "HAMMER", "VDF CUT", "DAC P54", "HALL" };
+            p.params = getClassicInitParams(Model_MeridianM1);
+            p.params["osca_wt"] = 0.0f;       // PIANO 16'
+            p.params["oscb_wt"] = 0.0f;
+            p.params["oscb_on"] = 1.0f;
+            p.params["osca_blend"] = 0.26f;   // Subtle doubled stereo shimmer
+            p.params["oscb_semi"] = 0.0f;
+            p.params["oscb_warp_amt"] = 0.0f;
+            p.params["osca_wt_pos"] = 0.86f;  // Bright crisp hammer strike!
+            p.params["osca_warp_amt"] = 0.34f;// Snappy hammer pitch transient
+            p.params["osca_detune"] = 0.16f;
+            p.params["flt_cutoff"] = 9400.0f;
+            p.params["flt_res"] = 0.10f;
+            p.params["flt_drive"] = 0.42f;    // Signature PCM54HP mix-cutting punch!
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 1.35f; p.params["env1_sustain"] = 0.18f; p.params["env1_release"] = 0.42f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.55f; p.params["env2_sustain"] = 0.25f;
+            p.params["fx_chorus_on"] = 1.0f; p.params["fx_chorus_mix"] = 0.18f;
+            p.params["fx_reverb_size"] = 0.72f; p.params["fx_reverb_mix"] = 0.24f;
+            list.push_back(p);
+        }
+        // 82. Meridian M1: I17 Organ 2 (Legendary Robin S "Show Me Love" House Organ!)
+        {
+            PresetData p;
+            p.name = "Meridian M1 Organ 2"; p.category = "Meridian M1";
+            p.description = "Iconic 90s club anthem Korg M1 Organ 2: percussive 2-2/3' drawbar key-click bass & chord stab with tight VDA punch and PCM54HP bite.";
+            p.macroNames = { "CLICK", "VDF CUT", "DAC P54", "SPACE" };
+            p.params = getClassicInitParams(Model_MeridianM1);
+            p.params["osca_wt"] = 1.0f;       // ORGAN 2
+            p.params["oscb_on"] = 0.0f;       // Punchy Single-Oscillator 16-voice clarity!
+            p.params["osca_blend"] = 0.0f;
+            p.params["oscb_warp_amt"] = 0.0f;
+            p.params["osca_wt_pos"] = 0.92f;  // Crisp percussive 3rd-harmonic click!
+            p.params["osca_warp_amt"] = 0.42f;// Tight percussive transient snap
+            p.params["osca_detune"] = 0.14f;
+            p.params["flt_cutoff"] = 7600.0f;
+            p.params["flt_res"] = 0.14f;
+            p.params["flt_drive"] = 0.48f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 0.38f; p.params["env1_sustain"] = 0.34f; p.params["env1_release"] = 0.16f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.24f; p.params["env2_sustain"] = 0.18f;
+            p.params["fx_chorus_on"] = 1.0f; p.params["fx_chorus_mix"] = 0.22f;
+            p.params["fx_reverb_size"] = 0.56f; p.params["fx_reverb_mix"] = 0.18f;
+            list.push_back(p);
+        }
+        // 83. Meridian M1: I08 Lore (Cinematic Bamboo Bell + Pan Flute Atmospheric Hybrid!)
+        {
+            PresetData p;
+            p.name = "Meridian M1 08 Lore"; p.category = "Meridian M1";
+            p.description = "Classic 1988 Korg M1 Program I08 Lore: mysterious glassy bamboo-bell attack layered with breathy Andean Pan Flute, stereo echo & deep hall.";
+            p.macroNames = { "OSC MIX", "CHIFF", "VDF CUT", "SPACE" };
+            p.params = getClassicInitParams(Model_MeridianM1);
+            p.params["osca_wt"] = 3.0f;       // LORE / BELL
+            p.params["oscb_wt"] = 5.0f;       // PAN FLUTE
+            p.params["oscb_on"] = 1.0f;
+            p.params["osca_blend"] = 0.48f;
+            p.params["oscb_semi"] = 0.0f;
+            p.params["oscb_warp_amt"] = 0.22f;// Subtle delayed flute swell behind bell attack!
+            p.params["osca_wt_pos"] = 0.78f;
+            p.params["osca_warp_amt"] = 0.12f;
+            p.params["osca_detune"] = 0.28f;
+            p.params["flt_cutoff"] = 5200.0f;
+            p.params["flt_res"] = 0.08f;
+            p.params["flt_drive"] = 0.26f;
+            p.params["env1_attack"] = 0.015f; p.params["env1_decay"] = 1.65f; p.params["env1_sustain"] = 0.66f; p.params["env1_release"] = 1.55f;
+            p.params["env2_attack"] = 0.018f; p.params["env2_decay"] = 1.15f; p.params["env2_sustain"] = 0.40f;
+            p.params["fx_chorus_on"] = 1.0f; p.params["fx_chorus_mix"] = 0.28f;
+            p.params["fx_delay_on"] = 1.0f;  p.params["fx_delay_mix"] = 0.24f;
+            p.params["fx_reverb_size"] = 0.88f; p.params["fx_reverb_mix"] = 0.42f;
+            list.push_back(p);
+        }
+
+        // === VIRTUOSO VL1 (Yamaha VL1 1994 Virtual Acoustic Physical-Modeling Synth) SIGNATURE PRESETS (84..87) ===
+        // 84. Virtuoso VL1: Breathy Tenor Sax (Conical Single-Reed Waveguide + Growl!)
+        {
+            PresetData p;
+            p.name = "Virtuoso VL1 Breathy Sax"; p.category = "Virtuoso VL1";
+            p.description = "Iconic 1994 Yamaha VL1 Virtual Acoustic Breathy Tenor Saxophone: conical single-reed waveguide, throat formant, jazz growl & studio hall.";
+            p.macroNames = { "BREATH", "EMBOUCH", "GROWL", "HALL" };
+            p.params = getClassicInitParams(Model_VirtuosoVL1);
+            list.push_back(p);
+        }
+        // 85. Virtuoso VL1: Solo Jazz Trumpet (Brass Lip-Reed Waveguide + Overblow Flare!)
+        {
+            PresetData p;
+            p.name = "Virtuoso VL1 Jazz Trumpet"; p.category = "Virtuoso VL1";
+            p.description = "Expressive VL1 Solo Jazz Trumpet: dynamic brass lip-reed waveguide with bright bell radiation, lip tension flare & expressive solo legato.";
+            p.macroNames = { "BREATH", "LIP TENS", "SCREAM", "HALL" };
+            p.params = getClassicInitParams(Model_VirtuosoVL1);
+            p.params["osca_wt"] = 2.0f;       // SOLO JAZZ TRUMPET
+            p.params["osca_wt_pos"] = 0.78f;  // Strong breath pressure
+            p.params["osca_warp_amt"] = 0.66f;// Tight brass lip embouchure
+            p.params["oscb_wt_pos"] = 0.08f;
+            p.params["oscb_warp_amt"] = 0.14f;
+            p.params["osca_blend"] = 0.72f;   // Bright open brass bore
+            p.params["osca_detune"] = 0.44f;
+            p.params["flt_cutoff"] = 3600.0f;
+            p.params["flt_res"] = 0.36f;
+            p.params["flt_drive"] = 0.34f;
+            p.params["env1_attack"] = 0.024f; p.params["env1_release"] = 0.20f;
+            p.params["fx_reverb_size"] = 0.72f; p.params["fx_reverb_mix"] = 0.28f;
+            list.push_back(p);
+        }
+        // 86. Virtuoso VL1: Shakuhachi Bamboo (Air-Jet Delay + Edge-Tone Chiff!)
+        {
+            PresetData p;
+            p.name = "Virtuoso VL1 Shakuhachi"; p.category = "Virtuoso VL1";
+            p.description = "Haunting VL1 Japanese Shakuhachi bamboo flute: air-jet edge-tone waveguide with rich breath chiff, throat formant & cathedral reverb.";
+            p.macroNames = { "BREATH", "CHIFF", "THROAT", "HALL" };
+            p.params = getClassicInitParams(Model_VirtuosoVL1);
+            p.params["osca_wt"] = 4.0f;       // SHAKUHACHI
+            p.params["osca_wt_pos"] = 0.72f;
+            p.params["osca_warp_amt"] = 0.58f;
+            p.params["oscb_wt_pos"] = 0.18f;
+            p.params["oscb_warp_amt"] = 0.68f;// Lush bamboo breath chiff!
+            p.params["osca_blend"] = 0.52f;
+            p.params["osca_detune"] = 0.56f;
+            p.params["flt_cutoff"] = 2400.0f;
+            p.params["flt_res"] = 0.38f;
+            p.params["flt_drive"] = 0.20f;
+            p.params["env1_attack"] = 0.048f; p.params["env1_release"] = 0.45f;
+            p.params["fx_reverb_size"] = 0.88f; p.params["fx_reverb_mix"] = 0.40f;
+            list.push_back(p);
+        }
+        // 87. Virtuoso VL1: Solo Violin (Stick-Slip Bowed String + Cremona Body!)
+        {
+            PresetData p;
+            p.name = "Virtuoso VL1 Solo Violin"; p.category = "Virtuoso VL1";
+            p.description = "Expressive VL1 Stick-Slip Bowed Solo Violin: physical bow-string friction waveguide coupled with Cremona spruce wooden body formants.";
+            p.macroNames = { "BOW VEL", "BOW PRS", "BODY", "HALL" };
+            p.params = getClassicInitParams(Model_VirtuosoVL1);
+            p.params["poly_mode"] = 0.0f;     // Polyphonic / double-stop strings!
+            p.params["osca_wt"] = 5.0f;       // SOLO VIOLIN
+            p.params["osca_wt_pos"] = 0.70f;
+            p.params["osca_warp_amt"] = 0.56f;
+            p.params["oscb_wt_pos"] = 0.0f;
+            p.params["oscb_warp_amt"] = 0.24f;// Rosin bow texture
+            p.params["osca_blend"] = 0.64f;
+            p.params["osca_detune"] = 0.48f;
+            p.params["flt_cutoff"] = 2900.0f;
+            p.params["flt_res"] = 0.44f;
+            p.params["flt_drive"] = 0.16f;
+            p.params["env1_attack"] = 0.120f; p.params["env1_release"] = 0.48f;
+            p.params["fx_reverb_size"] = 0.84f; p.params["fx_reverb_mix"] = 0.36f;
+            list.push_back(p);
+        }
+
+        // === COLOSSUS 55 (1973 Moog System 55 Modular Wall) SIGNATURE PRESETS (88..91) ===
+        // 88. Colossus 55: Modular Lead (Keith Emerson 3x 921B + CP3A Overdrive + 904A Ladder + 914 Brass!)
+        {
+            PresetData p;
+            p.name = "Colossus 55 Modular Lead"; p.category = "Colossus 55";
+            p.description = "Monumental 1973 Moog System 55 modular lead: triple 921B oscillators with 921A clamping bite, asymmetrical CP3A transistor saturation, 24dB 904A ladder & 914 Fixed Filter Bank.";
+            p.macroNames = { "904A CUT", "CP3A DRV", "914 FFB", "HALL" };
+            p.params = getClassicInitParams(Model_Colossus55);
+            list.push_back(p);
+        }
+        // 89. Colossus 55: Berlin 960 (Tangerine Dream / Klaus Schulze 8-Stage 960 Sequential Controller Pulse!)
+        {
+            PresetData p;
+            p.name = "Colossus 55 Berlin 960"; p.category = "Colossus 55";
+            p.description = "Hypnotic 1974 Berlin-School System 55 modular sequence: live 960 Sequential Controller pitch & Row-B 904A filter CV, 914 Berlin Pulse formant bank & ping-pong tape delay.";
+            p.macroNames = { "904A CUT", "904A REG", "914 TILT", "TAPE DLY" };
+            p.params = getClassicInitParams(Model_Colossus55);
+            p.params["poly_mode"] = 1.0f;
+            p.params["osca_wt"] = 0.0f;       // Triple Saw 921B
+            p.params["oscb_wt"] = 2.0f;       // 914: BERLIN PULSE
+            p.params["osca_blend"] = 0.46f;
+            p.params["osca_warp_amt"] = 0.28f;
+            p.params["flt_cutoff"] = 920.0f;
+            p.params["flt_res"] = 0.44f;
+            p.params["flt_drive"] = 0.48f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 0.24f; p.params["env1_sustain"] = 0.22f; p.params["env1_release"] = 0.18f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.22f; p.params["env2_sustain"] = 0.14f;
+            p.params["mod1_amt"] = 0.62f;
+            p.params["arp_on"] = 1.0f; p.params["arp_mode"] = 5.0f; p.params["arp_rate"] = 2.0f; p.params["arp_gate"] = 0.58f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_time_l"] = 0.375f; p.params["fx_delay_time_r"] = 0.25f; p.params["fx_delay_fb"] = 0.44f; p.params["fx_delay_mix"] = 0.32f;
+            p.params["fx_reverb_size"] = 0.84f; p.params["fx_reverb_mix"] = 0.30f;
+            list.push_back(p);
+        }
+        // 90. Colossus 55: Carlos Cello (Wendy Carlos Switched-On Bach 914 Fixed Filter Bank Wooden Strings!)
+        {
+            PresetData p;
+            p.name = "Colossus 55 Carlos Cello"; p.category = "Colossus 55";
+            p.description = "Iconic Wendy Carlos Switched-On Baroque modular cello/strings: polyphonic 921B Pulse+Tri sculpted through the 914 12-band Fixed Filter Bank wooden body formants.";
+            p.macroNames = { "904A CUT", "914 MIX", "914 TILT", "HALL" };
+            p.params = getClassicInitParams(Model_Colossus55);
+            p.params["poly_mode"] = 0.0f;     // 6-Voice Polyphonic Modular!
+            p.params["osca_wt"] = 2.0f;       // Pulse + Tri + Saw
+            p.params["osca_wt_pos"] = 0.34f;  // Woody narrow pulse
+            p.params["osca_warp_amt"] = 0.08f;
+            p.params["osca_detune"] = 0.30f;
+            p.params["oscb_wt"] = 1.0f;       // 914: CARLOS CELLO!
+            p.params["osca_blend"] = 0.64f;
+            p.params["oscb_wt_pos"] = 0.46f;
+            p.params["oscb_warp_amt"] = 0.02f;
+            p.params["flt_cutoff"] = 1950.0f;
+            p.params["flt_res"] = 0.16f;
+            p.params["flt_drive"] = 0.30f;
+            p.params["env1_attack"] = 0.065f; p.params["env1_decay"] = 0.90f; p.params["env1_sustain"] = 0.86f; p.params["env1_release"] = 0.48f;
+            p.params["env2_attack"] = 0.090f; p.params["env2_decay"] = 0.85f; p.params["env2_sustain"] = 0.55f;
+            p.params["fx_reverb_size"] = 0.86f; p.params["fx_reverb_mix"] = 0.34f;
+            list.push_back(p);
+        }
+        // 91. Colossus 55: 904C Sub Wall (Seismic CP3A Overdrive + 904A Ladder + 914 Deep Sub Modular Bass!)
+        {
+            PresetData p;
+            p.name = "Colossus 55 904C Sub Wall"; p.category = "Colossus 55";
+            p.description = "Earth-shaking 1973 System 55 modular bass: triple-detuned 921B oscillators slammed into the CP3A discrete transistor mixer, 904A 24dB ladder & 914 125/175/250 Hz sub wall.";
+            p.macroNames = { "904A CUT", "CP3A DRV", "VCO3 FM", "914 SUB" };
+            p.params = getClassicInitParams(Model_Colossus55);
+            p.params["poly_mode"] = 1.0f;
+            p.params["osca_oct"] = -1.0f;
+            p.params["osca_wt"] = 1.0f;       // Saw + Sq + Sub
+            p.params["oscb_wt"] = 7.0f;       // 914: DEEP SUB WALL!
+            p.params["osca_blend"] = 0.48f;
+            p.params["oscb_wt_pos"] = 0.32f;  // Warm low-band tilt
+            p.params["oscb_warp_amt"] = 0.16f;// Subtle VCO3 audio-rate growl
+            p.params["sub_level"] = 0.82f;
+            p.params["flt_cutoff"] = 680.0f;
+            p.params["flt_res"] = 0.32f;
+            p.params["flt_drive"] = 0.68f;    // Heavy CP3A asymmetrical transistor warmth!
+            p.params["flt_fat"] = 0.72f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 0.52f; p.params["env1_sustain"] = 0.78f; p.params["env1_release"] = 0.22f;
+            p.params["env2_attack"] = 0.004f; p.params["env2_decay"] = 0.38f; p.params["env2_sustain"] = 0.18f;
+            p.params["mod1_amt"] = 0.56f;
+            p.params["fx_reverb_on"] = 0.0f;
+            list.push_back(p);
+        }
+
+        // === COBALT 2.2 (1982 PPG Wave 2.2 Hybrid 8-Bit Wavetable + SSM2044) SIGNATURE PRESETS (92..95) ===
+        // 92. Cobalt 2.2: Glass Choir (Iconic 1982 PPG Wave 2.2 Ethereal Metallic Vocal Choir!)
+        {
+            PresetData p;
+            p.name = "Cobalt 2.2 Glass Choir"; p.category = "Cobalt 2.2";
+            p.description = "Legendary 1982 PPG Wave 2.2 Glass Choir: 8-bit stepped 64-wave metallic choir scanned by Waves Env and warmed through the liquid analog SSM2044 24dB lowpass filter.";
+            p.macroNames = { "WT POS", "8-BIT", "SSM CUT", "HALL" };
+            p.params = getClassicInitParams(Model_Cobalt22);
+            list.push_back(p);
+        }
+        // 93. Cobalt 2.2: Metallic Bell (Crystalline German 8-Bit PPG Tubular/Steel Chime!)
+        {
+            PresetData p;
+            p.name = "Cobalt 2.2 Metallic Bell"; p.category = "Cobalt 2.2";
+            p.description = "Frosty, crystalline 1982 PPG Wave 2.2 metallic bell: 8-bit stepped WT 02 chime partials with snappy Waves Env scan, octave shimmer, SSM2044 glow & stereo delay.";
+            p.macroNames = { "WT POS", "8-BIT", "SSM CUT", "DELAY" };
+            p.params = getClassicInitParams(Model_Cobalt22);
+            p.params["osca_wt"] = 2.0f;       // WT 02: METALLIC BELL
+            p.params["oscb_wt"] = 2.0f;
+            p.params["osca_wt_pos"] = 0.18f;
+            p.params["osca_warp_amt"] = 0.78f;// Fast downward Waves Env scan!
+            p.params["oscb_warp_amt"] = 0.68f;// Crisp PPG 8-bit sparkle!
+            p.params["oscb_semi"] = 12.0f;
+            p.params["flt_cutoff"] = 6200.0f;
+            p.params["flt_res"] = 0.22f;
+            p.params["env1_attack"] = 0.002f; p.params["env1_decay"] = 1.65f; p.params["env1_sustain"] = 0.24f; p.params["env1_release"] = 1.55f;
+            p.params["env2_attack"] = 0.002f; p.params["env2_decay"] = 0.62f; p.params["env2_sustain"] = 0.12f;
+            p.params["fx_delay_on"] = 1.0f; p.params["fx_delay_mix"] = 0.26f;
+            p.params["fx_reverb_size"] = 0.90f; p.params["fx_reverb_mix"] = 0.42f;
+            list.push_back(p);
+        }
+        // 94. Cobalt 2.2: Analog Sweep (Iconic PPG WT 00 Resonant Digital Sweep into Juicy SSM2044!)
+        {
+            PresetData p;
+            p.name = "Cobalt 2.2 Analog Sweep"; p.category = "Cobalt 2.2";
+            p.description = "Classic German hybrid PPG Wave 2.2 wavetable sweep: WT 00 stepped resonant digital harmonics animated by LFO & Waves Env through high-emphasis SSM2044 analog filtering.";
+            p.macroNames = { "WT POS", "LFO->WT", "SSM CUT", "EMPHASIS" };
+            p.params = getClassicInitParams(Model_Cobalt22);
+            p.params["osca_wt"] = 0.0f;       // WT 00: RESONANT SWEEP
+            p.params["oscb_wt"] = 0.0f;
+            p.params["osca_wt_pos"] = 0.22f;
+            p.params["osca_warp_amt"] = 0.70f;
+            p.params["osca_blend"] = 0.56f;   // Lush LFO wavetable motion!
+            p.params["oscb_warp_amt"] = 0.62f;
+            p.params["oscb_semi"] = 0.0f;
+            p.params["osca_detune"] = 0.34f;
+            p.params["flt_cutoff"] = 1750.0f;
+            p.params["flt_res"] = 0.46f;
+            p.params["flt_drive"] = 0.34f;
+            p.params["env1_attack"] = 0.14f; p.params["env1_release"] = 1.40f;
+            p.params["env2_attack"] = 0.28f; p.params["env2_decay"] = 1.80f; p.params["env2_sustain"] = 0.48f;
+            p.params["fx_chorus_mix"] = 0.40f;
+            p.params["fx_reverb_size"] = 0.88f; p.params["fx_reverb_mix"] = 0.36f;
+            list.push_back(p);
+        }
+        // 95. Cobalt 2.2: PPG Strings (80s Synth-Pop / Tears for Fears / Ultravox Icy-Warm Hybrid Strings!)
+        {
+            PresetData p;
+            p.name = "Cobalt 2.2 PPG Strings"; p.category = "Cobalt 2.2";
+            p.description = "Signature 1982 80s synth-pop PPG Wave 2.2 hybrid string ensemble: icy 8-bit WT 04 digital shimmer softened by creamy analog SSM2044 warmth and wide stereo chorus.";
+            p.macroNames = { "WT POS", "8-BIT", "SSM CUT", "CHORUS" };
+            p.params = getClassicInitParams(Model_Cobalt22);
+            p.params["osca_wt"] = 4.0f;       // WT 04: PPG STRINGS
+            p.params["oscb_wt"] = 4.0f;
+            p.params["osca_wt_pos"] = 0.42f;
+            p.params["osca_warp_amt"] = 0.42f;
+            p.params["osca_blend"] = 0.32f;
+            p.params["oscb_warp_amt"] = 0.44f;
+            p.params["oscb_semi"] = 12.0f;
+            p.params["oscb_level"] = 0.48f;
+            p.params["osca_detune"] = 0.38f;
+            p.params["flt_cutoff"] = 3400.0f;
+            p.params["flt_res"] = 0.18f;
+            p.params["flt_drive"] = 0.26f;
+            p.params["env1_attack"] = 0.26f; p.params["env1_sustain"] = 0.90f; p.params["env1_release"] = 1.55f;
+            p.params["fx_chorus_mix"] = 0.46f;
+            p.params["fx_reverb_size"] = 0.86f; p.params["fx_reverb_mix"] = 0.38f;
+            list.push_back(p);
+        }
+
         return list;
     }();
     return presets;
@@ -1508,9 +1831,11 @@ static int parseSynthModelFuzzy(const juce::String& s)
     if (low.contains("solstice") || low.contains("cs80")) return Model_Solstice80;
     if (low.contains("aurelia") || low.contains("juno") || low.contains("106") || low.contains("juno60")) return Model_Aurelia106;
     if (low.contains("titan") || low.contains("obxa") || low.contains("oberheim")) return Model_TitanXa;
+    if (low.contains("colossus") || low.contains("system55") || low.contains("moogmodular") || low.contains("modular55") || low.contains("914ffb") || low.contains("960seq")) return Model_Colossus55;
     if (low.contains("monolith") || low.contains("minimoog") || low.contains("moog") || low.contains("modeld")) return Model_MonolithD;
     if (low.contains("patchwerk") || low.contains("2600") || low.contains("arp2600")) return Model_Patchwerk2600;
     if (low.contains("hexa") || low.contains("polysix") || low.contains("poly6") || low.contains("ps6")) return Model_Hexa6;
+    if (low.contains("meridian") || low.contains("korgm1") || low == "m1" || low.contains("m1workstation") || low.contains("piano16") || low.contains("organ2")) return Model_MeridianM1;
     if (low.contains("viper") || low.contains("ms20") || low.contains("korg")) return Model_Viper20;
     if (low.contains("acidline") || low.contains("303") || low.contains("tb303")) return Model_Acidline303;
     if (low.contains("pulse101") || low.contains("sh101") || low.contains("101")) return Model_Pulse101;
@@ -1520,6 +1845,8 @@ static int parseSynthModelFuzzy(const juce::String& s)
     if (low.contains("clavier") || low.contains("synclavier") || low.contains("ned")) return Model_ClavierII;
     if (low.contains("pageiix") || low.contains("fairlight") || low.contains("cmi")) return Model_PageIIx;
     if (low.contains("linear50") || low.contains("d50") || low.contains("fantasia") || low.contains("pizzagogo")) return Model_Linear50;
+    if (low.contains("virtuoso") || low.contains("vl1") || low.contains("yamahavl") || low.contains("virtualacoustic")) return Model_VirtuosoVL1;
+    if (low.contains("cobalt") || low.contains("ppg") || low.contains("wave22") || low.contains("wave2.2") || low.contains("wolfgangpalm")) return Model_Cobalt22;
     if (low.contains("larus") || low.contains("default")) return Model_LarusDefault;
     return -1;
 }

@@ -266,7 +266,8 @@ impl VoiceSlot {
         // Run CHIMERA's FDTD physical airway at 1x 32 kHz (ZERO 49-tap FIR decimator, full 16 kHz Nyquist,
         // clean 2:3 ratio to 48 kHz DAWs, ultra-light ~2% AVG / ~4-5% PEAK single-core CPU!)
         let sim_sr = INTERNAL_SR;
-        let engine = Engine::new(sim_sr);
+        let mut engine = Engine::new(sim_sr);
+        engine.set_bend_glide(Some(0.010)); // Crisp 10 ms pitch-wheel tracking independent of portamento glide!
         let female = Engine::prepare_voice(sim_sr, BodyMix::from(BodyName::Female));
         let child  = Engine::prepare_voice(sim_sr, BodyMix::from(BodyName::Child));
         let angle = 0.78539816_f32; // Centered mono vocal (stereo width comes cleanly from Larus Chorus/Hall!)
@@ -465,6 +466,7 @@ pub struct ChimeraSynthHandle {
     age_counter: u64,
     shared_syllable_cursor: usize,
     pitch_bend_ratio: f64,
+    speak_pitch_ratio: f64,
     last_visual_voice: usize,
     held_stack: Vec<(i32, f32)>,
 }
@@ -506,6 +508,7 @@ impl ChimeraSynthHandle {
             age_counter: 0,
             shared_syllable_cursor: 0,
             pitch_bend_ratio: 1.0,
+            speak_pitch_ratio: 1.0,
             last_visual_voice: 0,
             held_stack: Vec::with_capacity(16),
         };
@@ -574,7 +577,8 @@ impl ChimeraSynthHandle {
         v.active = true;
         v.held = true;
         v.release_env = 1.0;
-        v.engine.set_bend(pitch_ratio.clamp(0.4, 2.5));
+        self.speak_pitch_ratio = pitch_ratio.clamp(0.4, 2.5);
+        v.engine.set_bend((self.speak_pitch_ratio * self.pitch_bend_ratio).clamp(0.25, 4.0));
         v.engine.schedule(&self.speech_gestures, 0.02, true);
         self.speech_time_left_s = self.speech_duration_s + 0.45;
         self.last_visual_voice = 0;
@@ -610,6 +614,8 @@ pub unsafe extern "C" fn chimera_ffi_reset(handle: *mut c_void) {
             v.reset();
         }
         h.shared_syllable_cursor = 0;
+        h.pitch_bend_ratio = 1.0;
+        h.speak_pitch_ratio = 1.0;
         h.speech_time_left_s = 0.0;
         h.beat_playing = false;
         h.beat_hit_hold_s = 0.0;
@@ -702,8 +708,13 @@ pub unsafe extern "C" fn chimera_ffi_set_pitch_bend(handle: *mut c_void, ratio: 
         let h = &mut *(handle as *mut ChimeraSynthHandle);
         let r = ratio.clamp(0.25, 4.0);
         h.pitch_bend_ratio = r;
+        let eff = if h.params.mode == 2 {
+            (h.speak_pitch_ratio * r).clamp(0.25, 4.0)
+        } else {
+            r
+        };
         for v in &mut h.voices {
-            v.engine.set_bend(r);
+            v.engine.set_bend(eff);
         }
     }));
 }

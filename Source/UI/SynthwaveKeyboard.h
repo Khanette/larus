@@ -11,19 +11,20 @@ class HardwareWheelsPanel : public juce::Component,
                             public juce::SettableTooltipClient
 {
 public:
-    explicit HardwareWheelsPanel(LarusSynthEngine& engineRef)
-        : engine(engineRef)
+    explicit HardwareWheelsPanel(LarusSynthEngine& engineRef, juce::AudioProcessorValueTreeState* apvtsPtr = nullptr)
+        : engine(engineRef), apvts(apvtsPtr)
     {
         setOpaque(true);
         setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
-        setTooltip("Pitch Bend & Modulation Wheel (CC #1): Vibrato + Filter Expression (or custom Mod Matrix routing). Double-click MOD to reset.");
+        setTooltip("Pitch Bend (Right-Click to set +/-2..48 st range) & Mod Wheel (CC #1, Double-Click to reset).");
     }
 
     void syncFromEngine()
     {
         float pb = engine.getUiPitchBend();
         float mw = engine.getUiModWheel();
-        if (std::abs(pb - lastDrawnPb) > 0.002f || std::abs(mw - lastDrawnMw) > 0.002f)
+        int pbIdx = getPbRangeIndex();
+        if (std::abs(pb - lastDrawnPb) > 0.002f || std::abs(mw - lastDrawnMw) > 0.002f || pbIdx != lastDrawnPbIdx)
             repaint();
     }
 
@@ -94,14 +95,35 @@ public:
 
         lastDrawnPb = engine.getUiPitchBend();
         lastDrawnMw = engine.getUiModWheel();
+        lastDrawnPbIdx = getPbRangeIndex();
+        static const char* kPbLbls[5] = { "PB 2", "PB 7", "PB12", "PB24", "PB48" };
         float pbNorm = (lastDrawnPb + 1.0f) * 0.5f;
         float mwNorm = lastDrawnMw;
-        drawWheel(pitchWell, pbNorm, "PITCH", LarusColors::cyan);
+        drawWheel(pitchWell, pbNorm, kPbLbls[juce::jlimit(0, 4, lastDrawnPbIdx)], LarusColors::cyan);
         drawWheel(modWell,   mwNorm, "MOD",   LarusColors::magenta);
     }
 
     void mouseDown(const juce::MouseEvent& e) override
     {
+        if (e.mods.isRightButtonDown() && apvts != nullptr && e.position.x < static_cast<float>(getWidth()) * 0.5f)
+        {
+            juce::PopupMenu menu;
+            const auto names = getPbRangeNames();
+            const int cur = getPbRangeIndex();
+            for (int i = 0; i < names.size(); ++i)
+                menu.addItem(i + 1, "Pitch Bend Range: " + names[i], true, i == cur);
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
+                [this](int chosen)
+                {
+                    if (chosen >= 1 && chosen <= 5 && apvts != nullptr)
+                    {
+                        if (auto* p = apvts->getParameter(ParamID::pbRange))
+                            p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(chosen - 1)));
+                        repaint();
+                    }
+                });
+            return;
+        }
         activeWheel = (e.position.x < static_cast<float>(getWidth()) * 0.5f) ? 0 : 1;
         dragStartY = e.position.y;
         dragStartVal = (activeWheel == 0) ? engine.getUiPitchBend() : engine.getUiModWheel();
@@ -143,13 +165,23 @@ private:
         repaint();
     }
 
+    int getPbRangeIndex() const noexcept
+    {
+        if (apvts != nullptr)
+            if (auto* v = apvts->getRawParameterValue(ParamID::pbRange))
+                return juce::jlimit(0, 4, static_cast<int>(std::round(v->load(std::memory_order_relaxed))));
+        return 0;
+    }
+
     LarusSynthEngine& engine;
+    juce::AudioProcessorValueTreeState* apvts = nullptr;
     juce::Rectangle<float> pitchWell, modWell;
     int activeWheel = -1;
     float dragStartY = 0.0f;
     float dragStartVal = 0.0f;
     float lastDrawnPb = 0.0f;
     float lastDrawnMw = 0.0f;
+    int lastDrawnPbIdx = 0;
 };
 
 // Full-width gap-free Arturia-Style 3D Sculpted Hardware Piano Keybed with Velvet Felt Strip!
