@@ -61,6 +61,7 @@ public:
                 so->setProperty("semi", st.semitoneOffset);
                 so->setProperty("vel", static_cast<double>(st.velocity));
                 so->setProperty("accent", st.accent);
+                so->setProperty("slide", st.slide);
                 stepArr.add(juce::var(so));
             }
             obj->setProperty("arpSteps", stepArr);
@@ -143,6 +144,7 @@ public:
                 st.semitoneOffset = juce::jlimit(-12, 12, static_cast<int>(s.getProperty("semi", 0)));
                 st.velocity       = juce::jlimit(0.1f, 1.0f, static_cast<float>(static_cast<double>(s.getProperty("vel", 0.8))));
                 st.accent         = static_cast<bool>(s.getProperty("accent", false));
+                st.slide          = static_cast<bool>(s.getProperty("slide", false));
                 arp.setStep(i, st);
             }
         }

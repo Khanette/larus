@@ -628,6 +628,7 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
     void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override;
 
 private:
@@ -795,6 +796,30 @@ private:
     float    lastMelloMeterA   = -1.0f;
     float    lastMelloMeterB   = -1.0f;
     uint32_t lastMelloKeyMask  = 0u;
+    juce::Rectangle<float> matrixIIGridBounds;
+    juce::Rectangle<float> matrixIIJoyBounds;
+    bool     draggingMatrixJoy  = false;
+    bool     matrixIIScopeCvMode = false;
+    int      lastMatrixIIStateKey = -1;
+    float    lastMatrixIIScope    = -1.0f;
+    float    lastMatrixIITrap     = -1.0f;
+    std::array<juce::Rectangle<float>, 12> cosmoPlateBounds {};
+    juce::Rectangle<float> cosmoOledBounds;
+    juce::Rectangle<float> cosmoReelBounds;
+    int      lastCosmoStateKey  = -1;
+    float    lastCosmoEnv       = -1.0f;
+    float    lastCosmoReel      = -1.0f;
+    int      activeCosmoUiPlate = -1;
+    juce::Rectangle<float> lv8WaveOledBounds;
+    juce::Rectangle<float> lv8MacroOledBounds;
+    juce::Rectangle<float> lv8FlowBoxBounds;
+    int      lastLv8StateKey    = -1;
+    juce::Rectangle<float> opBoxOledBounds;
+    std::array<juce::Rectangle<float>, 16> opBoxTrigBounds {};
+    int      opBoxActivePage    = 0; // 0=SYN, 1=FLTR, 2=AMP, 3=FX, 4=MOD
+    int      activeOpBoxUiTrig  = -1;
+    int      lastOpBoxStateKey  = -1;
+    float    lastOpBoxEnv       = -1.0f;
     int   lastClavStateKey = -1;
     float lastClavStrEnv = -1.0f;
     float lastClavWahNorm = -1.0f;

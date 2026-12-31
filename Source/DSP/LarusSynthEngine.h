@@ -185,6 +185,43 @@ public:
     // Real-time telemetry for Putney VCS3 (1969 EMS VCS 3) analog mA meter & red jewel Attack LED!
     float getVcs3MeterLevel() const noexcept { return vcs3MeterLevel.load(std::memory_order_relaxed); }
     float getVcs3TrapEnv()    const noexcept { return vcs3TrapEnv.load(std::memory_order_relaxed); }
+    // Real-time telemetry & interactive 16x16 3-level pin matrix for Matrix II (Modern Analog Matrix Modular)!
+    float getMatrixIIScopeLevel() const noexcept { return matrixIIScopeLevel.load(std::memory_order_relaxed); }
+    float getMatrixIITrapLed()    const noexcept { return matrixIITrapLed.load(std::memory_order_relaxed); }
+    void  cycleMatrixIIPin(int row, int col) noexcept
+    {
+        if (row < 0 || row >= 16 || col < 0 || col >= 16) return;
+        const size_t idx = static_cast<size_t>(row * 16 + col);
+        uint8_t cur = matrixIIPins[idx].load(std::memory_order_relaxed);
+        // Manual p.16: 0=OFF -> 3 (gain 1.0) -> 2 (gain 0.7) -> 1 (gain 0.3) -> 0 (OFF)
+        uint8_t nxt = (cur == 0u) ? 3u : static_cast<uint8_t>(cur - 1u);
+        matrixIIPins[idx].store(nxt, std::memory_order_relaxed);
+        matrixIIHasUserPins.store(true, std::memory_order_relaxed);
+    }
+    uint8_t getMatrixIIPin(int row, int col) const noexcept
+    {
+        if (row < 0 || row >= 16 || col < 0 || col >= 16) return 0u;
+        return matrixIIPins[static_cast<size_t>(row * 16 + col)].load(std::memory_order_relaxed);
+    }
+    void clearMatrixIIUserPins() noexcept
+    {
+        for (auto& p : matrixIIPins) p.store(0u, std::memory_order_relaxed);
+        matrixIIHasUserPins.store(false, std::memory_order_relaxed);
+    }
+    bool hasMatrixIIUserPins() const noexcept { return matrixIIHasUserPins.load(std::memory_order_relaxed); }
+
+    // Real-time telemetry & lock-free controls for Cosmograph (Experimental u-Tonal Expressive Synth)!
+    float   getCosmoPressureEnv() const noexcept { return cosmoPressureEnv.load(std::memory_order_relaxed); }
+    float   getCosmoReelPhase()   const noexcept { return cosmoReelPhase.load(std::memory_order_relaxed); }
+    bool    hasCosmoLoopA()       const noexcept { return cosmoLoopAHasAudio.load(std::memory_order_relaxed); }
+    bool    hasCosmoLoopB()       const noexcept { return cosmoLoopBHasAudio.load(std::memory_order_relaxed); }
+    int     getCosmoActivePlate() const noexcept { return cosmoActivePlate.load(std::memory_order_relaxed); }
+    void    requestCosmoClearLoops() noexcept    { cosmoPendingClearLoops.store(true, std::memory_order_release); }
+    void    setCosmoTouchPlate(int plate0to11, float vel01) noexcept
+    {
+        cosmoTouchPlateReq.store(plate0to11, std::memory_order_relaxed);
+        cosmoTouchVelReq.store(juce::jlimit(0.0f, 1.0f, vel01), std::memory_order_release);
+    }
     // Real-time telemetry for Viper 20 (1978 Korg MS-20) MG LED & ESP Peak LED!
     float getMs20MgLed()      const noexcept { return ms20MgLed.load(std::memory_order_relaxed); }
     float getMs20EspPeak()    const noexcept { return ms20EspPeak.load(std::memory_order_relaxed); }
@@ -208,6 +245,9 @@ public:
         else if (modelIndex == Model_Aurelia106) juno60Bbd.prepare();
         else if (modelIndex == Model_Hexa6) polysixBbd.prepare();
         else if (modelIndex == Model_GrandM || modelIndex == Model_PutneyVCS3 || modelIndex == Model_Patchwerk2600) moog905Spring.prepare();
+        else if (modelIndex == Model_MatrixII) matrixIIFx.ensurePrepared();
+        else if (modelIndex == Model_Cosmograph) cosmoFx.ensurePrepared();
+        else if (modelIndex == Model_OpBoxII)    opBoxComb.ensurePrepared();
     }
     void setChromaPickupA(float x01, float y01, float zProx01) noexcept
     {
@@ -230,6 +270,11 @@ public:
         if (idx < 0 || idx >= 10) return 0.0f;
         return chromaPlane.liveCoilGlow[static_cast<size_t>(idx)].load(std::memory_order_relaxed);
     }
+
+    // Lock-free OpBox II Interactive 16-Trig Keyboard Audition & Live OLED Telemetry!
+    void  setOpBoxTrigKey(int trigIdx0to15, float vel = 0.88f) noexcept { opBoxTrigVelReq.store(vel, std::memory_order_relaxed); opBoxTrigReq.store(trigIdx0to15, std::memory_order_relaxed); }
+    int   getOpBoxActiveTrig() const noexcept                           { return opBoxActiveTrig.load(std::memory_order_relaxed); }
+    float getOpBoxLevelEnv()   const noexcept                           { return opBoxLevelEnv.load(std::memory_order_relaxed); }
 
 private:
     struct ParamSnapshot
@@ -301,6 +346,11 @@ private:
     void bindParamPointers(juce::AudioProcessorValueTreeState& apvts);
     void handleMidiMessage(const juce::MidiMessage& msg, const ParamSnapshot& s);
     void triggerVoice(SynthVoice& v, int note, int channel, float vel, const ParamSnapshot& s, bool isLegato);
+    void renderLeviathan8Voice(SynthVoice& v, size_t vIdx, const ParamSnapshot& s, float baseFreq, float sr,
+                               const float envVal[3], const float* env0Buf, float* toFltL, float* toFltR, int activeLen) noexcept;
+    void renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const ParamSnapshot& s, float baseFreq, float sharedPitchMul,
+                            float sr, const float lfoRates[3], const float envVal[3],
+                            float* toFltL, float* toFltR, int activeLen) noexcept;
 
     // Zero-allocation cached raw atomic pointers (eliminates ~135 string hash lookups per audio buffer!)
     struct ParamPtrCache
@@ -1807,6 +1857,516 @@ private:
     std::atomic<float>    melloMeterA  { 0.0f };
     std::atomic<float>    melloMeterB  { 0.0f };
     std::atomic<uint32_t> melloKeyMask { 0u };
+
+    // Built-In Matrix II Dual-Mode Stereo Effects Unit (112dB-Style Tape/BBD Delay & Drone-Looping Feedback Reverb!)
+    // Zero heap allocations in process(); pre-allocated in prepare()!
+    struct MatrixIIFxUnit
+    {
+        static constexpr int kDlySize = 131072; // ~0.68s @ 192 kHz, ~2.73s @ 48 kHz (lazy-allocated!)
+        static constexpr int kDlyMask = kDlySize - 1;
+        static constexpr int kFdnSize = 16384;
+        static constexpr int kFdnMask = kFdnSize - 1;
+
+        std::vector<float> dlyL, dlyR;
+        std::array<std::vector<float>, 4> fdn;
+        int dlyWrite = 0;
+        std::array<int, 4> fdnWrite { 0, 0, 0, 0 };
+        float timeSmooth = 0.25f;
+        float wowPhase = 0.0f;
+        float lpL = 0.0f, lpR = 0.0f;
+        float hpL = 0.0f, hpPrevL = 0.0f, hpR = 0.0f, hpPrevR = 0.0f;
+        float tiltLpL = 0.0f, tiltLpR = 0.0f;
+        std::array<float, 4> fdnLp { 0.0f, 0.0f, 0.0f, 0.0f };
+        float dcXL = 0.0f, dcYL = 0.0f, dcXR = 0.0f, dcYR = 0.0f;
+        bool prepared = false;
+
+        void ensurePrepared()
+        {
+            if (prepared) return;
+            dlyL.assign(kDlySize, 0.0f);
+            dlyR.assign(kDlySize, 0.0f);
+            for (auto& b : fdn) b.assign(kFdnSize, 0.0f);
+            prepared = true;
+            reset();
+        }
+
+        void reset()
+        {
+            if (!prepared) return;
+            std::fill(dlyL.begin(), dlyL.end(), 0.0f);
+            std::fill(dlyR.begin(), dlyR.end(), 0.0f);
+            for (auto& b : fdn) std::fill(b.begin(), b.end(), 0.0f);
+            dlyWrite = 0;
+            fdnWrite.fill(0);
+            wowPhase = 0.0f;
+            lpL = lpR = hpL = hpPrevL = hpR = hpPrevR = tiltLpL = tiltLpR = 0.0f;
+            fdnLp.fill(0.0f);
+            dcXL = dcYL = dcXR = dcYR = 0.0f;
+        }
+
+        void process(float* outL, float* outR, int numSamples, float sr,
+                     bool reverbMode, bool bbdMode,
+                     float timeParam, float feedbackParam, float wetLevel,
+                     float tiltParam) noexcept
+        {
+            if (!prepared) return;
+            const float safeSr = std::max(8000.0f, sr);
+            const float invSr = 1.0f / safeSr;
+            const float wet = juce::jlimit(0.0f, 1.0f, wetLevel);
+            const float fb = juce::jlimit(0.0f, 0.96f, feedbackParam);
+            const float tNorm = juce::jlimit(0.02f, 1.0f, timeParam);
+
+            auto fastTanh = [](float x) noexcept -> float
+            {
+                x = juce::jlimit(-2.95f, 2.95f, x);
+                const float x2 = x * x;
+                return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+            };
+
+            // Output Filter Tilt EQ (Manual p.11: 0.5=Flat, <0.5=Low boost, >0.5=High boost!)
+            const float tilt = (juce::jlimit(0.0f, 1.0f, tiltParam) - 0.5f) * 2.0f; // -1..+1
+            const float tiltAlpha = 1.0f - std::exp(-6.2831853f * 950.0f * invSr);
+            const float lpCutoff = bbdMode ? 2900.0f : 7200.0f;
+            const float lpA = 1.0f - std::exp(-6.2831853f * lpCutoff * invSr);
+            const float hpA = std::exp(-6.2831853f * 65.0f * invSr);
+            const float dcA = std::exp(-6.2831853f * 18.0f * invSr);
+            const float smA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.018f * safeSr));
+
+            // Base prime FDN tap delays (in seconds @ nominal room size, scaled by TIME knob!)
+            static constexpr float kFdnBaseSec[4] = { 0.0297f, 0.0371f, 0.0439f, 0.0531f };
+            const float wowHz = bbdMode ? 0.85f : 0.42f;
+            const float wowDepthSec = bbdMode ? 0.00055f : 0.00110f;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float inL = outL[i];
+                const float inR = outR[i];
+                timeSmooth += smA * (tNorm - timeSmooth);
+                wowPhase += wowHz * invSr;
+                if (wowPhase >= 1.0f) wowPhase -= 1.0f;
+                const float wowSin = std::sin(6.2831853f * wowPhase);
+
+                float wetL = 0.0f, wetR = 0.0f;
+                if (wet > 0.001f)
+                {
+                    if (!reverbMode)
+                    {
+                        // TAPE / BBD STEREO DELAY (5ms .. 1.2s with Tape wow/flutter & soft-saturated self-oscillation!)
+                        const float baseSec = 0.012f + timeSmooth * 0.92f;
+                        const float dSecL = juce::jlimit(0.005f, 1.25f, baseSec + wowSin * wowDepthSec);
+                        const float dSecR = juce::jlimit(0.005f, 1.25f, baseSec * 1.045f - wowSin * wowDepthSec);
+                        auto readTap = [&](const std::vector<float>& buf, float sec) noexcept -> float
+                        {
+                            const float dSamp = juce::jlimit(2.0f, static_cast<float>(kDlySize - 4), sec * safeSr);
+                            const int dInt = static_cast<int>(dSamp);
+                            const float frac = dSamp - static_cast<float>(dInt);
+                            const int r0 = (dlyWrite - dInt) & kDlyMask;
+                            const int r1 = (r0 - 1) & kDlyMask;
+                            return buf[static_cast<size_t>(r0)] + frac * (buf[static_cast<size_t>(r1)] - buf[static_cast<size_t>(r0)]);
+                        };
+                        const float tapL = readTap(dlyL, dSecL);
+                        const float tapR = readTap(dlyR, dSecR);
+                        lpL += lpA * (tapL - lpL);
+                        lpR += lpA * (tapR - lpR);
+                        hpL = hpA * (hpL + lpL - hpPrevL); hpPrevL = lpL;
+                        hpR = hpA * (hpR + lpR - hpPrevR); hpPrevR = lpR;
+                        wetL = hpL;
+                        wetR = hpR;
+                        const float fbGain = fb * 0.92f;
+                        dlyL[static_cast<size_t>(dlyWrite)] = fastTanh(inL + (wetL * 0.82f + wetR * 0.18f) * fbGain);
+                        dlyR[static_cast<size_t>(dlyWrite)] = fastTanh(inR + (wetR * 0.82f + wetL * 0.18f) * fbGain);
+                        dlyWrite = (dlyWrite + 1) & kDlyMask;
+                    }
+                    else
+                    {
+                        // 112dB-STYLE MODULATED 4-LINE HADAMARD FDN REVERB (feedback -> infinite drone loop @ high FB!)
+                        const float roomScale = 0.50f + timeSmooth * 1.15f;
+                        const float fdnFb = 0.48f + fb * 0.485f; // up to 0.965 = lush frozen drone loop!
+                        const float dampA = 1.0f - std::exp(-6.2831853f * (bbdMode ? 2600.0f : 6400.0f) * invSr);
+                        float x[4];
+                        for (int k = 0; k < 4; ++k)
+                        {
+                            const float modSec = (k & 1 ? wowSin : -wowSin) * 0.00045f;
+                            const float dSamp = juce::jlimit(8.0f, static_cast<float>(kFdnSize - 4),
+                                                             (kFdnBaseSec[k] * roomScale + modSec) * safeSr);
+                            const int dInt = static_cast<int>(dSamp);
+                            const float frac = dSamp - static_cast<float>(dInt);
+                            const int r0 = (fdnWrite[static_cast<size_t>(k)] - dInt) & kFdnMask;
+                            const int r1 = (r0 - 1) & kFdnMask;
+                            const auto& b = fdn[static_cast<size_t>(k)];
+                            float sVal = b[static_cast<size_t>(r0)] + frac * (b[static_cast<size_t>(r1)] - b[static_cast<size_t>(r0)]);
+                            fdnLp[static_cast<size_t>(k)] += dampA * (sVal - fdnLp[static_cast<size_t>(k)]);
+                            x[k] = fdnLp[static_cast<size_t>(k)];
+                        }
+                        // Orthogonal 4x4 Hadamard diffusion matrix (energy-preserving!)
+                        const float h0 = 0.5f * (x[0] + x[1] + x[2] + x[3]);
+                        const float h1 = 0.5f * (x[0] - x[1] + x[2] - x[3]);
+                        const float h2 = 0.5f * (x[0] + x[1] - x[2] - x[3]);
+                        const float h3 = 0.5f * (x[0] - x[1] - x[2] + x[3]);
+                        const float inFeed = (fb > 0.92f) ? 0.25f : 0.65f;
+                        fdn[0][static_cast<size_t>(fdnWrite[0])] = fastTanh(inL * inFeed + h0 * fdnFb);
+                        fdn[1][static_cast<size_t>(fdnWrite[1])] = fastTanh(inR * inFeed + h1 * fdnFb);
+                        fdn[2][static_cast<size_t>(fdnWrite[2])] = fastTanh(inL * inFeed + h2 * fdnFb);
+                        fdn[3][static_cast<size_t>(fdnWrite[3])] = fastTanh(inR * inFeed + h3 * fdnFb);
+                        for (int k = 0; k < 4; ++k)
+                            fdnWrite[static_cast<size_t>(k)] = (fdnWrite[static_cast<size_t>(k)] + 1) & kFdnMask;
+                        wetL = 0.55f * (x[0] + x[2]);
+                        wetR = 0.55f * (x[1] + x[3]);
+                    }
+                }
+
+                float yL = inL + wetL * wet * 0.92f;
+                float yR = inR + wetR * wet * 0.92f;
+
+                // Output Filter Tilt EQ (Manual p.11: 0.5=Flat, <0.5=Low boost, >0.5=High boost!)
+                if (std::abs(tilt) > 0.02f)
+                {
+                    const float lowGain = 1.0f - tilt * 0.38f;
+                    const float hiGain  = 1.0f + tilt * 0.44f;
+                    tiltLpL += tiltAlpha * (yL - tiltLpL);
+                    tiltLpR += tiltAlpha * (yR - tiltLpR);
+                    yL = tiltLpL * lowGain + (yL - tiltLpL) * hiGain;
+                    yR = tiltLpR * lowGain + (yR - tiltLpR) * hiGain;
+                }
+
+                dcYL = yL - dcXL + dcA * dcYL; dcXL = yL;
+                dcYR = yR - dcXR + dcA * dcYR; dcXR = yR;
+                outL[i] = (dcYL > -3.5f && dcYL < 3.5f) ? fastTanh(dcYL) : 0.0f;
+                outR[i] = (dcYR > -3.5f && dcYR < 3.5f) ? fastTanh(dcYR) : 0.0f;
+            }
+        }
+    };
+    MatrixIIFxUnit matrixIIFx;
+    std::atomic<float> matrixIIScopeLevel { 0.0f };
+    std::atomic<float> matrixIITrapLed    { 0.0f };
+    std::array<std::atomic<uint8_t>, 256> matrixIIPins {};
+    std::atomic<bool>  matrixIIHasUserPins { false };
+
+    // Built-In Cosmograph FX & Dual-Reel Frippertronics Looper Unit (Lazy-Allocated in ensureModelResourcesPrepared!)
+    // Includes: Stereo Morphing Delay (0..25% Karplus-Strong Comb Resonator / 25..100% Tempo-Synced Delay + Shift),
+    //           6-Mode Diffuse Reverb (Normal, Bliss Shimmer, Ducked, Gated, Dark, Space) & Dual-Reel Looper (Loop A/B, Reverse, Drift)!
+    struct CosmographFxUnit
+    {
+        static constexpr int kDlySize  = 131072; // ~2.7s @ 48kHz
+        static constexpr int kDlyMask  = kDlySize - 1;
+        static constexpr int kFdnSize  = 16384;
+        static constexpr int kFdnMask  = kFdnSize - 1;
+        static constexpr int kReelSize = 131072; // ~2.7s @ 48kHz per stereo reel
+
+        std::vector<float> dlyL, dlyR;
+        std::array<std::vector<float>, 4> fdn;
+        std::vector<float> reelAL, reelAR, reelBL, reelBR;
+        int dlyWrite = 0;
+        std::array<int, 4> fdnWrite { 0, 0, 0, 0 };
+        float reelPosA = 0.0f, reelPosB = 0.0f;
+        float shimmerPhase = 0.0f;
+        float ksLpL = 0.0f, ksLpR = 0.0f;
+        float envIn = 0.0f, gateHoldSec = 0.0f, gateGain = 0.0f;
+        std::array<float, 4> fdnLp { 0.0f, 0.0f, 0.0f, 0.0f };
+        float dcXL = 0.0f, dcYL = 0.0f, dcXR = 0.0f, dcYR = 0.0f;
+        bool prepared = false;
+        bool hasAudioA = false, hasAudioB = false;
+
+        void ensurePrepared()
+        {
+            if (prepared) return;
+            dlyL.assign(kDlySize, 0.0f);
+            dlyR.assign(kDlySize, 0.0f);
+            for (auto& b : fdn) b.assign(kFdnSize, 0.0f);
+            reelAL.assign(kReelSize, 0.0f); reelAR.assign(kReelSize, 0.0f);
+            reelBL.assign(kReelSize, 0.0f); reelBR.assign(kReelSize, 0.0f);
+            prepared = true;
+            reset();
+        }
+
+        void clearLoops() noexcept
+        {
+            if (!prepared) return;
+            std::fill(reelAL.begin(), reelAL.end(), 0.0f);
+            std::fill(reelAR.begin(), reelAR.end(), 0.0f);
+            std::fill(reelBL.begin(), reelBL.end(), 0.0f);
+            std::fill(reelBR.begin(), reelBR.end(), 0.0f);
+            hasAudioA = false;
+            hasAudioB = false;
+        }
+
+        void reset() noexcept
+        {
+            if (!prepared) return;
+            std::fill(dlyL.begin(), dlyL.end(), 0.0f);
+            std::fill(dlyR.begin(), dlyR.end(), 0.0f);
+            for (auto& b : fdn) std::fill(b.begin(), b.end(), 0.0f);
+            clearLoops();
+            dlyWrite = 0;
+            fdnWrite.fill(0);
+            reelPosA = reelPosB = 0.0f;
+            shimmerPhase = 0.0f;
+            ksLpL = ksLpR = envIn = gateHoldSec = gateGain = 0.0f;
+            fdnLp.fill(0.0f);
+            dcXL = dcYL = dcXR = dcYR = 0.0f;
+        }
+
+        void process(float* outL, float* outR, int numSamples, float sr, float bpm,
+                     float deltaT01, float regen01, float shift01, float dlyMix01,
+                     float diffuse01, int diffuseMode,
+                     bool recA, bool recB, float loopALvl, float loopBLvl,
+                     bool reverseLoop, float loopDrift01) noexcept
+        {
+            if (!prepared) return;
+            const float safeSr = std::max(8000.0f, sr);
+            const float invSr = 1.0f / safeSr;
+            const float safeBpm = juce::jlimit(40.0f, 240.0f, bpm);
+            const float beatSec = 60.0f / safeBpm;
+
+            auto fastTanh = [](float x) noexcept -> float
+            {
+                x = juce::jlimit(-2.95f, 2.95f, x);
+                const float x2 = x * x;
+                return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+            };
+
+            // 1. Stereo Morphing Delay: 0..0.25 = Karplus-Strong Resonator (0.5..18ms); 0.25..1.0 = Synced 1/32..1/2!
+            const float dt = juce::jlimit(0.0f, 1.0f, deltaT01);
+            const bool karplusMode = (dt <= 0.25f);
+            float baseDlySec = 0.12f;
+            if (karplusMode)
+            {
+                const float kNorm = dt * 4.0f; // 0..1
+                baseDlySec = 0.00055f * std::pow(32.0f, kNorm); // 0.55 ms (~1.8 kHz) .. 17.6 ms (~57 Hz) Karplus-Strong!
+            }
+            else
+            {
+                static constexpr float kDivBeats[8] = { 0.125f, 0.1667f, 0.25f, 0.3333f, 0.5f, 0.6667f, 1.0f, 2.0f };
+                const int dIdx = juce::jlimit(0, 7, static_cast<int>(std::floor(((dt - 0.25f) / 0.75f) * 7.99f)));
+                baseDlySec = juce::jlimit(0.02f, 1.20f, beatSec * kDivBeats[dIdx]);
+            }
+            const float shiftRatio = 1.0f + juce::jlimit(0.0f, 0.50f, shift01 * 0.42f);
+            const float dSecL = baseDlySec;
+            const float dSecR = karplusMode ? (baseDlySec * (1.0f + shift01 * 0.018f)) : std::min(1.25f, baseDlySec * shiftRatio);
+            const float dlyFb = karplusMode ? (0.45f + regen01 * 0.51f) : (regen01 * 0.96f);
+            const float dlyMix = juce::jlimit(0.0f, 1.0f, dlyMix01);
+            const float ksDampA = 1.0f - std::exp(-6.2831853f * (karplusMode ? 4800.0f : 7800.0f) * invSr);
+
+            // 2. 6-Mode DIFFUSE Parallel Reverb (0=Normal, 1=Bliss, 2=Ducked, 3=Gated, 4=Dark, 5=Space)
+            const int rMode = juce::jlimit(0, 5, diffuseMode);
+            const float diff = juce::jlimit(0.0f, 1.0f, diffuse01);
+            static constexpr float kFdnSec[4] = { 0.0313f, 0.0389f, 0.0471f, 0.0563f };
+            const float roomMul = (rMode == 5) ? 1.55f : ((rMode == 4) ? 1.30f : ((rMode == 3) ? 0.85f : (0.65f + diff * 0.65f)));
+            const float fdnFb = (rMode == 5) ? (0.82f + diff * 0.145f)
+                              : ((rMode == 4) ? (0.76f + diff * 0.16f)
+                              : ((rMode == 1) ? (0.68f + diff * 0.24f)
+                              : ((rMode == 3) ? 0.84f
+                              : (0.42f + diff * 0.48f))));
+            const float fdnDampHz = (rMode == 4) ? 1450.0f : ((rMode == 1) ? 8200.0f : 4800.0f);
+            const float fdnDampA = 1.0f - std::exp(-6.2831853f * fdnDampHz * invSr);
+            const float dcA = std::exp(-6.2831853f * 16.0f * invSr);
+            const float envAtkA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.008f * safeSr));
+            const float envRelA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.160f * safeSr));
+
+            // 3. Dual-Reel Looper Length (4 beats capped to kReelSize) & Hoisted Block-Invariant Delay/FDN Tap Offsets!
+            const int reelLen = juce::jlimit(4096, kReelSize - 8, static_cast<int>(beatSec * 2.0f * safeSr));
+            const float reelDir = reverseLoop ? -1.0f : 1.0f;
+            const float driftStep = 1.0f + juce::jlimit(0.0f, 0.50f, loopDrift01 * 0.50f) * 0.0045f;
+
+            const float dSampL = juce::jlimit(2.0f, static_cast<float>(kDlySize - 4), dSecL * safeSr);
+            const int   dIntL  = static_cast<int>(dSampL);
+            const float dFracL = dSampL - static_cast<float>(dIntL);
+            const float dSampR = juce::jlimit(2.0f, static_cast<float>(kDlySize - 4), dSecR * safeSr);
+            const int   dIntR  = static_cast<int>(dSampR);
+            const float dFracR = dSampR - static_cast<float>(dIntR);
+            const float dlyWetScale = dlyMix * (karplusMode ? 0.85f : 0.78f);
+            const float cross = karplusMode ? 0.04f : 0.20f;
+            const float keep  = 1.0f - cross;
+
+            int   fdnInt[4];
+            float fdnFrac[4];
+            for (int k = 0; k < 4; ++k)
+            {
+                const float ds = juce::jlimit(8.0f, static_cast<float>(kFdnSize - 4), (kFdnSec[k] * roomMul) * safeSr);
+                fdnInt[k]  = static_cast<int>(ds);
+                fdnFrac[k] = ds - static_cast<float>(fdnInt[k]);
+            }
+            const bool anyDly  = (dlyMix > 0.001f);
+            const bool anyRev  = (diff > 0.002f) || (rMode == 3);
+            const bool anyLoop = (recA || hasAudioA || recB || hasAudioB);
+            const float blissScale = 0.48f * diff;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float dryL = outL[i];
+                const float dryR = outR[i];
+                const float inMag = std::max(std::abs(dryL), std::abs(dryR));
+                envIn += ((inMag > envIn) ? envAtkA : envRelA) * (inMag - envIn);
+
+                // A) Stereo Morphing Delay / Karplus-Strong Comb Resonator
+                float postDlyL = dryL, postDlyR = dryR;
+                if (anyDly)
+                {
+                    const int r0L = (dlyWrite - dIntL) & kDlyMask;
+                    const int r1L = (r0L - 1) & kDlyMask;
+                    const float tapL = dlyL[static_cast<size_t>(r0L)] + dFracL * (dlyL[static_cast<size_t>(r1L)] - dlyL[static_cast<size_t>(r0L)]);
+                    const int r0R = (dlyWrite - dIntR) & kDlyMask;
+                    const int r1R = (r0R - 1) & kDlyMask;
+                    const float tapR = dlyR[static_cast<size_t>(r0R)] + dFracR * (dlyR[static_cast<size_t>(r1R)] - dlyR[static_cast<size_t>(r0R)]);
+                    ksLpL += ksDampA * (tapL - ksLpL);
+                    ksLpR += ksDampA * (tapR - ksLpR);
+                    dlyL[static_cast<size_t>(dlyWrite)] = fastTanh(dryL + (ksLpL * keep + ksLpR * cross) * dlyFb);
+                    dlyR[static_cast<size_t>(dlyWrite)] = fastTanh(dryR + (ksLpR * keep + ksLpL * cross) * dlyFb);
+                    dlyWrite = (dlyWrite + 1) & kDlyMask;
+                    postDlyL += ksLpL * dlyWetScale;
+                    postDlyR += ksLpR * dlyWetScale;
+                }
+
+                // B) 6-Mode Parallel DIFFUSE Reverb (Normal / Bliss Shimmer / Ducked / Gated / Dark / Space)
+                float sumL = postDlyL, sumR = postDlyR;
+                if (anyRev)
+                {
+                    float x[4];
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        const int r0 = (fdnWrite[static_cast<size_t>(k)] - fdnInt[k]) & kFdnMask;
+                        const int r1 = (r0 - 1) & kFdnMask;
+                        const auto& b = fdn[static_cast<size_t>(k)];
+                        float sVal = b[static_cast<size_t>(r0)] + fdnFrac[k] * (b[static_cast<size_t>(r1)] - b[static_cast<size_t>(r0)]);
+                        if (rMode == 1)
+                            sVal = sVal * 0.74f + (sVal * sVal - 0.12f) * blissScale;
+                        fdnLp[static_cast<size_t>(k)] += fdnDampA * (sVal - fdnLp[static_cast<size_t>(k)]);
+                        x[k] = fdnLp[static_cast<size_t>(k)];
+                    }
+                    const float h0 = 0.5f * (x[0] + x[1] + x[2] + x[3]);
+                    const float h1 = 0.5f * (x[0] - x[1] + x[2] - x[3]);
+                    const float h2 = 0.5f * (x[0] + x[1] - x[2] - x[3]);
+                    const float h3 = 0.5f * (x[0] - x[1] - x[2] + x[3]);
+                    fdn[0][static_cast<size_t>(fdnWrite[0])] = fastTanh(postDlyL * 0.62f + h0 * fdnFb);
+                    fdn[1][static_cast<size_t>(fdnWrite[1])] = fastTanh(postDlyR * 0.62f + h1 * fdnFb);
+                    fdn[2][static_cast<size_t>(fdnWrite[2])] = fastTanh(postDlyL * 0.62f + h2 * fdnFb);
+                    fdn[3][static_cast<size_t>(fdnWrite[3])] = fastTanh(postDlyR * 0.62f + h3 * fdnFb);
+                    for (int k = 0; k < 4; ++k)
+                        fdnWrite[static_cast<size_t>(k)] = (fdnWrite[static_cast<size_t>(k)] + 1) & kFdnMask;
+
+                    float rWet = (rMode == 3) ? 0.52f : juce::jlimit(0.0f, 0.92f, diff * 0.92f);
+                    if (rMode == 2)
+                        rWet *= juce::jlimit(0.18f, 1.0f, 1.0f - envIn * 3.8f);
+                    else if (rMode == 3)
+                    {
+                        if (inMag > 0.015f) gateHoldSec = 0.04f + diff * 0.60f;
+                        else gateHoldSec = std::max(0.0f, gateHoldSec - invSr);
+                        const float tgtG = (gateHoldSec > 0.0f) ? 1.0f : 0.0f;
+                        gateGain += ((tgtG > gateGain) ? 0.08f : 0.004f) * (tgtG - gateGain);
+                        rWet *= gateGain;
+                    }
+                    sumL += 0.58f * (x[0] + x[2]) * rWet;
+                    sumR += 0.58f * (x[1] + x[3]) * rWet;
+                }
+
+                // C) Dual-Reel Frippertronics Tape Looper (Loop A & Loop B w/ Reverse & Stereo Drift!)
+                if (anyLoop)
+                {
+                    auto stepReel = [&](std::vector<float>& rL, std::vector<float>& rR, float& pos, bool rec, bool& hasA, float lvl) noexcept
+                    {
+                        const int idxL = juce::jlimit(0, reelLen - 1, static_cast<int>(pos));
+                        float posR = pos * driftStep;
+                        if (posR >= static_cast<float>(reelLen)) posR -= static_cast<float>(reelLen);
+                        const int idxR = juce::jlimit(0, reelLen - 1, static_cast<int>(posR));
+                        const float playL = hasA ? rL[static_cast<size_t>(idxL)] : 0.0f;
+                        const float playR = hasA ? rR[static_cast<size_t>(idxR)] : 0.0f;
+                        if (rec)
+                        {
+                            rL[static_cast<size_t>(idxL)] = fastTanh(playL * 0.88f + sumL);
+                            rR[static_cast<size_t>(idxL)] = fastTanh(playR * 0.88f + sumR);
+                            hasA = true;
+                        }
+                        if (hasA && lvl > 0.002f)
+                        {
+                            sumL += playL * lvl * 0.82f;
+                            sumR += playR * lvl * 0.82f;
+                        }
+                        pos += reelDir;
+                        if (pos >= static_cast<float>(reelLen)) pos -= static_cast<float>(reelLen);
+                        else if (pos < 0.0f) pos += static_cast<float>(reelLen);
+                    };
+                    stepReel(reelAL, reelAR, reelPosA, recA, hasAudioA, loopALvl);
+                    stepReel(reelBL, reelBR, reelPosB, recB, hasAudioB, loopBLvl);
+                }
+
+                dcYL = sumL - dcXL + dcA * dcYL; dcXL = sumL;
+                dcYR = sumR - dcXR + dcA * dcYR; dcXR = sumR;
+                outL[i] = (dcYL > -3.5f && dcYL < 3.5f) ? fastTanh(dcYL) : 0.0f;
+                outR[i] = (dcYR > -3.5f && dcYR < 3.5f) ? fastTanh(dcYR) : 0.0f;
+            }
+        }
+    };
+    CosmographFxUnit cosmoFx;
+    std::atomic<float> cosmoPressureEnv       { 0.0f };
+    std::atomic<float> cosmoReelPhase         { 0.0f };
+    std::atomic<bool>  cosmoLoopAHasAudio     { false };
+    std::atomic<bool>  cosmoLoopBHasAudio     { false };
+    std::atomic<bool>  cosmoPendingClearLoops { false };
+    std::atomic<int>   cosmoTouchPlateReq     { -1 };
+    std::atomic<float> cosmoTouchVelReq       { 0.0f };
+    std::atomic<int>   cosmoActivePlate       { -1 };
+    int                cosmoPrevPlate         = -1;
+
+    // Lazy-Allocated Per-Voice Comb-/Comb+ Resonator Bank for Model_OpBoxII (0 bytes unless OpBox II is active!)
+    struct OpBoxCombBank
+    {
+        static constexpr int kVoices = 16;
+        static constexpr int kLen    = 2048;
+        static constexpr int kMask   = kLen - 1;
+        std::vector<float> buf;
+        std::array<int, kVoices> wr {};
+        std::array<float, kVoices> lp {};
+        bool prepared = false;
+
+        void ensurePrepared()
+        {
+            if (prepared) return;
+            buf.assign(static_cast<size_t>(kVoices * kLen), 0.0f);
+            prepared = true;
+            reset();
+        }
+        void reset() noexcept
+        {
+            if (!prepared) return;
+            std::fill(buf.begin(), buf.end(), 0.0f);
+            wr.fill(0);
+            lp.fill(0.0f);
+        }
+        inline void resetVoice(int vIdx) noexcept
+        {
+            if (!prepared || vIdx < 0 || vIdx >= kVoices) return;
+            float* ptr = buf.data() + static_cast<size_t>(vIdx * kLen);
+            std::fill(ptr, ptr + kLen, 0.0f);
+            wr[static_cast<size_t>(vIdx)] = 0;
+            lp[static_cast<size_t>(vIdx)] = 0.0f;
+        }
+        inline float processSample(int vIdx, float x, float delaySamp, float fbSigned, float lpAlpha) noexcept
+        {
+            if (!prepared || vIdx < 0 || vIdx >= kVoices) return x;
+            float* ptr = buf.data() + static_cast<size_t>(vIdx * kLen);
+            const int w = wr[static_cast<size_t>(vIdx)];
+            const float d = juce::jlimit(2.0f, static_cast<float>(kLen - 4), delaySamp);
+            const int dInt = static_cast<int>(d);
+            const float frac = d - static_cast<float>(dInt);
+            const int r0 = (w - dInt) & kMask;
+            const int r1 = (r0 - 1) & kMask;
+            const float tap = ptr[r0] + frac * (ptr[r1] - ptr[r0]);
+            float& lps = lp[static_cast<size_t>(vIdx)];
+            lps += lpAlpha * (tap - lps);
+            const float y = x + lps * fbSigned;
+            const float yClamped = juce::jlimit(-2.85f, 2.85f, y);
+            const float y2 = yClamped * yClamped;
+            ptr[w] = yClamped * (27.0f + y2) / (27.0f + 9.0f * y2);
+            wr[static_cast<size_t>(vIdx)] = (w + 1) & kMask;
+            return ptr[w];
+        }
+    };
+    OpBoxCombBank      opBoxComb;
+    std::atomic<int>   opBoxTrigReq    { -1 };
+    std::atomic<float> opBoxTrigVelReq { 0.0f };
+    std::atomic<int>   opBoxActiveTrig { -1 };
+    std::atomic<float> opBoxLevelEnv   { 0.0f };
+    int                opBoxPrevTrig   = -1;
 };
 
 } // namespace larus

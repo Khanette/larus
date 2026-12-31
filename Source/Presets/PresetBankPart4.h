@@ -1604,6 +1604,753 @@ inline void appendPart4(std::vector<PresetData>& list)
             {"env1_attack", 0.018f}, {"env1_decay", 0.52f}, {"env1_sustain", 0.96f}, {"env1_release", 0.30f},
             {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.18f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.28f}
         });
+
+    // =========================================================================
+    // 35. MATRIX II — 15 ICONIC ANALOG 16x16 MATRIX MODULAR PRESETS (5 Bass / 5 Keys / 5 Lead)
+    // =========================================================================
+    pushPreset(list, Model_MatrixII, "Bass", "Berlin Matrix Acid",
+        "Pounding Berlin dark-techno analog bassline with Sharkfin Osc 1, Super-Saw Osc 2, gritty 24dB LPF & BBD slap delay!",
+        { "LPF", "RES", "DRIVE", "BBD FX" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 0.0f}, {"osca_oct", -1.0f}, {"oscb_oct", -1.0f}, {"oscb_fine", 6.0f},
+            {"osca_wt_pos", 0.72f}, {"osca_level", 0.76f}, {"osca_blend", 0.62f}, {"oscb_wt_pos", 0.55f}, {"oscb_level", 0.32f}, {"oscb_blend", 0.70f},
+            {"flt2_cutoff", 22.0f}, {"flt_cutoff", 560.0f}, {"flt_res", 0.56f}, {"flt_drive", 0.54f}, {"flt_mode", 2.0f}, {"flt_keytrack", 0.45f},
+            {"mod1_amt", 0.64f}, {"env1_attack", 0.006f}, {"env1_sustain", 0.52f}, {"env1_decay", 0.28f}, {"env1_release", 0.16f},
+            {"flt2_on", 0.0f}, {"flt2_mode", 1.0f}, {"fx_delay_time_l", 0.22f}, {"fx_delay_fb", 0.32f}, {"flt_fat", 0.18f},
+            {"osca_width", 0.88f}, {"osca_pan", 0.42f}, {"oscb_pan", 0.58f}, {"flt2_res", 0.40f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Bass", "Sharkfin Sub Pulse",
+        "Massive sub-octave Osc 1 Inverted Sharkfin Sine + narrow PWM Pulse driven through warm low-tilt analog output!",
+        { "SHAPE", "LPF", "TILT", "SUB" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 0.0f}, {"osca_oct", -1.0f}, {"oscb_oct", -1.0f},
+            {"osca_wt_pos", 0.24f}, {"osca_level", 0.58f}, {"osca_blend", 0.90f}, {"oscb_level", 0.18f}, {"oscb_blend", 0.28f},
+            {"sub_direct", 1.0f}, {"sub_level", 0.52f},
+            {"flt2_cutoff", 20.0f}, {"flt_cutoff", 420.0f}, {"flt_res", 0.28f}, {"flt_drive", 0.44f}, {"flt_mode", 2.0f}, {"flt_keytrack", 0.50f},
+            {"mod1_amt", 0.42f}, {"env1_attack", 0.006f}, {"env1_sustain", 0.78f}, {"env1_decay", 0.36f}, {"env1_release", 0.18f},
+            {"flt_fat", 0.06f}, {"osca_width", 0.90f}, {"osca_pan", 0.46f}, {"oscb_pan", 0.54f}, {"flt2_res", 0.26f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Bass", "Super-Saw Sync Bass",
+        "Aggressive OSC 2 -> OSC 1 Hard Sync + Dual Super-Saw industrial bass with punchy Trapezoid filter bark!",
+        { "SYNC", "LPF", "DRIVE", "DELAY" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 5.0f}, {"osca_oct", -1.0f}, {"oscb_oct", -1.0f}, {"oscb_semi", 5.0f},
+            {"osca_warp_mode", 1.0f}, {"osca_wt_pos", 0.65f}, {"osca_level", 0.62f}, {"osca_blend", 0.42f},
+            {"oscb_wt_pos", 0.88f}, {"oscb_level", 0.30f}, {"oscb_blend", 0.85f}, {"mod5_amt", 0.22f},
+            {"flt2_cutoff", 24.0f}, {"flt_cutoff", 780.0f}, {"flt_res", 0.42f}, {"flt_drive", 0.62f}, {"flt_mode", 2.0f},
+            {"mod1_amt", 0.62f}, {"env1_attack", 0.006f}, {"env1_sustain", 0.58f}, {"env1_decay", 0.30f}, {"env1_release", 0.16f},
+            {"flt2_on", 0.0f}, {"flt2_mode", 0.0f}, {"fx_delay_time_l", 0.18f}, {"fx_delay_fb", 0.28f}, {"flt_fat", 0.16f},
+            {"osca_width", 0.86f}, {"osca_pan", 0.40f}, {"oscb_pan", 0.60f}, {"flt2_res", 0.45f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Bass", "BBD Dub Ring Bass",
+        "Deep subterranean dub-techno bass accented by subtle 4-quadrant Ring Mod grit & dark BBD echo tails!",
+        { "RING", "LPF", "BBD TIME", "FDBK" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 3.0f}, {"oscb_wt", 0.0f}, {"osca_oct", -1.0f}, {"oscb_oct", -1.0f}, {"oscb_semi", 7.0f},
+            {"osca_wt_pos", 0.55f}, {"osca_level", 0.68f}, {"osca_blend", 0.68f}, {"oscb_blend", 0.48f}, {"osca_warp_amt", 0.32f},
+            {"flt2_cutoff", 24.0f}, {"flt_cutoff", 480.0f}, {"flt_res", 0.46f}, {"flt_drive", 0.46f}, {"flt_mode", 2.0f},
+            {"mod1_amt", 0.55f}, {"env1_attack", 0.006f}, {"env1_sustain", 0.38f}, {"env1_decay", 0.26f}, {"env1_release", 0.22f},
+            {"flt2_on", 0.0f}, {"flt2_mode", 1.0f}, {"fx_delay_time_l", 0.38f}, {"fx_delay_fb", 0.56f}, {"flt_fat", 0.36f},
+            {"osca_width", 0.88f}, {"osca_pan", 0.35f}, {"oscb_pan", 0.65f}, {"flt2_res", 0.38f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Bass", "Self-Osc 808 Sub",
+        "Pure sinewave self-oscillating multimode filter (RES >= 7) tuned via KEYC for booming modular 808 bass!",
+        { "LPF", "RES", "DECAY", "DRIVE" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 7.0f}, {"osca_oct", -1.0f},
+            {"osca_wt_pos", 0.50f}, {"osca_level", 0.24f}, {"osca_blend", 0.72f}, {"oscb_level", 0.0f}, {"oscb_blend", 0.14f},
+            {"flt2_cutoff", 20.0f}, {"flt_cutoff", 210.0f}, {"flt_res", 0.76f}, {"flt_drive", 0.42f}, {"flt_mode", 2.0f}, {"flt_keytrack", 1.0f},
+            {"mod1_amt", 0.38f}, {"env1_attack", 0.006f}, {"env1_sustain", 0.62f}, {"env1_decay", 0.52f}, {"env1_release", 0.24f},
+            {"flt_fat", 0.08f}, {"osca_width", 0.88f}, {"osca_pan", 0.48f}, {"oscb_pan", 0.52f}, {"flt2_res", 0.32f}, {"sub_on", 0.0f}
+        });
+
+    // 5 Keys
+    pushPreset(list, Model_MatrixII, "Keys", "112dB Tape Drone Pad",
+        "Lush Baltic analog polysynth pad floating on high-feedback Tape Reverb drone wash & slow Osc 3 waveshape drift!",
+        { "LPF", "SHP MOD", "REV TIME", "REV FB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 1.0f}, {"osca_oct", 0.0f}, {"oscb_oct", 0.0f}, {"oscb_fine", 10.0f},
+            {"osca_wt_pos", 0.62f}, {"osca_level", 0.56f}, {"osca_blend", 0.68f}, {"oscb_wt_pos", 0.74f}, {"oscb_level", 0.38f}, {"oscb_blend", 0.68f},
+            {"lfo1_rate", 1.2f}, {"sub_level", 0.42f}, {"mod2_amt", 0.24f}, {"mod4_amt", 0.42f},
+            {"flt2_cutoff", 90.0f}, {"flt_cutoff", 2100.0f}, {"flt_res", 0.28f}, {"flt_drive", 0.26f}, {"flt_mode", 2.0f}, {"flt_keytrack", 0.55f},
+            {"mod1_amt", 0.34f}, {"env1_attack", 0.32f}, {"env1_sustain", 0.88f}, {"env1_decay", 0.90f}, {"env1_release", 0.85f},
+            {"flt2_on", 1.0f}, {"flt2_mode", 0.0f}, {"fx_delay_time_l", 0.68f}, {"fx_delay_fb", 0.78f}, {"flt_fat", 0.56f},
+            {"osca_width", 0.84f}, {"osca_pan", 0.22f}, {"oscb_pan", 0.78f}, {"flt2_res", 0.54f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Keys", "Input 2 Invert Autopan",
+        "Official Manual p.22 patch: Scope Out normalled to Input 2 Invert driving opposite Ch1/Ch2 stereo autopanning!",
+        { "PAN RATE", "LPF", "RES", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 2.0f}, {"sub_on", 1.0f}, {"osca_oct", 0.0f}, {"oscb_oct", 0.0f}, {"oscb_fine", 6.0f},
+            {"osca_wt_pos", 0.58f}, {"osca_level", 0.68f}, {"osca_blend", 0.54f}, {"oscb_wt_pos", 0.48f}, {"oscb_blend", 0.58f},
+            {"lfo1_rate", 3.6f}, {"sub_level", 0.62f}, {"mod8_amt", 0.78f}, {"mod2_amt", 0.16f},
+            {"flt2_cutoff", 60.0f}, {"flt_cutoff", 2600.0f}, {"flt_res", 0.30f}, {"flt_drive", 0.28f}, {"flt_mode", 2.0f},
+            {"mod1_amt", 0.42f}, {"env1_attack", 0.045f}, {"env1_sustain", 0.82f}, {"env1_decay", 0.62f}, {"env1_release", 0.58f},
+            {"flt2_on", 1.0f}, {"flt2_mode", 0.0f}, {"fx_delay_time_l", 0.52f}, {"fx_delay_fb", 0.58f}, {"flt_fat", 0.40f},
+            {"osca_width", 0.86f}, {"osca_pan", 0.06f}, {"oscb_pan", 0.94f}, {"flt2_res", 0.52f}
+        });
+    pushPreset(list, Model_MatrixII, "Keys", "4-Quad Metallic Bells",
+        "Shimmering 4-quadrant Ring Modulator (Osc1 x Osc2 +19st) crystalline modular keys with Stereo Tape Delay!",
+        { "RING LVL", "LPF", "DELAY", "DECAY" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 3.0f}, {"oscb_wt", 0.0f}, {"osca_oct", 0.0f}, {"oscb_oct", 1.0f}, {"oscb_semi", 7.0f},
+            {"osca_wt_pos", 0.50f}, {"osca_level", 0.28f}, {"osca_blend", 0.78f}, {"oscb_level", 0.20f}, {"oscb_blend", 0.62f},
+            {"osca_warp_amt", 0.76f},
+            {"flt2_cutoff", 160.0f}, {"flt_cutoff", 5200.0f}, {"flt_res", 0.24f}, {"flt_drive", 0.22f}, {"flt_mode", 2.0f}, {"flt_keytrack", 0.65f},
+            {"mod1_amt", 0.46f}, {"env1_attack", 0.006f}, {"env1_sustain", 0.22f}, {"env1_decay", 0.68f}, {"env1_release", 0.72f},
+            {"flt2_on", 0.0f}, {"flt2_mode", 0.0f}, {"fx_delay_time_l", 0.36f}, {"fx_delay_fb", 0.48f}, {"flt_fat", 0.42f},
+            {"osca_width", 0.86f}, {"osca_pan", 0.24f}, {"oscb_pan", 0.76f}, {"flt2_res", 0.62f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Keys", "Bandpass Velvet Keys",
+        "Unique serial HPF + LPF tuned as a sweeping resonant Bandpass (CV:BOTH) for warm, vocal analog keys!",
+        { "HPF", "LPF", "RES", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f}, {"oscb_oct", 0.0f}, {"oscb_fine", 5.0f},
+            {"osca_wt_pos", 0.66f}, {"osca_level", 0.68f}, {"osca_blend", 0.56f}, {"oscb_wt_pos", 0.42f}, {"oscb_blend", 0.62f},
+            {"flt2_cutoff", 280.0f}, {"flt_cutoff", 2400.0f}, {"flt_res", 0.46f}, {"flt_drive", 0.30f}, {"flt_mode", 0.0f}, {"flt_keytrack", 0.60f},
+            {"mod1_amt", 0.44f}, {"env1_attack", 0.012f}, {"env1_sustain", 0.62f}, {"env1_decay", 0.54f}, {"env1_release", 0.46f},
+            {"flt2_on", 1.0f}, {"flt2_mode", 0.0f}, {"fx_delay_time_l", 0.48f}, {"fx_delay_fb", 0.54f}, {"flt_fat", 0.36f},
+            {"osca_width", 0.86f}, {"osca_pan", 0.30f}, {"oscb_pan", 0.70f}, {"flt2_res", 0.54f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Keys", "Looping Trapezoid Chords",
+        "Auto-cycling Trapezoid EG pulsing polyphonic analog chords with Osc 3 VC-Decay & spacious BBD echo!",
+        { "DECAY", "ON", "LPF", "BBD FX" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 6.0f}, {"flt2_parallel", 1.0f}, {"osca_oct", 0.0f}, {"oscb_oct", 0.0f}, {"oscb_fine", 8.0f},
+            {"osca_wt_pos", 0.60f}, {"osca_level", 0.66f}, {"osca_blend", 0.52f}, {"oscb_wt_pos", 0.66f}, {"oscb_blend", 0.66f},
+            {"lfo1_rate", 2.1f}, {"sub_level", 0.38f}, {"mod8_amt", 0.45f},
+            {"flt2_cutoff", 80.0f}, {"flt_cutoff", 1600.0f}, {"flt_res", 0.36f}, {"flt_drive", 0.30f}, {"flt_mode", 2.0f},
+            {"mod1_amt", 0.58f}, {"env1_attack", 0.014f}, {"env1_sustain", 0.14f}, {"env1_decay", 0.24f}, {"env1_release", 0.18f},
+            {"flt2_on", 0.0f}, {"flt2_mode", 1.0f}, {"fx_delay_time_l", 0.34f}, {"fx_delay_fb", 0.46f}, {"flt_fat", 0.38f},
+            {"osca_width", 0.90f}, {"osca_pan", 0.26f}, {"oscb_pan", 0.74f}, {"flt2_res", 0.52f}, {"sub_on", 0.0f}
+        });
+
+    // 5 Lead
+    pushPreset(list, Model_MatrixII, "Lead", "Hard Sync Matrix Lead",
+        "Cutting Baltic mono lead with OSC 2 Hard-Synced to OSC 1 (+7st), Sharkfin edge & Tape Delay trails!",
+        { "SYNC PITCH", "LPF", "RES", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.08f}, {"osca_wt", 0.0f}, {"osca_warp_mode", 1.0f},
+            {"osca_oct", 0.0f}, {"oscb_oct", 0.0f}, {"oscb_semi", 7.0f},
+            {"osca_wt_pos", 0.78f}, {"osca_level", 0.64f}, {"osca_blend", 0.48f}, {"oscb_wt_pos", 0.64f}, {"oscb_level", 0.40f}, {"oscb_blend", 0.80f},
+            {"flt2_cutoff", 65.0f}, {"flt_cutoff", 2200.0f}, {"flt_res", 0.42f}, {"flt_drive", 0.48f}, {"flt_mode", 2.0f}, {"flt_keytrack", 0.65f},
+            {"mod1_amt", 0.56f}, {"env1_attack", 0.008f}, {"env1_sustain", 0.82f}, {"env1_decay", 0.42f}, {"env1_release", 0.28f},
+            {"flt2_on", 0.0f}, {"flt2_mode", 0.0f}, {"fx_delay_time_l", 0.30f}, {"fx_delay_fb", 0.44f}, {"flt_fat", 0.34f},
+            {"osca_width", 0.88f}, {"osca_pan", 0.36f}, {"oscb_pan", 0.64f}, {"flt2_res", 0.58f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Lead", "S&H Bitcrush Acid Lead",
+        "Official Manual p.9 trick: high-rate Sample & Hold clocked into audio range for raw analogue bitcrush lead!",
+        { "S&H RATE", "RND LVL", "LPF", "BBD FX" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 4.0f}, {"sub_shape", 1.0f}, {"lfo2_rate", 22.0f}, {"oscb_detune", 0.72f},
+            {"osca_oct", 0.0f}, {"oscb_oct", 0.0f}, {"oscb_fine", 8.0f},
+            {"osca_wt_pos", 0.68f}, {"osca_level", 0.72f}, {"osca_blend", 0.44f}, {"oscb_wt_pos", 0.70f}, {"oscb_blend", 0.66f},
+            {"flt2_cutoff", 95.0f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.48f}, {"flt_drive", 0.52f}, {"flt_mode", 2.0f},
+            {"mod1_amt", 0.52f}, {"mod2_amt", 0.22f}, {"env1_attack", 0.006f}, {"env1_sustain", 0.74f}, {"env1_decay", 0.34f}, {"env1_release", 0.22f},
+            {"flt2_on", 0.0f}, {"flt2_mode", 1.0f}, {"fx_delay_time_l", 0.24f}, {"fx_delay_fb", 0.42f}, {"flt_fat", 0.28f},
+            {"osca_width", 0.88f}, {"osca_pan", 0.38f}, {"oscb_pan", 0.62f}, {"flt2_res", 0.58f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Lead", "Dual Super-Saw Rave",
+        "Colossal OSC 2 Dual Super-Saw + OSC 1 Sharkfin stack with soaring Tape Reverb for modern electronic leads!",
+        { "SHAPE", "LPF", "DRIVE", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f}, {"oscb_oct", 0.0f}, {"oscb_fine", 12.0f},
+            {"osca_wt_pos", 0.82f}, {"osca_level", 0.74f}, {"osca_blend", 0.52f}, {"oscb_wt_pos", 0.96f}, {"oscb_level", 0.44f}, {"oscb_blend", 0.88f},
+            {"flt2_cutoff", 110.0f}, {"flt_cutoff", 4200.0f}, {"flt_res", 0.26f}, {"flt_drive", 0.42f}, {"flt_mode", 2.0f}, {"flt_keytrack", 0.60f},
+            {"mod1_amt", 0.44f}, {"env1_attack", 0.008f}, {"env1_sustain", 0.84f}, {"env1_decay", 0.48f}, {"env1_release", 0.36f},
+            {"flt2_on", 1.0f}, {"flt2_mode", 0.0f}, {"fx_delay_time_l", 0.54f}, {"fx_delay_fb", 0.56f}, {"flt_fat", 0.38f},
+            {"osca_width", 0.86f}, {"osca_pan", 0.24f}, {"oscb_pan", 0.76f}, {"flt2_res", 0.60f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Lead", "Joystick FM Sci-Fi",
+        "Cross-FM (Osc2 -> Osc1) + Joystick X/Y morphing shapes & filter frequency with eerie Reverb echo!",
+        { "JOY X", "JOY Y", "O2->FM", "REVERB" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.14f}, {"osca_wt", 5.0f}, {"osca_oct", 0.0f}, {"oscb_oct", 1.0f}, {"oscb_semi", 5.0f},
+            {"osca_wt_pos", 0.56f}, {"osca_level", 0.52f}, {"osca_blend", 0.74f}, {"oscb_wt_pos", 0.50f}, {"oscb_blend", 0.62f},
+            {"mod5_amt", 0.56f}, {"mod6_amt", 0.68f}, {"mod7_amt", 0.72f}, {"macro1", 0.58f}, {"macro2", 0.60f}, {"macro3", 0.80f}, {"macro4", 0.80f},
+            {"flt2_cutoff", 140.0f}, {"flt_cutoff", 2800.0f}, {"flt_res", 0.52f}, {"flt_drive", 0.36f}, {"flt_mode", 2.0f},
+            {"mod1_amt", 0.48f}, {"env1_attack", 0.022f}, {"env1_sustain", 0.80f}, {"env1_decay", 0.56f}, {"env1_release", 0.48f},
+            {"flt2_on", 1.0f}, {"flt2_mode", 0.0f}, {"fx_delay_time_l", 0.62f}, {"fx_delay_fb", 0.68f}, {"flt_fat", 0.46f},
+            {"osca_width", 0.86f}, {"osca_pan", 0.28f}, {"oscb_pan", 0.72f}, {"flt2_res", 0.58f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_MatrixII, "Lead", "Pure Sine Self-Osc Whistle",
+        "Theremin-like singing self-oscillating filter lead (RES=7.8, KEYC=100%) gliding smoothly over Tape Delay!",
+        { "LPF", "RES", "GLIDE", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.18f}, {"osca_wt", 7.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.50f}, {"osca_level", 0.10f}, {"osca_blend", 0.42f}, {"oscb_level", 0.0f}, {"oscb_blend", 0.08f},
+            {"lfo1_rate", 5.2f}, {"sub_level", 0.22f}, {"mod3_amt", 0.08f},
+            {"flt2_cutoff", 120.0f}, {"flt_cutoff", 880.0f}, {"flt_res", 0.78f}, {"flt_drive", 0.28f}, {"flt_mode", 2.0f}, {"flt_keytrack", 1.0f},
+            {"mod1_amt", 0.12f}, {"env1_attack", 0.030f}, {"env1_sustain", 0.90f}, {"env1_decay", 0.52f}, {"env1_release", 0.42f},
+            {"flt2_on", 0.0f}, {"flt2_mode", 0.0f}, {"fx_delay_time_l", 0.38f}, {"fx_delay_fb", 0.54f}, {"flt_fat", 0.44f},
+            {"osca_width", 0.86f}, {"osca_pan", 0.34f}, {"oscb_pan", 0.66f}, {"flt2_res", 0.56f}, {"sub_on", 0.0f}
+        });
+
+    // =========================================================================
+    // 36. COSMOGRAPH (u-Tonal Expressive 5-Oscillator West Coast Synth & Dual-Reel Looper)
+    //     5 Bass + 5 Keys + 5 Lead
+    // =========================================================================
+    // --- BASS (5) ---
+    pushPreset(list, Model_Cosmograph, "Bass", "West Coast Fold Bass",
+        "Punchy monophonic Buchla-style wavefolded sine + sub bass with snappy LPG filter strike and zero mud!",
+        { "FOLD", "FILTER", "SUB AMP", "SIZE" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.03f}, {"osca_wt", 0.0f}, {"osca_oct", -1.0f},
+            {"osca_wt_pos", 0.38f}, {"osca_blend", 0.58f}, {"osca_warp_amt", 0.68f}, {"osca_level", 0.86f},
+            {"oscb_level", 0.14f}, {"osca_semi", -12.0f}, {"oscb_semi", 7.0f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.66f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 620.0f}, {"flt_res", 0.32f}, {"mod2_amt", 0.64f},
+            {"env1_attack", 0.004f}, {"env1_release", 0.22f}, {"flt2_parallel", 0.0f},
+            {"flt_fat", 0.08f}, {"flt_drive", 0.12f}, {"flt2_mode", 0.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Bass", "Buchla Vactrol Pluck Bass",
+        "Organic Vactrol Staccato low-pass-gate pluck bass excited through short Karplus-Strong comb resonance!",
+        { "SIZE", "FOLD", "DELTA T", "FILTER" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 0.0f}, {"osca_oct", -1.0f},
+            {"osca_wt_pos", 0.54f}, {"osca_blend", 0.44f}, {"osca_warp_amt", 0.58f}, {"osca_level", 0.86f},
+            {"oscb_level", 0.18f}, {"sub_shape", 2.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.52f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 780.0f}, {"flt_res", 0.28f}, {"mod2_amt", 0.72f},
+            {"env1_attack", 0.002f}, {"env1_release", 0.34f}, {"flt2_parallel", 1.0f},
+            {"fx_delay_time_l", 0.14f}, {"fx_delay_fb", 0.44f}, {"flt_fat", 0.32f},
+            {"flt_drive", 0.14f}, {"flt2_mode", 0.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Bass", "Hijaz Quarter-Tone Sub",
+        "Hypnotic Maqam Hijaz microtonal bass blending asymmetric TILT formant skew with audio-rate FM growl!",
+        { "TILT", "MOD AMT", "SUB AMP", "FILTER" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.045f}, {"osca_wt", 2.0f}, {"osca_oct", -1.0f},
+            {"osca_wt_pos", 0.46f}, {"osca_blend", 0.74f}, {"osca_warp_amt", 0.42f}, {"osca_level", 0.84f},
+            {"oscb_level", 0.20f}, {"sub_shape", 1.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.58f},
+            {"lfo1_rate", 2.4f}, {"lfo1_shape", 0.0f}, {"oscb_wt", 1.0f}, {"mod1_amt", 0.26f}, {"sub_direct", 0.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 740.0f}, {"flt_res", 0.34f}, {"mod2_amt", 0.58f},
+            {"env1_attack", 0.006f}, {"env1_release", 0.28f}, {"flt2_parallel", 0.0f},
+            {"flt_fat", 0.14f}, {"flt_drive", 0.18f}, {"flt2_mode", 4.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Bass", "Karplus Comb Resonator Bass",
+        "Metallic experimental bass running DELTA T <= 25% Karplus-Strong comb resonator with resonant feedback!",
+        { "DELTA T", "REGEN", "DLY MIX", "SIZE" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 0.0f}, {"osca_oct", -1.0f},
+            {"osca_wt_pos", 0.64f}, {"osca_blend", 0.36f}, {"osca_warp_amt", 0.52f}, {"osca_level", 0.82f},
+            {"oscb_level", 0.22f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.48f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 1100.0f}, {"flt_res", 0.36f}, {"mod2_amt", 0.54f},
+            {"env1_attack", 0.003f}, {"env1_release", 0.26f}, {"flt2_parallel", 0.0f},
+            {"fx_delay_time_l", 0.18f}, {"fx_delay_fb", 0.68f}, {"osca_detune", 0.18f}, {"flt_fat", 0.54f},
+            {"flt_drive", 0.16f}, {"flt2_mode", 4.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Bass", "Dark Diffuse Alias Bass",
+        "Brooding sub-octave harmonic-alias bass (F1=-12, F2=-5) soaked in Dark Diffuse cavern reverb!",
+        { "ALIAS", "DIFFUSE", "FILTER", "FOLD" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.04f}, {"osca_wt", 0.0f}, {"osca_oct", -1.0f},
+            {"osca_wt_pos", 0.32f}, {"osca_blend", 0.46f}, {"osca_warp_amt", 0.48f}, {"osca_level", 0.82f},
+            {"oscb_level", 0.52f}, {"osca_semi", -12.0f}, {"oscb_semi", -5.0f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.56f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 680.0f}, {"flt_res", 0.24f}, {"mod2_amt", 0.48f},
+            {"env1_attack", 0.012f}, {"env1_release", 0.36f}, {"flt2_parallel", 0.0f},
+            {"flt_fat", 0.12f}, {"flt_drive", 0.36f}, {"flt2_mode", 4.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+
+    // --- KEYS (5) ---
+    pushPreset(list, Model_Cosmograph, "Keys", "Bliss Shimmer Glass Harp",
+        "Crystalline phase-distorted harmonic alias chords (F1=+7, F2=+12) floating in Bliss octave-shimmer reverb!",
+        { "SIZE", "ALIAS", "DIFFUSE", "FOLD" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.62f}, {"osca_blend", 0.54f}, {"osca_warp_amt", 0.44f}, {"osca_level", 0.82f},
+            {"oscb_level", 0.48f}, {"osca_semi", 7.0f}, {"oscb_semi", 12.0f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.22f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3600.0f}, {"flt_res", 0.18f}, {"mod2_amt", 0.36f},
+            {"env1_attack", 0.045f}, {"env1_release", 0.88f}, {"flt2_parallel", 0.0f},
+            {"fx_delay_time_l", 0.58f}, {"fx_delay_fb", 0.42f}, {"osca_detune", 0.32f}, {"flt_fat", 0.28f},
+            {"flt_drive", 0.62f}, {"flt2_mode", 1.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Keys", "Hirajoshi Microtonal Bells",
+        "Japanese Hirajoshi scale Vactrol Staccato bells with 5th-Osc AM ring chimes & vast Space reverb tail!",
+        { "SIZE", "MOD AMT", "DIFFUSE", "FILTER" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 3.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.76f}, {"osca_blend", 0.68f}, {"osca_warp_amt", 0.36f}, {"osca_level", 0.84f},
+            {"oscb_level", 0.38f}, {"osca_semi", 7.0f}, {"oscb_semi", 12.0f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.14f},
+            {"lfo1_rate", 4.6f}, {"lfo1_shape", 0.0f}, {"oscb_wt", 0.0f}, {"mod1_amt", 0.42f}, {"sub_direct", 0.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 4800.0f}, {"flt_res", 0.22f}, {"mod2_amt", 0.44f},
+            {"env1_attack", 0.004f}, {"env1_release", 0.76f}, {"flt2_parallel", 1.0f},
+            {"fx_delay_time_l", 0.52f}, {"fx_delay_fb", 0.38f}, {"flt_fat", 0.26f},
+            {"flt_drive", 0.56f}, {"flt2_mode", 5.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Keys", "Pelog Gamelan Poly Keys",
+        "Balinese Pelog microtonal percussive metallophone keys using Karplus-Strong comb resonance & Ducked verb!",
+        { "DELTA T", "ALIAS", "SIZE", "DIFFUSE" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 4.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.68f}, {"osca_blend", 0.60f}, {"osca_warp_amt", 0.48f}, {"osca_level", 0.80f},
+            {"oscb_level", 0.60f}, {"osca_semi", 7.0f}, {"oscb_semi", 12.0f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.16f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 4200.0f}, {"flt_res", 0.24f}, {"mod2_amt", 0.48f},
+            {"env1_attack", 0.003f}, {"env1_release", 0.62f}, {"flt2_parallel", 1.0f},
+            {"fx_delay_time_l", 0.12f}, {"fx_delay_fb", 0.64f}, {"osca_detune", 0.28f}, {"flt_fat", 0.48f},
+            {"flt_drive", 0.48f}, {"flt2_mode", 2.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Keys", "Space Frippertronics Pad",
+        "Lush 5-Limit Just Intonation ambient pad with slow LFO stereo auto-pan, synced delay & infinite Space verb!",
+        { "DIFFUSE", "DLY MIX", "LFO AMT", "FOLD" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 1.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.38f}, {"osca_blend", 0.48f}, {"osca_warp_amt", 0.36f}, {"osca_level", 0.80f},
+            {"oscb_level", 0.34f}, {"osca_semi", 7.0f}, {"oscb_semi", 12.0f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.30f},
+            {"lfo2_shape", 0.0f}, {"lfo2_rate", 0.65f}, {"mod3_amt", 0.56f}, {"lfo3_shape", 0.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 2400.0f}, {"flt_res", 0.18f}, {"mod2_amt", 0.32f},
+            {"env1_attack", 0.18f}, {"env1_release", 1.15f}, {"flt2_parallel", 0.0f},
+            {"fx_delay_time_l", 0.66f}, {"fx_delay_fb", 0.56f}, {"osca_detune", 0.40f}, {"flt_fat", 0.42f},
+            {"flt_drive", 0.72f}, {"flt2_mode", 5.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Keys", "Gated West Coast Clav",
+        "Razor-sharp asymmetric TILT + SIZE phase-distorted West Coast clavinet with punchy Gated Diffuse tail!",
+        { "SIZE", "TILT", "FOLD", "DIFFUSE" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.80f}, {"osca_blend", 0.82f}, {"osca_warp_amt", 0.62f}, {"osca_level", 0.84f},
+            {"oscb_level", 0.24f}, {"osca_semi", 12.0f}, {"oscb_semi", 7.0f},
+            {"sub_shape", 1.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.20f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.26f}, {"mod2_amt", 0.56f},
+            {"env1_attack", 0.002f}, {"env1_release", 0.38f}, {"flt2_parallel", 1.0f},
+            {"fx_delay_time_l", 0.44f}, {"fx_delay_fb", 0.28f}, {"flt_fat", 0.16f},
+            {"flt_drive", 0.44f}, {"flt2_mode", 3.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+
+    // --- LEAD (5) ---
+    pushPreset(list, Model_Cosmograph, "Lead", "Astral Wavefolder Lead",
+        "Expressive legato West Coast Buchla-folded lead with 5th-Osc TILT animation, stereo Shift delay & Bliss halo!",
+        { "FOLD", "MOD AMT", "FILTER", "DIFFUSE" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.09f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.46f}, {"osca_blend", 0.52f}, {"osca_warp_amt", 0.78f}, {"osca_level", 0.86f},
+            {"oscb_level", 0.26f}, {"osca_semi", 7.0f}, {"oscb_semi", 12.0f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.28f},
+            {"lfo1_rate", 1.8f}, {"lfo1_shape", 0.0f}, {"oscb_wt", 3.0f}, {"mod1_amt", 0.46f}, {"sub_direct", 0.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 2600.0f}, {"flt_res", 0.30f}, {"mod2_amt", 0.48f},
+            {"env1_attack", 0.014f}, {"env1_release", 0.46f}, {"flt2_parallel", 0.0f},
+            {"fx_delay_time_l", 0.54f}, {"fx_delay_fb", 0.46f}, {"osca_detune", 0.36f}, {"flt_fat", 0.34f},
+            {"flt_drive", 0.42f}, {"flt2_mode", 1.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Lead", "Audio-Rate FM Siren Lead",
+        "Cutting key-tracked 5th-Oscillator FM solo sculpted through resonant Bandpass LPG filter & Space echo!",
+        { "MOD SPD", "MOD AMT", "FILTER", "RES" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.11f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.40f}, {"osca_blend", 0.50f}, {"osca_warp_amt", 0.46f}, {"osca_level", 0.86f},
+            {"oscb_level", 0.22f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.26f},
+            {"lfo1_rate", 4.2f}, {"lfo1_shape", 0.0f}, {"oscb_wt", 1.0f}, {"mod1_amt", 0.42f}, {"sub_direct", 0.0f},
+            {"flt_mode", 2.0f}, {"flt_cutoff", 1650.0f}, {"flt_res", 0.46f}, {"mod2_amt", 0.44f},
+            {"env1_attack", 0.018f}, {"env1_release", 0.52f}, {"flt2_parallel", 0.0f},
+            {"fx_delay_time_l", 0.62f}, {"fx_delay_fb", 0.48f}, {"osca_detune", 0.30f}, {"flt_fat", 0.36f},
+            {"flt_drive", 0.48f}, {"flt2_mode", 5.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Lead", "Harmonic Alias Fifth Lead",
+        "Bold singing parallel-fifth & octave Alias lead (F1=+7, F2=+12) with LFO vibrato & Ducked stereo ambience!",
+        { "ALIAS", "SIZE", "LFO AMT", "DIFFUSE" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.07f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.58f}, {"osca_blend", 0.32f}, {"osca_warp_amt", 0.54f}, {"osca_level", 0.84f},
+            {"oscb_level", 0.68f}, {"osca_semi", 7.0f}, {"oscb_semi", 12.0f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.24f},
+            {"lfo2_shape", 0.0f}, {"lfo2_rate", 5.4f}, {"mod3_amt", 0.22f}, {"lfo3_shape", 4.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3100.0f}, {"flt_res", 0.24f}, {"mod2_amt", 0.42f},
+            {"env1_attack", 0.012f}, {"env1_release", 0.44f}, {"flt2_parallel", 0.0f},
+            {"fx_delay_time_l", 0.50f}, {"fx_delay_fb", 0.42f}, {"osca_detune", 0.24f}, {"flt_fat", 0.32f},
+            {"flt_drive", 0.46f}, {"flt2_mode", 2.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Lead", "Slendro Bowed Flute Lead",
+        "Intimate Indonesian Slendro 5-TET expressive flute-like lead with warm glissando & subtle synced echoes!",
+        { "GLISS", "TILT", "FILTER", "DLY MIX" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.14f}, {"osca_wt", 5.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.22f}, {"osca_blend", 0.62f}, {"osca_warp_amt", 0.28f}, {"osca_level", 0.86f},
+            {"oscb_level", 0.14f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.18f},
+            {"lfo2_shape", 0.0f}, {"lfo2_rate", 4.8f}, {"mod3_amt", 0.14f}, {"lfo3_shape", 4.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 2800.0f}, {"flt_res", 0.20f}, {"mod2_amt", 0.34f},
+            {"env1_attack", 0.055f}, {"env1_release", 0.54f}, {"flt2_parallel", 0.0f},
+            {"fx_delay_time_l", 0.56f}, {"fx_delay_fb", 0.44f}, {"osca_detune", 0.22f}, {"flt_fat", 0.38f},
+            {"flt_drive", 0.38f}, {"flt2_mode", 0.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+    pushPreset(list, Model_Cosmograph, "Lead", "19-TET Xenoharmonic Solo",
+        "Adventurous 19-TET xenoharmonic lead with 5th-Osc wavefold modulation, Karplus shimmer & Dark cavern verb!",
+        { "FOLD", "MOD AMT", "DELTA T", "DIFFUSE" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.08f}, {"osca_wt", 7.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.66f}, {"osca_blend", 0.42f}, {"osca_warp_amt", 0.72f}, {"osca_level", 0.84f},
+            {"oscb_level", 0.36f}, {"osca_semi", 5.0f}, {"oscb_semi", 12.0f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.22f},
+            {"lfo1_rate", 3.4f}, {"lfo1_shape", 1.0f}, {"oscb_wt", 4.0f}, {"mod1_amt", 0.48f}, {"sub_direct", 0.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3400.0f}, {"flt_res", 0.32f}, {"mod2_amt", 0.46f},
+            {"env1_attack", 0.010f}, {"env1_release", 0.48f}, {"flt2_parallel", 0.0f},
+            {"fx_delay_time_l", 0.16f}, {"fx_delay_fb", 0.56f}, {"osca_detune", 0.24f}, {"flt_fat", 0.40f},
+            {"flt_drive", 0.46f}, {"flt2_mode", 4.0f}, {"flt2_on", 0.0f}, {"sub_on", 0.0f}
+        });
+
+    // =========================================================================
+    // 37. LEVIATHAN 8 (8-Voice Wavemorphing + 8 Mutants + Dual Series/Parallel Filters!)
+    //     5 Bass + 5 Keys + 5 Lead
+    // =========================================================================
+    // --- BASS (5) ---
+    pushPreset(list, Model_Leviathan8, "Bass", "Fat24 WavStack Sub Bass",
+        "Colossal bass-compensated LP Fat24 ladder sub bass with 5-copy WavStack unison, Warm Mode & Osc 3 sine!",
+        { "CUTOFF", "WAVSTACK", "DRIVE", "OSC 3" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.03f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.48f}, {"osca_oct", -1.0f},
+            {"osca_warp_mode", 1.0f}, {"osca_warp_amt", 0.42f}, {"osca_blend", 0.72f}, {"osca_level", 0.86f},
+            {"oscb_wt", 4.0f}, {"oscb_wt_pos", 0.30f}, {"oscb_oct", -1.0f}, {"oscb_fine", 6.0f},
+            {"oscb_warp_mode", 3.0f}, {"oscb_warp_amt", 0.24f}, {"oscb_blend", 0.50f}, {"oscb_level", 0.62f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.68f}, {"sub_direct", 1.0f},
+            {"flt_mode", 1.0f}, {"flt_cutoff", 520.0f}, {"flt_res", 0.38f}, {"flt_drive", 0.34f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.68f}, {"mod2_amt", 0.04f},
+            {"env1_attack", 0.004f}, {"env1_decay", 0.46f}, {"env1_sustain", 0.74f}, {"env1_release", 0.18f},
+            {"env2_attack", 0.003f}, {"env2_decay", 0.26f}, {"env2_sustain", 0.16f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 0.0f}
+        });
+    pushPreset(list, Model_Leviathan8, "Bass", "PW-Sqeez Acid Morph Bass",
+        "Aggressive Scorpio WaveScan acid bass twisted by time-compressed PW-Sqeez Mutant & gritty LP MS20 Sallen-Key!",
+        { "MS20 CUT", "PW-SQEEZ", "RES", "DRIVE" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.055f}, {"osca_wt", 4.0f}, {"osca_wt_pos", 0.54f}, {"osca_oct", -1.0f},
+            {"osca_warp_mode", 4.0f}, {"osca_warp_amt", 0.64f}, {"osca_blend", 0.80f}, {"osca_level", 0.88f},
+            {"oscb_wt", 0.0f}, {"oscb_wt_pos", 0.44f}, {"oscb_oct", -1.0f}, {"oscb_level", 0.54f},
+            {"sub_shape", 2.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.46f}, {"sub_direct", 0.0f},
+            {"flt_mode", 3.0f}, {"flt_cutoff", 620.0f}, {"flt_res", 0.54f}, {"flt_drive", 0.46f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.72f}, {"mod5_amt", 0.32f},
+            {"env1_attack", 0.003f}, {"env1_decay", 0.38f}, {"env1_sustain", 0.64f}, {"env1_release", 0.16f},
+            {"env2_attack", 0.003f}, {"env2_decay", 0.22f}, {"env2_sustain", 0.12f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.16f}, {"fx_reverb_on", 0.0f}
+        });
+    pushPreset(list, Model_Leviathan8, "Bass", "FM-Lin Neuro Growl Bass",
+        "Talking modern neuro-bass combining Tronic FM-Lin Mutant, Vowel Formant Filter 1 & Parallel SEM Notch Filter 2!",
+        { "VOWEL", "FM-LIN", "F2 NOTCH", "SCAN" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.04f}, {"osca_wt", 6.0f}, {"osca_wt_pos", 0.58f}, {"osca_oct", -1.0f},
+            {"osca_warp_mode", 0.0f}, {"osca_warp_amt", 0.58f}, {"osca_blend", 0.78f}, {"osca_level", 0.86f},
+            {"oscb_wt", 4.0f}, {"oscb_wt_pos", 0.46f}, {"oscb_oct", -1.0f}, {"oscb_level", 0.66f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.56f}, {"sub_direct", 1.0f},
+            {"flt_mode", 7.0f}, {"flt_cutoff", 980.0f}, {"flt_res", 0.52f}, {"flt_drive", 0.48f},
+            {"flt2_on", 1.0f}, {"flt2_parallel", 1.0f}, {"flt2_mode", 1.0f}, {"flt2_drive", 0.50f}, {"flt2_cutoff", 1100.0f}, {"flt2_res", 0.46f},
+            {"mod1_amt", 0.56f}, {"mod3_amt", -0.44f}, {"mod6_amt", 0.36f}, {"lfo2_rate", 2.4f},
+            {"env1_attack", 0.004f}, {"env1_decay", 0.52f}, {"env1_sustain", 0.78f}, {"env1_release", 0.20f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.18f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 0.0f}
+        });
+    pushPreset(list, Model_Leviathan8, "Bass", "BitRedux Cyberpunk Bass",
+        "Gritty pixelated oscillator BitRedux + PhazDiff phase-difference Mutant slammed into steep 48dB LP 8-Pole!",
+        { "BITRDX", "PHAZDIFF", "8-POLE", "DRIVE" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.025f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.56f}, {"osca_oct", -1.0f},
+            {"osca_warp_mode", 7.0f}, {"osca_warp_amt", 0.62f}, {"osca_blend", 0.72f}, {"osca_detune", 0.52f}, {"osca_level", 0.86f},
+            {"oscb_wt", 6.0f}, {"oscb_wt_pos", 0.38f}, {"oscb_oct", -1.0f}, {"oscb_level", 0.60f},
+            {"sub_shape", 3.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.54f}, {"sub_direct", 1.0f},
+            {"flt_mode", 6.0f}, {"flt_cutoff", 820.0f}, {"flt_res", 0.34f}, {"flt_drive", 0.44f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.66f},
+            {"env1_attack", 0.003f}, {"env1_decay", 0.42f}, {"env1_sustain", 0.72f}, {"env1_release", 0.18f},
+            {"env2_attack", 0.003f}, {"env2_decay", 0.24f}, {"env2_sustain", 0.18f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 0.0f}
+        });
+    pushPreset(list, Model_Leviathan8, "Bass", "Harmonic Ring Sub Bass",
+        "Dark modern techno bass fusing Harmonic Sweep Mutant, OSC 1 x OSC 2 Ring Mod & resonant LP Ldr24 punch!",
+        { "HARMONIC", "RING MOD", "CUTOFF", "OSC 3" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 7.0f}, {"osca_wt_pos", 0.36f}, {"osca_oct", -1.0f},
+            {"osca_warp_mode", 6.0f}, {"osca_warp_amt", 0.54f}, {"osca_blend", 0.74f}, {"osca_level", 0.82f},
+            {"oscb_wt", 3.0f}, {"oscb_wt_pos", 0.42f}, {"oscb_oct", -1.0f}, {"oscb_semi", 7.0f}, {"oscb_detune", 0.42f}, {"oscb_level", 0.52f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.66f}, {"sub_direct", 1.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 640.0f}, {"flt_res", 0.36f}, {"flt_drive", 0.38f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.62f},
+            {"env1_attack", 0.003f}, {"env1_decay", 0.44f}, {"env1_sustain", 0.68f}, {"env1_release", 0.18f},
+            {"env2_attack", 0.003f}, {"env2_decay", 0.28f}, {"env2_sustain", 0.14f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.12f}
+        });
+
+    // --- KEYS (5) ---
+    pushPreset(list, Model_Leviathan8, "Keys", "Polymorph WaveScan Pad",
+        "THE flagship 8-voice Wavemorph pad: evolving Classic+SpectGlass WaveScan, 5-copy WavStack, Warm Mode & Cloud!",
+        { "M1 SCAN", "M2 MUT", "CUTOFF", "CLOUD" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.42f}, {"osca_warp_mode", 1.0f}, {"osca_warp_amt", 0.46f}, {"osca_blend", 0.70f},
+            {"oscb_wt", 1.0f}, {"oscb_wt_pos", 0.36f}, {"oscb_fine", 8.0f}, {"oscb_warp_mode", 0.0f}, {"oscb_warp_amt", 0.24f}, {"oscb_blend", 0.56f},
+            {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.32f}, {"sub_direct", 1.0f}, {"osca_width", 0.82f},
+            {"flt_mode", 1.0f}, {"flt_cutoff", 2200.0f}, {"flt_res", 0.20f}, {"flt_drive", 0.20f},
+            {"flt2_on", 1.0f}, {"flt2_mode", 0.0f}, {"flt2_drive", 0.14f}, {"flt2_cutoff", 5600.0f}, {"flt2_res", 0.16f},
+            {"mod1_amt", 0.44f}, {"mod5_amt", 0.34f}, {"mod6_amt", 0.32f}, {"lfo2_rate", 0.38f},
+            {"env1_attack", 0.18f}, {"env1_decay", 1.15f}, {"env1_sustain", 0.86f}, {"env1_release", 1.05f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.30f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.22f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.84f}, {"fx_reverb_mix", 0.36f}
+        });
+    pushPreset(list, Model_Leviathan8, "Keys", "Vokz Choir Morph Keys",
+        "Ethereal VokzForm vocal wavetable keys sculpted by Vowel Formant Filter 1 + Parallel SEM Bandpass & Cloud!",
+        { "VOWEL", "VOKZ SCAN", "F2 BP", "CLOUD" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 2.0f}, {"osca_wt_pos", 0.44f}, {"osca_warp_mode", 1.0f}, {"osca_warp_amt", 0.38f}, {"osca_blend", 0.64f},
+            {"oscb_wt", 5.0f}, {"oscb_wt_pos", 0.52f}, {"oscb_fine", 9.0f}, {"oscb_warp_mode", 7.0f}, {"oscb_warp_amt", 0.28f}, {"oscb_blend", 0.54f},
+            {"sub_level", 0.24f}, {"sub_direct", 1.0f}, {"osca_width", 0.86f},
+            {"flt_mode", 7.0f}, {"flt_cutoff", 1650.0f}, {"flt_res", 0.40f}, {"flt_drive", 0.18f},
+            {"flt2_on", 1.0f}, {"flt2_parallel", 1.0f}, {"flt2_mode", 0.0f}, {"flt2_drive", 0.46f}, {"flt2_cutoff", 2400.0f}, {"flt2_res", 0.26f},
+            {"mod1_amt", 0.38f}, {"mod6_amt", 0.34f}, {"lfo2_rate", 0.32f},
+            {"env1_attack", 0.12f}, {"env1_decay", 1.10f}, {"env1_sustain", 0.86f}, {"env1_release", 0.92f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.28f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.20f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_mix", 0.38f}
+        });
+    pushPreset(list, Model_Leviathan8, "Keys", "Klangor Glass Electric Piano",
+        "Sparkling crystalline electric piano combining Klangor + SpectGlass FM-Lin bell tines & organic LP Gate!",
+        { "FM TINE", "LP GATE", "CHORUS", "DELAY" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 1.0f}, {"osca_wt_pos", 0.28f}, {"osca_warp_mode", 0.0f}, {"osca_warp_amt", 0.44f}, {"osca_blend", 0.62f},
+            {"oscb_wt", 3.0f}, {"oscb_wt_pos", 0.34f}, {"oscb_oct", 1.0f}, {"oscb_warp_mode", 0.0f}, {"oscb_warp_amt", 0.26f}, {"oscb_level", 0.46f},
+            {"sub_shape", 0.0f}, {"sub_oct", 0.0f}, {"sub_level", 0.38f}, {"sub_direct", 1.0f},
+            {"flt_mode", 5.0f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.16f}, {"flt_drive", 0.16f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.42f}, {"mod5_amt", 0.30f},
+            {"env1_attack", 0.004f}, {"env1_decay", 0.95f}, {"env1_sustain", 0.30f}, {"env1_release", 0.56f},
+            {"env3_attack", 0.002f}, {"env3_decay", 0.24f}, {"env3_sustain", 0.08f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.26f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.22f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.26f}
+        });
+    pushPreset(list, Model_Leviathan8, "Keys", "Horizon Cinematic Strings",
+        "Widescreen orchestral synth strings stacking Horizon WaveList, WavStack 5-copy & slow PW-Orig warmth!",
+        { "CUTOFF", "WAVSTACK", "WIDTH", "CLOUD" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 5.0f}, {"osca_wt_pos", 0.46f}, {"osca_warp_mode", 1.0f}, {"osca_warp_amt", 0.54f}, {"osca_blend", 0.74f},
+            {"oscb_wt", 0.0f}, {"oscb_wt_pos", 0.62f}, {"oscb_fine", 11.0f}, {"oscb_warp_mode", 3.0f}, {"oscb_warp_amt", 0.46f}, {"oscb_blend", 0.68f},
+            {"sub_shape", 1.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.28f}, {"sub_direct", 1.0f}, {"osca_width", 0.90f},
+            {"flt_mode", 2.0f}, {"flt_cutoff", 2800.0f}, {"flt_res", 0.14f}, {"flt_drive", 0.18f},
+            {"flt2_on", 1.0f}, {"flt2_mode", 0.0f}, {"flt2_drive", 0.08f}, {"flt2_cutoff", 7200.0f},
+            {"mod1_amt", 0.34f}, {"mod6_amt", 0.28f}, {"lfo2_rate", 0.44f},
+            {"env1_attack", 0.24f}, {"env1_decay", 1.25f}, {"env1_sustain", 0.88f}, {"env1_release", 1.15f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.34f}, {"fx_delay_on", 0.0f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_mix", 0.34f}
+        });
+    pushPreset(list, Model_Leviathan8, "Keys", "PW-Warp Digital Clav Keys",
+        "Snappy funky modern keys sculpted by the signature 8-segment PW-Warp Mutant & crisp 12dB Ladder bite!",
+        { "PW-WARP", "CUTOFF", "ENV 1", "CHORUS" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.52f}, {"osca_warp_mode", 5.0f}, {"osca_warp_amt", 0.68f}, {"osca_blend", 0.82f},
+            {"oscb_wt", 6.0f}, {"oscb_wt_pos", 0.36f}, {"oscb_warp_mode", 6.0f}, {"oscb_warp_amt", 0.36f}, {"oscb_level", 0.58f},
+            {"sub_level", 0.20f}, {"sub_direct", 0.0f},
+            {"flt_mode", 2.0f}, {"flt_cutoff", 2400.0f}, {"flt_res", 0.28f}, {"flt_drive", 0.28f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.56f},
+            {"env1_attack", 0.003f}, {"env1_decay", 0.46f}, {"env1_sustain", 0.24f}, {"env1_release", 0.22f},
+            {"env2_attack", 0.002f}, {"env2_decay", 0.28f}, {"env2_sustain", 0.14f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.22f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.18f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.18f}
+        });
+
+    // --- LEAD (5) ---
+    pushPreset(list, Model_Leviathan8, "Lead", "OSC Sync Hann Screamer",
+        "Soaring legato solo lead driving OSC Sync Mutant (w/ smooth Hann window) into gritty LP MS20 & stereo delay!",
+        { "OSC SYNC", "MS20 CUT", "DRIVE", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.075f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.46f},
+            {"osca_warp_mode", 2.0f}, {"osca_warp_amt", 0.72f}, {"osca_blend", 0.86f}, {"osca_level", 0.88f},
+            {"oscb_wt", 4.0f}, {"oscb_wt_pos", 0.50f}, {"oscb_fine", 8.0f}, {"oscb_level", 0.60f},
+            {"sub_level", 0.24f}, {"sub_direct", 1.0f},
+            {"flt_mode", 3.0f}, {"flt_cutoff", 2400.0f}, {"flt_res", 0.36f}, {"flt_drive", 0.42f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.52f}, {"mod5_amt", 0.42f}, {"mod7_amt", 0.14f},
+            {"env1_attack", 0.008f}, {"env1_decay", 0.62f}, {"env1_sustain", 0.86f}, {"env1_release", 0.36f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.22f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.26f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.24f}
+        });
+    pushPreset(list, Model_Leviathan8, "Lead", "PhazDiff Blade Runner Lead",
+        "Expressive cinematic ribbon solo lead with PhazDiff Mutant shimmer, LP Fat24 warmth & cavernous Cloud tail!",
+        { "PHAZDIFF", "FAT24", "FEEL", "CLOUD" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.11f}, {"vintage_drift", 0.28f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.38f},
+            {"osca_warp_mode", 7.0f}, {"osca_warp_amt", 0.58f}, {"osca_blend", 0.72f}, {"osca_level", 0.86f},
+            {"oscb_wt", 5.0f}, {"oscb_wt_pos", 0.44f}, {"oscb_fine", 9.0f}, {"oscb_level", 0.68f},
+            {"sub_level", 0.28f}, {"sub_direct", 1.0f},
+            {"flt_mode", 1.0f}, {"flt_cutoff", 1950.0f}, {"flt_res", 0.28f}, {"flt_drive", 0.30f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.48f}, {"mod7_amt", 0.18f},
+            {"env1_attack", 0.042f}, {"env1_decay", 0.75f}, {"env1_sustain", 0.88f}, {"env1_release", 0.68f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.26f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.24f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.88f}, {"fx_reverb_mix", 0.38f}
+        });
+    pushPreset(list, Model_Leviathan8, "Lead", "Harmonic Sweep Cyber Lead",
+        "Razor futuristic Tronic lead with Harmonic Sweep Mutant, Parallel SEM Notch Filter 2 & stereo echo trails!",
+        { "HARMONIC", "F2 NOTCH", "CUTOFF", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.055f}, {"osca_wt", 6.0f}, {"osca_wt_pos", 0.56f},
+            {"osca_warp_mode", 6.0f}, {"osca_warp_amt", 0.66f}, {"osca_blend", 0.82f}, {"osca_level", 0.86f},
+            {"oscb_wt", 7.0f}, {"oscb_wt_pos", 0.42f}, {"oscb_semi", 12.0f}, {"oscb_level", 0.44f},
+            {"sub_level", 0.22f}, {"sub_direct", 0.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.32f}, {"flt_drive", 0.34f},
+            {"flt2_on", 1.0f}, {"flt2_parallel", 1.0f}, {"flt2_mode", 1.0f}, {"flt2_drive", 0.50f}, {"flt2_cutoff", 1800.0f}, {"flt2_res", 0.44f},
+            {"mod1_amt", 0.46f}, {"mod4_amt", 0.42f}, {"lfo1_rate", 2.6f},
+            {"env1_attack", 0.006f}, {"env1_decay", 0.58f}, {"env1_sustain", 0.84f}, {"env1_release", 0.34f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.20f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.28f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.22f}
+        });
+    pushPreset(list, Model_Leviathan8, "Lead", "Klangor Metallic FM Solo",
+        "Cutting glassy FM-Lin + Ring Mod Klangor lead that leaps through dense modern electronic & prog mixes!",
+        { "FM-LIN", "RING MOD", "CUTOFF", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.06f}, {"osca_wt", 3.0f}, {"osca_wt_pos", 0.48f},
+            {"osca_warp_mode", 0.0f}, {"osca_warp_amt", 0.62f}, {"osca_blend", 0.78f}, {"osca_level", 0.84f},
+            {"oscb_wt", 1.0f}, {"oscb_wt_pos", 0.52f}, {"oscb_semi", 7.0f}, {"oscb_detune", 0.36f}, {"oscb_level", 0.56f},
+            {"sub_level", 0.20f}, {"sub_direct", 0.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3600.0f}, {"flt_res", 0.28f}, {"flt_drive", 0.32f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.44f}, {"mod7_amt", 0.16f},
+            {"env1_attack", 0.006f}, {"env1_decay", 0.56f}, {"env1_sustain", 0.82f}, {"env1_release", 0.38f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.26f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.26f}
+        });
+    pushPreset(list, Model_Leviathan8, "Lead", "8-Pole Warm Analog Lead",
+        "Thick silky legato lead pairing WavStack 5-copy sawtooths with the steep 48dB LP 8-Pole filter & Warm Mode!",
+        { "8-POLE", "WAVSTACK", "DRIVE", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.08f}, {"osca_wt", 0.0f}, {"osca_wt_pos", 0.40f},
+            {"osca_warp_mode", 1.0f}, {"osca_warp_amt", 0.52f}, {"osca_blend", 0.76f}, {"osca_level", 0.88f},
+            {"oscb_wt", 0.0f}, {"oscb_wt_pos", 0.58f}, {"oscb_fine", 10.0f}, {"oscb_level", 0.68f},
+            {"sub_shape", 2.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.34f}, {"sub_direct", 1.0f},
+            {"flt_mode", 6.0f}, {"flt_cutoff", 2200.0f}, {"flt_res", 0.30f}, {"flt_drive", 0.34f},
+            {"flt2_on", 0.0f}, {"mod1_amt", 0.54f}, {"mod7_amt", 0.14f},
+            {"env1_attack", 0.010f}, {"env1_decay", 0.60f}, {"env1_sustain", 0.86f}, {"env1_release", 0.40f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.24f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.24f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.24f}
+        });
+
+    // =========================================================================
+    // 38. OPBOX II (16-Voice Multi-Machine Digital FM Synth — OS 1.12!)
+    //     5 Bass + 5 Keys + 5 Lead spanning FM Tone, FM Drum, Wavetone & Swarmer!
+    // =========================================================================
+    // --- BASS (5) ---
+    pushPreset(list, Model_OpBoxII, "Bass", "FM Tone Techno Sub",
+        "Punchy Scandinavian 4-Op FM Tone bass (Algo 5 dual 2-op stacks + Lowpass 4 24dB filter + warm Pre-Filter Overdrive)!",
+        { "HARM", "FDBK", "LP4 FREQ", "OVER" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.02f}, {"osca_wt", 0.0f}, {"osca_warp_mode", 4.0f}, {"osca_oct", -1.0f},
+            {"osca_semi", 0.0f}, {"oscb_semi", 12.0f}, {"osca_wt_pos", 0.64f}, {"osca_warp_amt", 0.34f}, {"osca_blend", 0.26f},
+            {"osca_level", 0.86f}, {"oscb_level", 0.64f}, {"osca_detune", 0.10f},
+            {"flt_mode", 1.0f}, {"flt_cutoff", 560.0f}, {"flt_res", 0.28f}, {"flt_drive", 0.38f}, {"flt2_parallel", 0.0f},
+            {"mod1_amt", 0.64f}, {"env1_attack", 0.002f}, {"env1_decay", 0.42f}, {"env1_sustain", 0.62f}, {"env1_release", 0.16f},
+            {"env2_attack", 0.002f}, {"env2_decay", 0.22f}, {"env2_sustain", 0.12f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.12f}
+        });
+    pushPreset(list, Model_OpBoxII, "Bass", "FM Drum 808 Wavefold Bass",
+        "Seismic sub-bass from the FM Drum machine with tight exponential pitch sweep (STIM/SDEP), Body Wavefolder & LP4!",
+        { "SDEP", "FOLD", "OVER", "LP4 FREQ" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.035f}, {"osca_wt", 1.0f}, {"osca_oct", -1.0f},
+            {"osca_semi", 0.0f}, {"oscb_semi", 7.0f}, {"osca_wt_pos", 0.56f}, {"osca_detune", 0.16f}, {"osca_warp_amt", 0.44f},
+            {"osca_blend", 0.52f}, {"osca_level", 0.72f}, {"oscb_level", 0.42f}, {"noise_level", 0.08f},
+            {"flt_mode", 1.0f}, {"flt_cutoff", 480.0f}, {"flt_res", 0.22f}, {"flt_drive", 0.46f}, {"flt2_parallel", 0.0f},
+            {"mod1_amt", 0.54f}, {"env1_attack", 0.002f}, {"env1_decay", 0.58f}, {"env1_sustain", 0.56f}, {"env1_release", 0.20f},
+            {"env2_attack", 0.002f}, {"env2_decay", 0.16f}, {"env2_sustain", 0.06f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 0.0f}
+        });
+    pushPreset(list, Model_OpBoxII, "Bass", "Wavetone Ring-Mod Acid",
+        "Gritty modern electro bass pairing Wavetone Dual-PD Oscillators, Ring Mod, Post-Filter Bit Reduction & Multi-Mode!",
+        { "PD 1", "RING", "BIT RED", "FREQ" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.045f}, {"osca_wt", 2.0f}, {"osca_warp_mode", 1.0f}, {"osca_oct", -1.0f},
+            {"osca_wt_pos", 0.66f}, {"osca_warp_amt", 0.58f}, {"osca_blend", 0.42f}, {"osca_level", 0.84f},
+            {"oscb_wt_pos", 0.48f}, {"oscb_semi", 7.0f}, {"oscb_level", 0.68f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 620.0f}, {"flt_res", 0.54f}, {"flt2_drive", 0.08f},
+            {"flt_drive", 0.36f}, {"oscb_detune", 0.34f}, {"flt2_parallel", 1.0f}, {"mod1_amt", 0.68f},
+            {"env1_attack", 0.002f}, {"env1_decay", 0.34f}, {"env1_sustain", 0.52f}, {"env1_release", 0.14f},
+            {"env2_attack", 0.002f}, {"env2_decay", 0.18f}, {"env2_sustain", 0.08f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.14f}, {"fx_reverb_on", 0.0f}
+        });
+    pushPreset(list, Model_OpBoxII, "Bass", "Swarmer Reese Detune Sub",
+        "Massive neuro/DnB Reese bass powered by Swarmer 1+6 oscillators (M.OCT -1 + ANIM + N.MOD) into Equalizer mid-bite!",
+        { "DETUNE", "ANIM", "EQ PEAK", "OVER" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.065f}, {"osca_wt", 3.0f}, {"osca_oct", -1.0f}, {"sub_oct", -1.0f},
+            {"osca_wt_pos", 0.68f}, {"oscb_wt_pos", 0.72f}, {"osca_detune", 0.46f}, {"osca_warp_amt", 0.58f},
+            {"osca_level", 0.88f}, {"oscb_level", 0.82f}, {"noise_level", 0.14f},
+            {"flt_mode", 5.0f}, {"flt_cutoff", 920.0f}, {"flt_res", 0.76f}, {"flt2_drive", 0.58f},
+            {"flt2_res", 0.64f}, {"flt_drive", 0.42f}, {"mod1_amt", 0.42f}, {"mod2_amt", 0.24f}, {"lfo1_rate", 1.8f},
+            {"env1_attack", 0.008f}, {"env1_decay", 0.52f}, {"env1_sustain", 0.84f}, {"env1_release", 0.24f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.24f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 0.0f}
+        });
+    pushPreset(list, Model_OpBoxII, "Bass", "Comb- Hollow Dub Bass",
+        "Hypnotic Berlin dub-techno bass sculpting FM Tone through the Comb- negative-feedback hollow tube resonator!",
+        { "COMB-", "FDBK", "BASE", "DELAY" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.025f}, {"osca_wt", 0.0f}, {"osca_warp_mode", 0.0f}, {"osca_oct", -1.0f},
+            {"osca_semi", 12.0f}, {"oscb_semi", 0.0f}, {"osca_wt_pos", 0.34f}, {"osca_warp_amt", 0.28f}, {"osca_blend", 0.30f},
+            {"osca_level", 0.82f}, {"oscb_level", 0.54f},
+            {"flt_mode", 3.0f}, {"flt_cutoff", 220.0f}, {"flt_res", 0.62f}, {"flt2_drive", 0.48f}, {"flt2_res", 0.74f},
+            {"flt_drive", 0.28f}, {"mod1_amt", 0.32f},
+            {"env1_attack", 0.003f}, {"env1_decay", 0.44f}, {"env1_sustain", 0.58f}, {"env1_release", 0.22f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.24f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.16f}
+        });
+
+    // --- KEYS (5) ---
+    pushPreset(list, Model_OpBoxII, "Keys", "Psychime FM Glass Keys",
+        "Crystalline signature OpBox II chime piano (FM Tone Algo 3 + bipolar HARM sparkle + Panoramic Chorus + Supervoid)!",
+        { "HARM", "X/Y MIX", "CHORUS", "SUPERVOID" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_warp_mode", 2.0f}, {"osca_oct", 0.0f},
+            {"osca_semi", 12.0f}, {"oscb_semi", 19.0f}, {"osca_wt_pos", 0.68f}, {"osca_warp_amt", 0.22f}, {"osca_blend", 0.42f},
+            {"osca_detune", 0.22f}, {"osca_level", 0.76f}, {"oscb_level", 0.64f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 4400.0f}, {"flt_res", 0.16f}, {"flt2_drive", 0.0f}, {"flt_drive", 0.10f},
+            {"mod1_amt", 0.36f}, {"env1_attack", 0.004f}, {"env1_decay", 0.92f}, {"env1_sustain", 0.34f}, {"env1_release", 0.68f},
+            {"env2_attack", 0.002f}, {"env2_decay", 0.38f}, {"env2_sustain", 0.14f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.30f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.24f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.84f}, {"fx_reverb_mix", 0.34f}
+        });
+    pushPreset(list, Model_OpBoxII, "Keys", "Swarmer Nordic Cloud Pad",
+        "Lush widescreen Scandinavian ambient chord pad stacking Swarmer 1+6 oscillators, paired ANIM drift & Supervoid!",
+        { "DETUNE", "ANIM", "FREQ", "SUPERVOID" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 3.0f}, {"osca_oct", 0.0f}, {"sub_oct", -1.0f},
+            {"osca_wt_pos", 0.32f}, {"oscb_wt_pos", 0.54f}, {"osca_detune", 0.42f}, {"osca_warp_amt", 0.68f},
+            {"osca_blend", 0.24f}, {"osca_level", 0.74f}, {"oscb_level", 0.86f},
+            {"flt_mode", 1.0f}, {"flt_cutoff", 2200.0f}, {"flt_res", 0.18f}, {"flt2_cutoff", 95.0f}, {"flt_drive", 0.14f},
+            {"mod1_amt", 0.34f}, {"mod3_amt", 0.22f}, {"lfo2_rate", 0.42f},
+            {"env1_attack", 0.28f}, {"env1_decay", 1.25f}, {"env1_sustain", 0.86f}, {"env1_release", 1.25f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.36f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.22f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.90f}, {"fx_reverb_mix", 0.40f}
+        });
+    pushPreset(list, Model_OpBoxII, "Keys", "Comb+ Plucked Harpsichord",
+        "Physical-modeling string keys exciting the Comb+ positive-feedback resonator with crisp FM Tone attack transients!",
+        { "COMB+", "DAMP", "HARM", "SUPERVOID" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_warp_mode", 4.0f}, {"osca_oct", 0.0f},
+            {"osca_semi", 12.0f}, {"oscb_semi", 7.0f}, {"osca_wt_pos", 0.24f}, {"osca_warp_amt", 0.32f}, {"osca_blend", 0.38f},
+            {"osca_level", 0.78f}, {"oscb_level", 0.56f},
+            {"flt_mode", 4.0f}, {"flt_cutoff", 880.0f}, {"flt_res", 0.72f}, {"flt2_drive", 0.36f}, {"flt_keytrack", 1.0f},
+            {"flt_drive", 0.12f}, {"mod1_amt", 0.12f},
+            {"env1_attack", 0.002f}, {"env1_decay", 0.78f}, {"env1_sustain", 0.22f}, {"env1_release", 0.48f},
+            {"env2_attack", 0.002f}, {"env2_decay", 0.14f}, {"env2_sustain", 0.06f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.18f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.22f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.30f}
+        });
+    pushPreset(list, Model_OpBoxII, "Keys", "Wavetone Lo-Fi Tape Keys",
+        "Nostalgic Boards-of-Canada / IDM keys blending Wavetone PD oscillators, subtle SRR decimation & Base-Width warmth!",
+        { "WAV1", "SRR", "WIDTH", "DELAY" }, {
+            {"poly_mode", 0.0f}, {"vintage_drift", 0.18f}, {"osca_wt", 2.0f}, {"osca_warp_mode", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.26f}, {"osca_warp_amt", 0.34f}, {"osca_blend", 0.28f}, {"osca_level", 0.80f},
+            {"oscb_wt_pos", 0.44f}, {"oscb_semi", 0.0f}, {"oscb_fine", 9.0f}, {"oscb_level", 0.66f}, {"noise_level", 0.08f},
+            {"flt_mode", 2.0f}, {"flt_cutoff", 2600.0f}, {"flt_res", 0.14f}, {"flt2_drive", 0.0f},
+            {"flt2_cutoff", 140.0f}, {"flt2_res", 0.72f}, {"flt_fat", 0.26f}, {"flt_drive", 0.18f}, {"flt2_parallel", 1.0f},
+            {"mod4_amt", 0.28f}, {"lfo3_rate", 0.9f},
+            {"env1_attack", 0.018f}, {"env1_decay", 0.86f}, {"env1_sustain", 0.64f}, {"env1_release", 0.56f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.34f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.26f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.28f}
+        });
+    pushPreset(list, Model_OpBoxII, "Keys", "FM Drum Kalimba Mallet",
+        "Woody melodic percussion keys built on FM Drum tuned marimba harmonics, crisp click transient & Saturator Delay!",
+        { "FOLD", "NOISE", "FREQ", "DELAY" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 1.0f}, {"osca_oct", 0.0f},
+            {"osca_semi", 19.0f}, {"oscb_semi", 24.0f}, {"osca_wt_pos", 0.72f}, {"osca_detune", 0.08f}, {"osca_warp_amt", 0.14f},
+            {"osca_blend", 0.24f}, {"osca_level", 0.68f}, {"oscb_level", 0.52f}, {"noise_level", 0.18f}, {"noise_pitch", 0.72f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3800.0f}, {"flt_res", 0.22f}, {"flt2_drive", 0.08f}, {"flt_drive", 0.16f},
+            {"mod1_amt", 0.38f}, {"env1_attack", 0.002f}, {"env1_decay", 0.54f}, {"env1_sustain", 0.08f}, {"env1_release", 0.34f},
+            {"env2_attack", 0.002f}, {"env2_decay", 0.18f}, {"env2_sustain", 0.04f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.28f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.28f}
+        });
+
+    // --- LEAD (5) ---
+    pushPreset(list, Model_OpBoxII, "Lead", "Wavetone Hard-Sync Lead",
+        "Razor cutting groovebox solo using Wavetone Hard Sync (Osc1->Osc2), Multi-Mode Filter sweep & Saturator Delay!",
+        { "SYNC PD", "TUN 2", "OVER", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.055f}, {"osca_wt", 2.0f}, {"osca_warp_mode", 3.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.64f}, {"osca_warp_amt", 0.62f}, {"osca_blend", 0.54f}, {"osca_level", 0.78f},
+            {"oscb_wt_pos", 0.76f}, {"oscb_semi", 12.0f}, {"oscb_fine", 8.0f}, {"oscb_level", 0.84f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 2600.0f}, {"flt_res", 0.32f}, {"flt2_drive", 0.04f}, {"flt_drive", 0.36f},
+            {"mod1_amt", 0.52f}, {"mod3_amt", 0.28f}, {"mod4_amt", 0.18f},
+            {"env1_attack", 0.006f}, {"env1_decay", 0.56f}, {"env1_sustain", 0.86f}, {"env1_release", 0.34f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.20f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.28f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.22f}
+        });
+    pushPreset(list, Model_OpBoxII, "Lead", "FM Tone Metallic Acid Lead",
+        "Aggressive Autechre / Aphex 4-Op FM Tone lead (Algo 1 stack + high FDBK + Bit Reduction + Lowpass 4 squelch)!",
+        { "FDBK", "HARM", "BR", "LP4 FREQ" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.042f}, {"osca_wt", 0.0f}, {"osca_warp_mode", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_semi", 7.0f}, {"oscb_semi", 19.0f}, {"osca_wt_pos", 0.82f}, {"osca_warp_amt", 0.68f}, {"osca_blend", 0.22f},
+            {"osca_detune", 0.24f}, {"osca_level", 0.84f}, {"oscb_level", 0.72f},
+            {"flt_mode", 1.0f}, {"flt_cutoff", 1850.0f}, {"flt_res", 0.44f}, {"flt_drive", 0.42f}, {"oscb_detune", 0.28f},
+            {"mod1_amt", 0.58f}, {"env1_attack", 0.004f}, {"env1_decay", 0.48f}, {"env1_sustain", 0.78f}, {"env1_release", 0.26f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.26f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.20f}
+        });
+    pushPreset(list, Model_OpBoxII, "Lead", "Swarmer Anthem Supersaw",
+        "Euphoric stadium trance & melodic-techno Swarmer lead with 6 animated stereo oscillators & cavernous Supervoid!",
+        { "DETUNE", "ANIM", "FREQ", "SUPERVOID" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.068f}, {"osca_wt", 3.0f}, {"osca_oct", 0.0f}, {"sub_oct", -1.0f},
+            {"osca_wt_pos", 0.66f}, {"oscb_wt_pos", 0.70f}, {"osca_detune", 0.52f}, {"osca_warp_amt", 0.54f},
+            {"osca_level", 0.86f}, {"oscb_level", 0.88f},
+            {"flt_mode", 1.0f}, {"flt_cutoff", 2800.0f}, {"flt_res", 0.24f}, {"flt_drive", 0.26f}, {"mod1_amt", 0.48f},
+            {"env1_attack", 0.008f}, {"env1_decay", 0.62f}, {"env1_sustain", 0.88f}, {"env1_release", 0.44f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.28f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.28f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_mix", 0.32f}
+        });
+    pushPreset(list, Model_OpBoxII, "Lead", "Comb+ Cyber Bowed Lead",
+        "Expressive physical-FM solo pushing Wavetone Ring-Fixed harmonics into a singing high-feedback Comb+ resonator!",
+        { "COMB+", "RING FIX", "OVER", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.08f}, {"osca_wt", 2.0f}, {"osca_warp_mode", 2.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.52f}, {"osca_warp_amt", 0.46f}, {"osca_blend", 0.36f}, {"osca_level", 0.82f},
+            {"oscb_semi", 5.0f}, {"oscb_level", 0.62f},
+            {"flt_mode", 4.0f}, {"flt_cutoff", 660.0f}, {"flt_res", 0.68f}, {"flt2_drive", 0.32f}, {"flt_keytrack", 1.0f},
+            {"flt_drive", 0.34f}, {"mod4_amt", 0.22f},
+            {"env1_attack", 0.024f}, {"env1_decay", 0.68f}, {"env1_sustain", 0.86f}, {"env1_release", 0.46f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.22f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.26f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.28f}
+        });
+    pushPreset(list, Model_OpBoxII, "Lead", "FM Tone 8-Bit Chiptune Solo",
+        "Sparkling retro-digital arcade lead combining FM Tone Algo 8 self-feedback, heavy BR + SRR crunch & fast vibrato!",
+        { "BR", "SRR", "FDBK", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.025f}, {"osca_wt", 0.0f}, {"osca_warp_mode", 7.0f}, {"osca_oct", 0.0f},
+            {"osca_semi", 12.0f}, {"oscb_semi", 7.0f}, {"osca_wt_pos", 0.16f}, {"osca_warp_amt", 0.56f}, {"osca_blend", 0.48f},
+            {"osca_level", 0.82f}, {"oscb_level", 0.66f},
+            {"flt_mode", 5.0f}, {"flt_cutoff", 2400.0f}, {"flt_res", 0.72f}, {"flt2_drive", 0.52f},
+            {"oscb_detune", 0.54f}, {"flt_fat", 0.42f}, {"flt2_parallel", 1.0f}, {"mod4_amt", 0.28f}, {"lfo3_rate", 6.2f},
+            {"env1_attack", 0.002f}, {"env1_decay", 0.44f}, {"env1_sustain", 0.82f}, {"env1_release", 0.22f},
+            {"fx_chorus_on", 0.0f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.24f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.18f}
+        });
 }
 
 } // namespace larus::preset_bank

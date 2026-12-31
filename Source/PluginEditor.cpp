@@ -26,13 +26,13 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
         {
             if (i == Model_Vektor7) continue; // Yamaha DX7 DSP temporarily shelved for full ground-up rewrite (UI preserved intact!)
             const int itemId = i + 1; // 1-based JUCE ComboBox ID = SynthModelId + 1
-            if (i == Model_LarusDefault || i == Model_HyperTwin || i == Model_TitanX8 || i == Model_GrandM || i == Model_Brute12 || i == Model_SubStationII || i == Model_MelloMicro)
+            if (i == Model_LarusDefault || i == Model_HyperTwin || i == Model_TitanX8 || i == Model_GrandM || i == Model_Brute12 || i == Model_SubStationII || i == Model_MelloMicro || i == Model_MatrixII || i == Model_Leviathan8 || i == Model_OpBoxII)
                 modernMenu.addItem(itemId, names[i]);
             else if (i == Model_ModelV)
                 vocalMenu.addItem(itemId, names[i]);
             else if (i == Model_Clav)
                 physicalMenu.addItem(itemId, names[i]);
-            else if (i == Model_MagneOM1 || i == Model_ChromaPlane)
+            else if (i == Model_MagneOM1 || i == Model_ChromaPlane || i == Model_Cosmograph)
                 experimentalMenu.addItem(itemId, names[i]);
             else if (i == Model_Subharmonix)
                 percussiveMenu.addItem(itemId, names[i]);
@@ -47,7 +47,7 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
         rootMenu->addSubMenu("Experimental Synths",      experimentalMenu);
         rootMenu->addSubMenu("Percussive Synths",        percussiveMenu);
     }
-    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 35 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental / Percussive - or let Gemini AI auto-pick!)");
+    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 39 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental / Percussive - or let Gemini AI auto-pick!)");
     synthModelBox.onChange = [this]()
     {
         if (updatingSynthModelBox) return;
@@ -270,7 +270,7 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
     }
 
     // --- 5 Hardware Console Bank Selector Tabs ---
-    const char* tabNames[5] = { "LARUS DEFAULT (6 ENG)", "ARP / CHORD", "FX RACK (10)", "MOD MATRIX", "AI STUDIO & PRESETS" };
+    const char* tabNames[5] = { "LARUS DEFAULT (6 ENG)", "ARP / SEQ", "FX RACK (10)", "MOD MATRIX", "AI STUDIO & PRESETS" };
     for (int i = 0; i < 5; ++i)
     {
         tabButtons[static_cast<size_t>(i)].setButtonText(tabNames[i]);
@@ -841,10 +841,14 @@ void LarusAudioProcessorEditor::handleAiGenerate(const juce::String& prompt, boo
                         safeThis->selectTab(0);
                     safeThis->syncMacroLabels();
                     if (safeThis->synthPage) safeThis->synthPage->refreshVisualizers();
+                    if (safeThis->arpPage) safeThis->arpPage->repaint();
+
+                    const bool seqActive = (safeThis->audioProcessor.getAPVTS().getRawParameterValue(ParamID::arpOn)->load() >= 0.5f);
+                    safeThis->tabButtons[1].setButtonText(seqActive ? "ARP / SEQ [ON]" : "ARP / SEQ");
 
                     const juce::String synthNm = getSynthModelProfile(safeThis->audioProcessor.getActiveSynthModel()).name;
-                    safeThis->syncPresetDisplay(patchName, "AI");
-                    juce::String status = "AI Selected [" + synthNm + "]: " + patchName + " [" + res.usedModel + "]";
+                    safeThis->syncPresetDisplay(patchName, seqActive ? "AI SEQ" : "AI");
+                    juce::String status = "AI Selected [" + synthNm + "]: " + patchName + (seqActive ? " + 16-Step Seq" : "") + " [" + res.usedModel + "]";
                     if (res.didFallback) status += " (Fallback: " + res.initialModel + " -> " + res.usedModel + ")";
                     safeThis->setAiStatus(status, LarusColors::lime);
                     if (safeThis->aiPage)
@@ -1037,6 +1041,14 @@ void LarusAudioProcessorEditor::timerCallback()
     {
         currentTimerHz = desiredHz;
         startTimerHz(desiredHz);
+    }
+
+    // Keep ARP / SEQ tab indicator in sync with live arp_on parameter!
+    if (auto* arpV = audioProcessor.getAPVTS().getRawParameterValue(ParamID::arpOn))
+    {
+        const juce::String wanted = (arpV->load(std::memory_order_relaxed) >= 0.5f) ? "ARP / SEQ [ON]" : "ARP / SEQ";
+        if (tabButtons[1].getButtonText() != wanted)
+            tabButtons[1].setButtonText(wanted);
     }
 
     // Auto-finish REC if 8-second capture buffer filled up

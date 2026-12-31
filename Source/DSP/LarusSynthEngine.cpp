@@ -148,6 +148,74 @@ struct FairlightStaticRom
     }
 };
 
+// Pre-warmed band-limited 8-WaveList x 8-Slot Leviathan 8 WaveScan ROM (0 bytes per track!)
+struct Leviathan8StaticRom
+{
+    enum { kLists = 8, kSlots = 8, kMips = 5, kTbl = 256 };
+    std::vector<float> data;
+    Leviathan8StaticRom() : data(static_cast<size_t>(kLists * kSlots * kMips * kTbl), 0.0f)
+    {
+        constexpr float kTwoPi = 6.28318530718f;
+        constexpr int kMipMaxH[kMips] = { 16, 12, 8, 5, 2 };
+        for (int wl = 0; wl < kLists; ++wl)
+        {
+            for (int sl = 0; sl < kSlots; ++sl)
+            {
+                const float scan01 = static_cast<float>(sl) / static_cast<float>(kSlots - 1);
+                std::array<float, 16> h16 {};
+                getLeviathan8Harmonics(wl, scan01, h16);
+                for (int m = 0; m < kMips; ++m)
+                {
+                    const int maxH = kMipMaxH[m];
+                    float* dst = framePtr(wl, sl, m);
+                    float pk = 0.001f;
+                    for (int i = 0; i < kTbl; ++i)
+                    {
+                        const float ph = static_cast<float>(i) / static_cast<float>(kTbl);
+                        float acc = 0.0f;
+                        for (int h = 0; h < maxH; ++h)
+                            acc += h16[static_cast<size_t>(h)] * std::sin(kTwoPi * static_cast<float>(h + 1) * ph);
+                        dst[i] = acc;
+                        pk = std::max(pk, std::abs(acc));
+                    }
+                    const float invPk = 0.88f / pk;
+                    for (int i = 0; i < kTbl; ++i) dst[i] *= invPk;
+                }
+            }
+        }
+    }
+    inline float* framePtr(int wl, int sl, int mip) noexcept
+    {
+        return data.data() + (static_cast<size_t>((wl * kSlots + sl) * kMips + mip) * kTbl);
+    }
+    inline const float* framePtr(int wl, int sl, int mip) const noexcept
+    {
+        return data.data() + (static_cast<size_t>((wl * kSlots + sl) * kMips + mip) * kTbl);
+    }
+    static const Leviathan8StaticRom& get() { static const Leviathan8StaticRom rom; return rom; }
+    static inline int pickMip(float freqHz, float sampleRate) noexcept
+    {
+        const float maxH = (0.40f * sampleRate) / std::max(25.0f, freqHz);
+        if (maxH >= 16.0f) return 0;
+        if (maxH >= 12.0f) return 1;
+        if (maxH >=  8.0f) return 2;
+        if (maxH >=  5.0f) return 3;
+        return 4;
+    }
+    static inline float sampleWave(const float* f0, const float* f1, float fFrac, float ph01) noexcept
+    {
+        float p = ph01 - static_cast<float>(static_cast<int>(ph01));
+        if (p < 0.0f) p += 1.0f;
+        const float fi = p * static_cast<float>(kTbl);
+        const int i0 = static_cast<int>(fi) & (kTbl - 1);
+        const int i1 = (i0 + 1) & (kTbl - 1);
+        const float t = fi - static_cast<float>(static_cast<int>(fi));
+        const float v0 = f0[i0] + t * (f0[i1] - f0[i0]);
+        const float v1 = f1[i0] + t * (f1[i1] - f1[i0]);
+        return v0 + fFrac * (v1 - v0);
+    }
+};
+
 // Pre-warmed band-limited 8-Waveform Roland D-50 Linear Arithmetic (LA) PCM Sustaining Loop ROM (0 bytes extra per track!)
 struct Linear50StaticRom
 {
@@ -976,6 +1044,23 @@ void LarusSynthEngine::reset()
     clavierLfoPhase = 0.0f; clavierPanPhase = 0.0f;
     polysixMgPhase = 0.0f;
     chromaPlane.reset();
+    matrixIIFx.reset();
+    matrixIIScopeLevel.store(0.0f, std::memory_order_relaxed);
+    matrixIITrapLed.store(0.0f, std::memory_order_relaxed);
+    cosmoFx.reset();
+    cosmoPressureEnv.store(0.0f, std::memory_order_relaxed);
+    cosmoReelPhase.store(0.0f, std::memory_order_relaxed);
+    cosmoLoopAHasAudio.store(false, std::memory_order_relaxed);
+    cosmoLoopBHasAudio.store(false, std::memory_order_relaxed);
+    cosmoPendingClearLoops.store(false, std::memory_order_relaxed);
+    cosmoTouchPlateReq.store(-1, std::memory_order_relaxed);
+    cosmoActivePlate.store(-1, std::memory_order_relaxed);
+    cosmoPrevPlate = -1;
+    opBoxComb.reset();
+    opBoxTrigReq.store(-1, std::memory_order_relaxed);
+    opBoxActiveTrig.store(-1, std::memory_order_relaxed);
+    opBoxLevelEnv.store(0.0f, std::memory_order_relaxed);
+    opBoxPrevTrig = -1;
     arpEngine.reset();
     fxRack.reset();
     polysixBbd.reset();
@@ -1649,6 +1734,102 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
             v.laRingDcL   = 0.0f; v.laRingDcR   = 0.0f;
             v.smoothCtrlA = -1.0f; v.smoothCtrlB = -1.0f;
         }
+        if (s.synthModel == Model_MatrixII)
+        {
+            // Clean Matrix II (Modern Baltic Analog 16x16 Matrix Modular) Voice Init!
+            const float seed = static_cast<float>((note * 41) & 255) * (1.0f / 256.0f);
+            v.dx7Phase    = { 0.0f, 0.0f, 0.13f, seed, 0.0f, 0.0f }; // [0]=Osc1, [1]=Osc2, [2]=Osc2 SuperDetune, [3]=Osc3, [4]=S&H clock, [5]=Trap loop phase
+            v.dx7Fb1      = 0.0f; // S&H held value
+            v.dx7Fb2      = 0.0f; // Colored noise LP state
+            v.vlPrevSample = 0.0f; // HPF ZDF state 1
+            v.vlCurrSample = 0.0f; // HPF ZDF state 2
+            v.vlApPrev    = 0.0f; // 2x-OS prev audio sample
+            v.vlApState   = 0.0f; // Trap loop envelope value
+            v.vlAirLpHi   = 0.0f; // Last VCF out for Ringmod Source B = VCF
+            v.ssm2044     = { 0.0f, 0.0f, 0.0f, 0.0f }; // 4-Pole ZDF LPF stages
+            v.ssm2044R    = { 0.0f, 0.0f, 0.0f, 0.0f }; // Previous Osc1/Osc2 & Envelope Follower state
+            v.laRingPrevL = 0.0f; v.laRingPrevR = 0.0f;
+            v.laRingDcL   = 0.0f; v.laRingDcR   = 0.0f;
+            v.smoothCtrlA = -1.0f; v.smoothCtrlB = -1.0f;
+            v.smoothCtrlC = 0.0f;  v.smoothCtrlD = 0.0f;
+            v.clavWriteIdx = 0; // Trap loop stage: 0=ATK, 1=ON, 2=DEC, 3=OFF
+            v.laPcmAge    = 0.0f; // Trap stage elapsed seconds
+        }
+        if (s.synthModel == Model_Cosmograph)
+        {
+            // Clean Cosmograph (u-Tonal Expressive 5-Oscillator West Coast Synth) Voice Init!
+            v.dx7Phase    = { 0.0f, 0.07f, 0.19f, 0.0f, 0.0f, 0.0f }; // [0]=Main, [1]=Alias1, [2]=Alias2, [3]=Sub, [4]=ModOsc, [5]=ComplexLFO
+            v.dx7Fb1      = 0.0f; // ModOsc SR-invariant random held value
+            v.dx7Fb2      = 0.0f; // ComplexLFO SR-invariant random held value
+            v.vlPrevSample = 0.0f; // 2x-OS prev sample
+            v.vlCurrSample = 0.0f; // Vactrol Staccato envelope state
+            v.vlApPrev    = 0.0f;  // SVF ic1
+            v.vlApState   = 0.0f;  // SVF ic2
+            v.vlAirLpHi   = 1.0f;  // Vactrol strike latch
+            v.ssm2044     = { 0.0f, 0.0f, 0.0f, 0.0f }; // Reserved
+            v.ssm2044R    = { 0.0f, 0.0f, 0.0f, 0.0f }; // Reserved
+            v.laRingPrevL = 0.0f; v.laRingPrevR = 0.0f;
+            v.laRingDcL   = 0.0f; v.laRingDcR   = 0.0f;
+            v.smoothCtrlA = -1.0f; v.smoothCtrlB = -1.0f;
+            v.smoothCtrlC = 0.0f;  v.smoothCtrlD = 0.0f;
+            v.clavWriteIdx = 0;    // ModOsc SR-invariant tick counter
+            v.vlWriteIdx   = 0;    // ComplexLFO SR-invariant tick counter
+            v.laPcmAge     = 0.0f; // Note age seconds (for Vactrol Staccato)
+        }
+        if (s.synthModel == Model_Leviathan8)
+        {
+            // Clean Leviathan 8 (8-Voice Wavemorphing + Dual Mutant + Dual Filter) Voice Init!
+            const float seed = static_cast<float>((note * 37) & 255) * (1.0f / 256.0f);
+            v.dx7Phase    = { 0.0f, 0.13f, 0.29f, seed, 0.0f, 0.0f }; // [0]=Osc1, [1]=Osc2, [2]=Osc3, [3]=LFO1, [4]=LFO2, [5]=LFO3
+            v.dx7Fb1      = 0.0f; // Mutant 1 prev output feedback
+            v.dx7Fb2      = 0.0f; // Mutant 2 prev output feedback
+            v.vlPrevSample = 0.0f; // Noise LP state
+            v.vlCurrSample = 0.0f; // Warm mode low-shelf state
+            v.vlApPrev    = 0.0f; // Filter 2 SVF ic1
+            v.vlApState   = 0.0f; // Filter 2 SVF ic2
+            v.vlAirLpHi   = 0.0f; // Warm mode high-rolloff state
+            v.vlJetState  = 0.0f; // 2x-OS prev audio
+            v.ssm2044     = { 0.0f, 0.0f, 0.0f, 0.0f }; // Filter 1 Ladder/Formant stages 1..4
+            v.ssm2044R    = { 0.0f, 0.0f, 0.0f, 0.0f }; // Filter 1 8-Pole cascade / Formant stages 5..8
+            v.laRingPrevL = 0.0f; v.laRingPrevR = 0.0f;
+            v.laRingDcL   = 0.0f; v.laRingDcR   = 0.0f;
+            v.smoothCtrlA = -1.0f; v.smoothCtrlB = -1.0f;
+            v.smoothCtrlC = 0.0f;  v.smoothCtrlD = 0.0f;
+            v.clavWriteIdx = 0; // LFO1 SR-invariant tick counter
+            v.vlWriteIdx   = 0; // LFO2 SR-invariant tick counter
+            v.laPcmAge     = 0.0f;
+        }
+        if (s.synthModel == Model_OpBoxII)
+        {
+            // Clean OpBox II (16-Voice Multi-Machine FM Synth) Voice Init!
+            const int vIndex = static_cast<int>(&v - voices.data());
+            opBoxComb.resetVoice(vIndex);
+            const float seed = static_cast<float>((note * 43) & 255) * (1.0f / 256.0f);
+            v.dx7Phase      = { 0.0f, 0.0f, 0.11f, 0.27f, std::fmod(seed + 0.43f, 1.0f), std::fmod(seed + 0.71f, 1.0f) };
+            v.clavStepPhase = std::fmod(seed + 0.89f, 1.0f); // Swarmer 6th swarm oscillator phase
+            v.vlStepPhase   = 0.0f; // LFO 1 phase
+            v.clavPrevSample = 0.0f; // LFO 2 phase
+            v.clavCurrSample = 0.0f; // LFO 3 phase
+            v.clavContactSec = 0.0f; // SR-invariant SRR phase accumulator
+            v.clavContactAmp = 0.0f; // SRR held sample
+            v.dx7Fb1        = 0.0f; // FM Op A/B2 self-feedback state
+            v.dx7Fb2        = 0.0f; // Grain/S&H noise held value
+            v.vlPrevSample  = 0.0f; // Grain/S&H noise phase accumulator
+            v.vlCurrSample  = 0.0f; // Base HPF state
+            v.vlJetState    = 0.0f; // Base HPF prev input (never aliases Lowpass 4 ls4!)
+            v.vlAirLpHi     = 0.0f; // Width LPF state
+            v.vlApPrev      = 0.0f; // SVF/EQ ic1
+            v.vlApState     = 0.0f; // SVF/EQ ic2
+            v.ssm2044       = { 0.0f, 0.0f, 0.0f, 0.0f }; // Lowpass 4 ladder states
+            v.ssm2044R      = { 0.0f, 0.0f, 0.0f, 0.0f }; // R-channel stereo filter states
+            v.laRingPrevL   = 0.0f; v.laRingPrevR = 0.0f;
+            v.laRingDcL     = 0.0f; v.laRingDcR   = 0.0f;
+            v.smoothCtrlA   = -1.0f; v.smoothCtrlB = -1.0f;
+            v.smoothCtrlC   = 0.0f;  v.smoothCtrlD = 0.0f;
+            v.clavWriteIdx  = 0;    // LFO 1 S&H tick counter
+            v.vlWriteIdx    = 0;    // LFO 2 S&H tick counter
+            v.laPcmAge      = 0.0f; // Note age seconds (FM Drum sweep & transient)
+        }
         if (s.synthModel == Model_TitanXa)
         {
             // Clean 1981 Oberheim OB-Xa Dual-CEM3340 + Dual-CEM3320 Voice Card Init!
@@ -2252,6 +2433,1053 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
     }
 }
 
+void LarusSynthEngine::renderLeviathan8Voice(SynthVoice& v, size_t vIdx, const ParamSnapshot& s, float baseFreq, float sr,
+                                             const float envVal[3], const float* env0Buf, float* toFltL, float* toFltR, int activeLen) noexcept
+{
+                const auto& rom   = Leviathan8StaticRom::get();
+                const auto& trig  = FastTrigLUT::get();
+                const float invSr = 1.0f / std::max(8000.0f, sr);
+
+                auto fastTanh = [](float x) noexcept -> float
+                {
+                    x = juce::jlimit(-2.95f, 2.95f, x);
+                    const float x2 = x * x;
+                    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+                };
+                auto wrap01 = [](float x) noexcept -> float
+                {
+                    x -= static_cast<float>(static_cast<int>(x));
+                    return (x < 0.0f) ? (x + 1.0f) : x;
+                };
+                auto detHash = [](uint32_t k) noexcept -> float
+                {
+                    k ^= k >> 16; k *= 0x7FEB352Du; k ^= k >> 15; k *= 0x846CA68Bu; k ^= k >> 16;
+                    return (static_cast<float>(k & 0xFFFFu) / 32767.5f) - 1.0f;
+                };
+
+                // All 8 Official Mutant Processors (Manual pp.37-41)!
+                auto evalMutant = [&](const float* f0, const float* f1, float fFrac,
+                                      float ph, int mutMode, float depth01, float wet01, float& fbPrev) noexcept -> float
+                {
+                    const float raw = Leviathan8StaticRom::sampleWave(f0, f1, fFrac, ph);
+                    const float d   = juce::jlimit(0.0f, 1.0f, depth01);
+                    const float wet = juce::jlimit(0.0f, 1.0f, wet01);
+                    if (d < 0.004f || wet < 0.004f)
+                    {
+                        fbPrev = raw;
+                        return raw;
+                    }
+                    float mut = raw;
+                    const float ratio = 1.0f + std::floor(wet * 3.0f); // 1x, 2x, 3x, 4x harmonic ratio!
+                    switch (mutMode)
+                    {
+                        case 0: // FM-Lin (Linear FM w/ harmonic ratio & self-feedback!)
+                        {
+                            const float modS = trig.sin01(wrap01(ph * ratio));
+                            const float fmPh = ph + (modS * d * 0.45f) + (fbPrev * d * 0.14f);
+                            mut = Leviathan8StaticRom::sampleWave(f0, f1, fFrac, fmPh);
+                            break;
+                        }
+                        case 1: // WavStack (5 phase-shifted / detuned super-wave copies on a single osc!)
+                        {
+                            const float sp = 0.06f + d * 0.24f;
+                            const float s1 = Leviathan8StaticRom::sampleWave(f0, f1, fFrac, ph + sp * 0.42f);
+                            const float s2 = Leviathan8StaticRom::sampleWave(f0, f1, fFrac, ph - sp * 0.58f);
+                            const float s3 = Leviathan8StaticRom::sampleWave(f0, f1, fFrac, ph + sp * 1.15f);
+                            const float s4 = Leviathan8StaticRom::sampleWave(f0, f1, fFrac, ph - sp * 1.31f);
+                            mut = (raw * 1.15f + (s1 + s2) * 0.72f + (s3 + s4) * 0.54f) * 0.42f;
+                            break;
+                        }
+                        case 2: // OSC Sync (Ratio-multiplied hard sync w/ smooth Hann window!)
+                        {
+                            const float syncRatio = 1.0f + d * (3.5f + wet * 2.5f);
+                            const float syncPh = wrap01(ph * syncRatio);
+                            const float hann = 0.5f - 0.5f * trig.sin01(wrap01(ph + 0.25f));
+                            mut = Leviathan8StaticRom::sampleWave(f0, f1, fFrac, syncPh) * (0.35f + 0.65f * hann);
+                            break;
+                        }
+                        case 3: // PW-Orig (Vintage centered pulse-width compression on ANY wavetable!)
+                        {
+                            const float pw = juce::jlimit(0.14f, 0.86f, 0.50f + (d - 0.5f) * 0.74f);
+                            const float wp = (ph < pw) ? (0.5f * ph / pw) : (0.5f + 0.5f * (ph - pw) / (1.0f - pw));
+                            mut = Leviathan8StaticRom::sampleWave(f0, f1, fFrac, wp);
+                            break;
+                        }
+                        case 4: // PW-Sqeez (Time-compressed asymmetric squeeze!)
+                        {
+                            const float sq = 1.0f + d * 4.2f;
+                            const float wp = std::min(0.999f, ph * sq);
+                            mut = (ph * sq < 1.0f) ? Leviathan8StaticRom::sampleWave(f0, f1, fFrac, wp) : (raw * 0.15f);
+                            break;
+                        }
+                        case 5: // PW-Warp (8-segment FM-warped pulse width modulation!)
+                        {
+                            const float segMod = trig.sin01(wrap01(ph * 4.0f)) * 0.18f + trig.sin01(wrap01(ph * 8.0f)) * 0.09f;
+                            mut = Leviathan8StaticRom::sampleWave(f0, f1, fFrac, ph + segMod * d * 1.45f);
+                            break;
+                        }
+                        case 6: // Harmonic (Emphasizes harmonic band via phase-locked ring resonance!)
+                        {
+                            const float harmN = 1.0f + d * 7.0f;
+                            const float carrier = trig.sin01(wrap01(ph * std::floor(harmN + 0.5f)));
+                            mut = fastTanh(raw * (0.35f + 1.45f * carrier * carrier) + carrier * raw * 0.65f);
+                            break;
+                        }
+                        case 7: // PhazDiff (Difference of source wave & inverted phase-shifted copy!)
+                        default:
+                        {
+                            const float shift = 0.06f + d * 0.44f;
+                            const float invCopy = -Leviathan8StaticRom::sampleWave(f0, f1, fFrac, ph + shift);
+                            mut = fastTanh((raw + invCopy) * 0.82f + fbPrev * d * 0.18f);
+                            break;
+                        }
+                    }
+                    fbPrev = mut;
+                    return raw * (1.0f - wet) + mut * wet;
+                };
+
+                // Macros 1..4 & Polytouch/ModWheel live expression
+                const float pressExpr = juce::jlimit(0.0f, 1.0f, v.mpePressureSmooth + modWheelSmooth * 0.65f);
+                const float macScan   = (s.macros[0] - 0.5f) * 0.85f;
+                const float macMut    = (s.macros[1] - 0.5f) * 0.85f;
+                const float macCutOct = (s.macros[2] - 0.5f) * 3.8f;
+
+                // Frequencies (exact 12-TET + subtle Analog Feel drift!)
+                const float f1Hz = juce::jlimit(16.0f, 0.42f * sr, baseFreq * std::pow(2.0f, static_cast<float>(s.oscAOct) + (static_cast<float>(s.oscASemi) + s.oscAFine * 0.01f) / 12.0f));
+                const float f2Hz = juce::jlimit(16.0f, 0.42f * sr, baseFreq * std::pow(2.0f, static_cast<float>(s.oscBOct) + (static_cast<float>(s.oscBSemi) + s.oscBFine * 0.01f) / 12.0f));
+                const float f3Hz = juce::jlimit(14.0f, 0.42f * sr, baseFreq * std::pow(2.0f, static_cast<float>(juce::jlimit(-2, 0, s.subOct))));
+
+                const int wl1   = juce::jlimit(0, 7, s.oscAWt);
+                const int wl2   = juce::jlimit(0, 7, s.oscBWt);
+                const int mip1  = Leviathan8StaticRom::pickMip(f1Hz, sr);
+                const int mip2  = Leviathan8StaticRom::pickMip(f2Hz, sr);
+                const int mut1M = juce::jlimit(0, 7, s.oscAWarpMode);
+                const int mut2M = juce::jlimit(0, 7, s.oscBWarpMode);
+                const float bitRed = juce::jlimit(0.0f, 1.0f, s.oscADetune);
+                const float bitSteps = (bitRed > 0.03f) ? std::pow(2.0f, 5.0f - bitRed * 3.8f) : 0.0f; // Authentic 8-bit -> 2-bit crispy BitRedux!
+                const float invBitSteps = (bitSteps > 0.0f) ? (1.0f / bitSteps) : 0.0f;
+
+                const float lv1   = juce::jlimit(0.0f, 1.0f, s.oscALevel);
+                const float lv2   = juce::jlimit(0.0f, 1.0f, s.oscBLevel);
+                const float lv3   = juce::jlimit(0.0f, 1.0f, s.subLevel);
+                const int   sh3   = juce::jlimit(0, 4, s.subShape);
+                const float lvRm  = juce::jlimit(0.0f, 1.0f, s.oscBDetune);
+                const float lvNz  = juce::jlimit(0.0f, 1.0f, s.noiseLevel);
+                const float nzLpA = 1.0f - std::exp(-6.2831853f * (180.0f + s.noisePitch * 11000.0f) * invSr);
+
+                // Filter 1 (8 Models) & Filter 2 (SEM 12dB Continuous Morph)
+                const int   f1Type = juce::jlimit(0, 7, s.fltMode);
+                const float f1Res  = juce::jlimit(0.0f, 0.94f, s.fltRes);
+                const float f1Drv  = 1.0f + juce::jlimit(0.0f, 1.0f, s.fltDrive) * 2.8f;
+                const float ktMul  = std::pow(2.0f, ((static_cast<float>(v.midiNote) - 36.0f) / 12.0f) * juce::jlimit(0.0f, 1.0f, s.fltKeytrack) * 0.85f);
+                const bool  f2On   = s.flt2On;
+                const int   f2Type = juce::jlimit(0, 1, s.flt2Mode); // 0=LP-BP-HP, 1=LP-NOTCH-HP
+                const float f2Morph = juce::jlimit(0.0f, 1.0f, s.flt2Drive);
+                const float f2Damp  = juce::jlimit(0.14f, 1.65f, 1.58f - juce::jlimit(0.0f, 0.90f, s.flt2Res) * 1.44f);
+                const bool  fltPar  = s.flt2Parallel;
+                const bool  warmOn  = s.subDirect;
+
+                // Voice Stereo Width (Rotate / Alter stereo dispersion!)
+                const float stSpread = juce::jlimit(0.0f, 1.0f, s.oscAWidth) * 0.62f;
+                const float vPan = ((((vIdx & 1u) == 0u) ? -1.0f : 1.0f) * stSpread * (0.40f + 0.15f * static_cast<float>(vIdx & 3u)));
+                const float pan01 = (juce::jlimit(-1.0f, 1.0f, vPan) * 0.5f + 0.5f) * 0.25f;
+                const float gL = trig.sin01(pan01 + 0.25f) * 1.32f;
+                const float gR = trig.sin01(pan01) * 1.32f;
+
+                // Smooth Filter Cutoffs
+                const float tgtCut1 = juce::jlimit(24.0f, 19500.0f, s.fltCutoff);
+                const float tgtCut2 = juce::jlimit(24.0f, 19500.0f, s.flt2Cutoff);
+                if (v.smoothCtrlA < 0.0f) v.smoothCtrlA = tgtCut1;
+                if (v.smoothCtrlB < 0.0f) v.smoothCtrlB = tgtCut2;
+                const float cutAlpha  = 1.0f - std::exp(-4.0f / std::max(1.0f, 0.008f * sr));
+                const float warmLoA   = 1.0f - std::exp(-6.2831853f * 185.0f * invSr);
+                const float warmHiA   = 1.0f - std::exp(-6.2831853f * 9200.0f * invSr);
+                const float dcAlpha   = std::exp(-6.2831853f * 18.0f * invSr);
+
+                // Load voice state
+                float p1 = v.dx7Phase[0], p2 = v.dx7Phase[1], p3 = v.dx7Phase[2];
+                float pL1 = v.dx7Phase[3], pL2 = v.dx7Phase[4], pL3 = v.dx7Phase[5];
+                float fb1 = v.dx7Fb1, fb2 = v.dx7Fb2;
+                float nzLp = v.vlPrevSample, wLo = v.vlCurrSample, wHi = v.vlAirLpHi;
+                float f2Ic1 = v.vlApPrev, f2Ic2 = v.vlApState;
+                float s1 = v.ssm2044[0], s2 = v.ssm2044[1], s3 = v.ssm2044[2], s4 = v.ssm2044[3];
+                float s5 = v.ssm2044R[0], s6 = v.ssm2044R[1], s7 = v.ssm2044R[2], s8 = v.ssm2044R[3];
+                float dcXL = v.laRingPrevL, dcYL = v.laRingDcL;
+                float dcXR = v.laRingPrevR, dcYR = v.laRingDcR;
+                float smCut1 = v.smoothCtrlA, smCut2 = v.smoothCtrlB;
+                int   l1Tick = v.clavWriteIdx, l2Tick = v.vlWriteIdx;
+                float l1Rnd = v.smoothCtrlC, l2Rnd = v.smoothCtrlD;
+                uint32_t rng = v.rngState;
+
+                const float dtL1 = juce::jlimit(0.02f, 40.0f, s.lfoRate[0]) * invSr;
+                const float dtL2 = juce::jlimit(0.02f, 40.0f, s.lfoRate[1]) * invSr;
+                const float dtL3 = juce::jlimit(0.02f, 25.0f, s.lfoRate[2]) * invSr;
+                const int   shL1 = juce::jlimit(0, 5, s.lfoShape[0]);
+                const int   shL2 = juce::jlimit(0, 5, s.lfoShape[1]);
+                const bool  hasVib = (std::abs(s.modAmt[6]) > 0.002f);
+
+                // Control-rate cached filter & wavetable frame pointers (refreshed every 4 samples!)
+                const float* o1F0 = rom.framePtr(wl1, 0, mip1);
+                const float* o1F1 = o1F0;
+                float o1Frac = 0.0f;
+                const float* o2F0 = rom.framePtr(wl2, 0, mip2);
+                const float* o2F1 = o2F0;
+                float o2Frac = 0.0f;
+                float mut1D = s.oscAWarpAmt, mut2D = s.oscBWarpAmt;
+                float G1 = 0.25f, G1_2 = 0.0625f, G1_3 = 0.0156f, G1_4 = 0.0039f;
+                float kRes1 = 0.5f, skA1 = 0.5f, skA2 = 0.25f, skA3 = 0.125f, skDamp = 1.2f;
+                float vwA1[3] = { 0.5f, 0.5f, 0.5f }, vwA2[3] = { 0.25f, 0.25f, 0.25f }, vwA3[3] = { 0.125f, 0.125f, 0.125f };
+                float f2A1 = 0.5f, f2A2 = 0.25f, f2A3 = 0.125f;
+
+                const float env1V = envVal[1]; // ENV 1 (Filter Envelope)
+                const float env3V = envVal[2]; // ENV 3 (WaveScan / Mutant Envelope)
+
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    // 1. LFOs 1..3 (SR-invariant!)
+                    pL1 += dtL1;
+                    if (pL1 >= 1.0f) { pL1 -= 1.0f; ++l1Tick; l1Rnd = detHash(static_cast<uint32_t>(l1Tick * 7919 + v.midiNote * 19 + 7)); }
+                    pL2 += dtL2;
+                    if (pL2 >= 1.0f) { pL2 -= 1.0f; ++l2Tick; l2Rnd = detHash(static_cast<uint32_t>(l2Tick * 6133 + v.midiNote * 29 + 13)); }
+                    pL3 += dtL3; if (pL3 >= 1.0f) pL3 -= 1.0f;
+
+                    auto evalLfo = [&](int sh, float ph, float rVal) noexcept -> float
+                    {
+                        if (sh == 0) return trig.sin01(ph);
+                        if (sh == 1) return 1.0f - 4.0f * std::abs(ph - 0.5f);
+                        if (sh == 2) return 2.0f * ph - 1.0f;
+                        if (sh == 3) return 1.0f - 2.0f * ph;
+                        if (sh == 4) return (ph < 0.5f) ? 1.0f : -1.0f;
+                        return rVal;
+                    };
+                    const float l1 = evalLfo(shL1, pL1, l1Rnd);
+                    const float l2 = evalLfo(shL2, pL2, l2Rnd);
+                    const float l3 = trig.sin01(pL3);
+
+                    // 2. Control-Rate (Every 4 Samples) WaveScan Frame Lookup & Filter Coefficient Update!
+                    if ((i & 3) == 0)
+                    {
+                        const float scMod = s.modAmt[4] * env3V * 0.65f + s.modAmt[5] * l2 * 0.45f + macScan + pressExpr * 0.28f;
+                        const float sc1 = juce::jlimit(0.0f, 1.0f, s.oscAWtPos + scMod) * 7.0f;
+                        const int   i10 = juce::jlimit(0, 6, static_cast<int>(sc1));
+                        o1Frac = sc1 - static_cast<float>(i10);
+                        o1F0   = rom.framePtr(wl1, i10, mip1);
+                        o1F1   = rom.framePtr(wl1, i10 + 1, mip1);
+
+                        const float sc2 = juce::jlimit(0.0f, 1.0f, s.oscBWtPos + scMod * 0.85f) * 7.0f;
+                        const int   i20 = juce::jlimit(0, 6, static_cast<int>(sc2));
+                        o2Frac = sc2 - static_cast<float>(i20);
+                        o2F0   = rom.framePtr(wl2, i20, mip2);
+                        o2F1   = rom.framePtr(wl2, i20 + 1, mip2);
+
+                        const float mMod = s.modAmt[5] * l2 * 0.32f + macMut + pressExpr * 0.24f;
+                        mut1D = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mMod);
+                        mut2D = juce::jlimit(0.0f, 1.0f, s.oscBWarpAmt + mMod);
+
+                        // Filter 1 Cutoff & Coeffs
+                        smCut1 += cutAlpha * (tgtCut1 - smCut1);
+                        const float oct1 = s.modAmt[0] * env1V * 4.8f + s.modAmt[1] * l1 * 3.0f + macCutOct + pressExpr * 2.2f
+                                         + (f1Type == 5 ? (env0Buf[i] * 3.2f - 1.2f) : 0.0f); // LP Gate tracks VCA envelope!
+                        const float fc1 = juce::jlimit(24.0f, 0.42f * sr, smCut1 * ktMul * std::pow(2.0f, juce::jlimit(-5.0f, 5.5f, oct1)));
+                        const float g1  = std::min(0.84f, std::tan(3.14159265f * fc1 * invSr));
+                        G1   = g1 / (1.0f + g1);
+                        G1_2 = G1 * G1; G1_3 = G1_2 * G1; G1_4 = G1_2 * G1_2;
+                        kRes1 = f1Res * ((f1Type == 6) ? 3.25f : 3.72f);
+
+                        skDamp = juce::jlimit(0.12f, 1.65f, 1.56f - f1Res * 1.44f);
+                        skA1   = 1.0f / (1.0f + g1 * (g1 + skDamp));
+                        skA2   = g1 * skA1;
+                        skA3   = g1 * skA2;
+
+                        if (f1Type == 7) // Vowel Formant Filter (sweeps A-E-I-O-U!)
+                        {
+                            const float vPos = juce::jlimit(0.0f, 1.0f, std::log(std::max(80.0f, fc1) / 80.0f) / std::log(8000.0f / 80.0f)) * 4.0f;
+                            static constexpr float kF1[5] = { 730.0f, 530.0f, 270.0f, 570.0f, 300.0f }; // A, E, I, O, U
+                            static constexpr float kF2[5] = { 1090.0f, 1840.0f, 2290.0f, 840.0f, 870.0f };
+                            static constexpr float kF3[5] = { 2440.0f, 2480.0f, 3010.0f, 2410.0f, 2240.0f };
+                            const int vi = juce::jlimit(0, 3, static_cast<int>(vPos));
+                            const float vf = vPos - static_cast<float>(vi);
+                            const float fForm[3] = {
+                                kF1[vi] + vf * (kF1[vi + 1] - kF1[vi]),
+                                kF2[vi] + vf * (kF2[vi + 1] - kF2[vi]),
+                                kF3[vi] + vf * (kF3[vi + 1] - kF3[vi])
+                            };
+                            const float vDamp = juce::jlimit(0.10f, 0.36f, 0.34f - f1Res * 0.24f);
+                            for (int b = 0; b < 3; ++b)
+                            {
+                                const float gv = std::min(0.84f, std::tan(3.14159265f * std::min(fForm[b], 0.40f * sr) * invSr));
+                                vwA1[b] = 1.0f / (1.0f + gv * (gv + vDamp));
+                                vwA2[b] = gv * vwA1[b];
+                                vwA3[b] = gv * vwA2[b];
+                            }
+                        }
+
+                        if (f2On)
+                        {
+                            smCut2 += cutAlpha * (tgtCut2 - smCut2);
+                            const float oct2 = s.modAmt[2] * env1V * 4.4f + s.modAmt[3] * l1 * 2.8f + macCutOct * 0.8f;
+                            const float fc2  = juce::jlimit(24.0f, 0.42f * sr, smCut2 * ktMul * std::pow(2.0f, juce::jlimit(-5.0f, 5.5f, oct2)));
+                            const float g2   = std::min(0.84f, std::tan(3.14159265f * fc2 * invSr));
+                            f2A1 = 1.0f / (1.0f + g2 * (g2 + f2Damp));
+                            f2A2 = g2 * f2A1;
+                            f2A3 = g2 * f2A2;
+                        }
+                    }
+
+                    // 3. Advance OSC 1..3 Phases + Optional LFO 3 Vibrato
+                    const float vibMul = hasVib ? (1.0f + l3 * s.modAmt[6] * 0.045f) : 1.0f;
+                    p1 += f1Hz * vibMul * invSr; if (p1 >= 1.0f) p1 -= std::floor(p1);
+                    p2 += f2Hz * vibMul * invSr; if (p2 >= 1.0f) p2 -= std::floor(p2);
+                    p3 += f3Hz * vibMul * invSr; if (p3 >= 1.0f) p3 -= std::floor(p3);
+
+                    // 4. Evaluate WaveScan + Dual Mutants + BitRedux + Osc 3 + Ring Mod + Colored Noise!
+                    float o1 = evalMutant(o1F0, o1F1, o1Frac, p1, mut1M, mut1D, s.oscABlend, fb1);
+                    float o2 = evalMutant(o2F0, o2F1, o2Frac, p2, mut2M, mut2D, s.oscBBlend, fb2);
+                    if (bitSteps > 0.0f)
+                    {
+                        o1 = std::round(o1 * bitSteps) * invBitSteps;
+                        o2 = std::round(o2 * bitSteps) * invBitSteps;
+                    }
+
+                    float o3 = 0.0f;
+                    if (lv3 > 0.002f)
+                    {
+                        if      (sh3 == 0) o3 = trig.sin01(p3);
+                        else if (sh3 == 1) o3 = 1.0f - 4.0f * std::abs(p3 - 0.5f);
+                        else if (sh3 == 2) o3 = 2.0f * p3 - 1.0f;
+                        else if (sh3 == 3) o3 = (p3 < 0.5f) ? 1.0f : -1.0f;
+                        else               o3 = (p3 < 0.22f) ? 1.0f : -1.0f;
+                    }
+
+                    float nz = 0.0f;
+                    if (lvNz > 0.002f)
+                    {
+                        rng = rng * 1664525u + 1013904223u;
+                        const float wn = (static_cast<float>(rng >> 8) * (1.0f / 8388608.0f)) - 1.0f;
+                        nzLp += nzLpA * (wn - nzLp);
+                        nz = (s.noisePitch > 0.65f) ? (wn - nzLp * 0.65f) : nzLp;
+                    }
+
+                    const float ring = (lvRm > 0.002f) ? (o1 * o2 * 1.35f * lvRm) : 0.0f;
+                    const float mixIn = (o1 * lv1 + o2 * lv2 + o3 * lv3 + ring + nz * lvNz * 0.72f) * 0.42f;
+
+                    // 5. Filter 1 (All 8 Hardware Models!)
+                    const float drvX = fastTanh(mixIn * f1Drv);
+                    float yF1 = drvX;
+                    if (f1Type == 0 || f1Type == 1 || f1Type == 2 || f1Type == 6)
+                    {
+                        // 0=LP Ldr24 (uncomp), 1=LP Fat24 (bass compensated!), 2=LP Ldr12, 6=LP 8Pole (48dB!)
+                        const float compIn = (f1Type == 1) ? (drvX * (1.0f + kRes1 * 0.46f)) : drvX;
+                        const float S = G1_3 * s1 + G1_2 * s2 + G1 * s3 + s4;
+                        const float u = fastTanh((compIn - kRes1 * S) / (1.0f + kRes1 * G1_4));
+                        const float v1 = (u  - s1) * G1; const float y1 = v1 + s1; s1 = y1 + v1;
+                        const float v2 = (y1 - s2) * G1; const float y2 = v2 + s2; s2 = y2 + v2;
+                        const float v3 = (y2 - s3) * G1; const float y3 = v3 + s3; s3 = y3 + v3;
+                        const float v4 = (y3 - s4) * G1; const float y4 = v4 + s4; s4 = y4 + v4;
+                        if (f1Type == 2)
+                            yF1 = y2 * (1.0f + f1Res * 0.25f);
+                        else if (f1Type == 6)
+                        {
+                            // Second cascaded 4-pole ladder stage -> steep 48dB/oct 8-Pole LP!
+                            const float u2 = fastTanh(y4);
+                            const float w1 = (u2 - s5) * G1; const float z1 = w1 + s5; s5 = z1 + w1;
+                            const float w2 = (z1 - s6) * G1; const float z2 = w2 + s6; s6 = z2 + w2;
+                            const float w3 = (z2 - s7) * G1; const float z3 = w3 + s7; s7 = z3 + w3;
+                            const float w4 = (z3 - s8) * G1; const float z4 = w4 + s8; s8 = z4 + w4;
+                            yF1 = z4 * (1.0f + f1Res * 0.35f);
+                        }
+                        else
+                            yF1 = y4 * (1.0f + f1Res * (f1Type == 1 ? 0.16f : 0.28f));
+                    }
+                    else if (f1Type == 3 || f1Type == 4 || f1Type == 5)
+                    {
+                        // 3=LP MS20 (diode-gritty Sallen-Key LP), 4=HP MS20, 5=LP Gate (Buchla LPG!)
+                        const float msX = (f1Type == 3 || f1Type == 4) ? fastTanh(drvX * (1.15f + f1Res * 0.75f)) : drvX;
+                        const float v3 = msX - s2;
+                        const float v1 = skA1 * s1 + skA2 * v3;
+                        const float v2 = s2 + skA2 * s1 + skA3 * v3;
+                        s1 = 2.0f * v1 - s1;
+                        s2 = 2.0f * v2 - s2;
+                        yF1 = (f1Type == 4) ? (msX - skDamp * v1 - v2) : v2;
+                    }
+                    else
+                    {
+                        // 7=Vowel Formant Filter (3 parallel resonant vocal formants!)
+                        auto stepF = [&](float& ic1, float& ic2, int b) noexcept -> float
+                        {
+                            const float v3 = drvX - ic2;
+                            const float v1 = vwA1[b] * ic1 + vwA2[b] * v3;
+                            const float v2 = ic2 + vwA2[b] * ic1 + vwA3[b] * v3;
+                            ic1 = 2.0f * v1 - ic1;
+                            ic2 = 2.0f * v2 - ic2;
+                            return v1;
+                        };
+                        const float b0 = stepF(s1, s2, 0);
+                        const float b1 = stepF(s3, s4, 1);
+                        const float b2 = stepF(s5, s6, 2);
+                        yF1 = (b0 * 0.72f + b1 * 0.56f + b2 * 0.36f) + drvX * 0.14f;
+                    }
+
+                    // 6. Filter 2 (SEM 12dB Continuous Morph: LP->BP->HP or LP->Notch->HP) in SERIES or PARALLEL!
+                    float postFlt = yF1;
+                    if (f2On)
+                    {
+                        const float f2In = fltPar ? drvX : yF1;
+                        const float v3 = f2In - f2Ic2;
+                        const float v1 = f2A1 * f2Ic1 + f2A2 * v3;
+                        const float v2 = f2Ic2 + f2A2 * f2Ic1 + f2A3 * v3;
+                        f2Ic1 = 2.0f * v1 - f2Ic1;
+                        f2Ic2 = 2.0f * v2 - f2Ic2;
+                        const float hp2 = f2In - f2Damp * v1 - v2;
+                        const float mid2 = (f2Type == 0) ? v1 : (v2 + hp2); // BP vs NOTCH!
+                        float yF2 = v2;
+                        if (f2Morph <= 0.5f)
+                        {
+                            const float tm = f2Morph * 2.0f;
+                            yF2 = v2 * (1.0f - tm) + mid2 * tm;
+                        }
+                        else
+                        {
+                            const float tm = (f2Morph - 0.5f) * 2.0f;
+                            yF2 = mid2 * (1.0f - tm) + hp2 * tm;
+                        }
+                        postFlt = fltPar ? (0.55f * (yF1 + yF2)) : yF2;
+                    }
+
+                    // 7. Voice Warm Mode (+2.5dB warm low shelf & silky HF rolloff) + Stereo Width + DC Guard!
+                    if (warmOn)
+                    {
+                        wLo += warmLoA * (postFlt - wLo);
+                        wHi += warmHiA * (postFlt - wHi);
+                        postFlt = wHi + wLo * 0.28f;
+                    }
+
+                    const float sigL = postFlt * gL;
+                    const float sigR = postFlt * gR;
+                    dcYL = sigL - dcXL + dcAlpha * dcYL; dcXL = sigL;
+                    dcYR = sigR - dcXR + dcAlpha * dcYR; dcXR = sigR;
+                    toFltL[i] = dcYL;
+                    toFltR[i] = dcYR;
+                }
+
+                auto cleanF = [](float x) noexcept { return (x > -1e3f && x < 1e3f) ? x : 0.0f; };
+                v.dx7Phase[0] = p1; v.dx7Phase[1] = p2; v.dx7Phase[2] = p3;
+                v.dx7Phase[3] = pL1; v.dx7Phase[4] = pL2; v.dx7Phase[5] = pL3;
+                v.dx7Fb1 = cleanF(fb1); v.dx7Fb2 = cleanF(fb2);
+                v.vlPrevSample = cleanF(nzLp); v.vlCurrSample = cleanF(wLo); v.vlAirLpHi = cleanF(wHi);
+                v.vlApPrev = cleanF(f2Ic1); v.vlApState = cleanF(f2Ic2);
+                v.ssm2044[0] = cleanF(s1); v.ssm2044[1] = cleanF(s2); v.ssm2044[2] = cleanF(s3); v.ssm2044[3] = cleanF(s4);
+                v.ssm2044R[0] = cleanF(s5); v.ssm2044R[1] = cleanF(s6); v.ssm2044R[2] = cleanF(s7); v.ssm2044R[3] = cleanF(s8);
+                v.laRingPrevL = cleanF(dcXL); v.laRingDcL = cleanF(dcYL);
+                v.laRingPrevR = cleanF(dcXR); v.laRingDcR = cleanF(dcYR);
+                v.smoothCtrlA = smCut1; v.smoothCtrlB = smCut2;
+                v.smoothCtrlC = l1Rnd;  v.smoothCtrlD = l2Rnd;
+                v.clavWriteIdx = l1Tick; v.vlWriteIdx = l2Tick;
+                v.rngState = rng;
+
+}
+
+void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const ParamSnapshot& s, float baseFreq, float sharedPitchMul,
+                                          float sr, const float lfoRates[3], const float envVal[3],
+                                          float* toFltL, float* toFltR, int activeLen) noexcept
+{
+                const auto& trig = FastTrigLUT::get();
+                auto fastTanh = [](float x) noexcept -> float
+                {
+                    x = juce::jlimit(-2.85f, 2.85f, x);
+                    const float x2 = x * x;
+                    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+                };
+                auto semiToFmRatio = [](int st) noexcept -> float
+                {
+                    switch (st)
+                    {
+                        case -24: return 0.25f;
+                        case -12: return 0.50f;
+                        case  -5: return 0.75f;
+                        case   0: return 1.00f;
+                        case   4: return 1.25f;
+                        case   5: return 1.3333333f;
+                        case   7: return 1.50f;
+                        case  12: return 2.00f;
+                        case  16: return 2.50f;
+                        case  19: return 3.00f;
+                        case  22: return 3.50f;
+                        case  24: return 4.00f;
+                        default:  return std::pow(2.0f, static_cast<float>(st) / 12.0f);
+                    }
+                };
+                auto evalMorphPdWave = [&](float ph, float wav01, float pd01) noexcept -> float
+                {
+                    float p = ph - static_cast<float>(static_cast<int>(ph));
+                    if (p < 0.0f) p += 1.0f;
+                    const float bend = 0.5f - juce::jlimit(0.0f, 0.92f, pd01) * 0.44f;
+                    const float pDist = (p < bend) ? (0.5f * p / std::max(0.04f, bend))
+                                                   : (0.5f + 0.5f * (p - bend) / std::max(0.04f, 1.0f - bend));
+                    const float sSin = trig.sin01(pDist);
+                    const float sTri = 1.0f - 4.0f * std::abs(pDist - 0.5f);
+                    const float sSaw = 2.0f * pDist - 1.0f;
+                    const float sPls = (pDist < (0.5f - pd01 * 0.36f)) ? 0.92f : -0.92f;
+                    const float w3 = juce::jlimit(0.0f, 1.0f, wav01) * 3.0f;
+                    if (w3 < 1.0f)      return sSin + w3 * (sTri - sSin);
+                    else if (w3 < 2.0f) return sTri + (w3 - 1.0f) * (sSaw - sTri);
+                    else                return sSaw + (w3 - 2.0f) * (sPls - sSaw);
+                };
+
+                const float invSr    = 1.0f / std::max(8000.0f, sr);
+                const float dcAlpha  = std::exp(-6.2831853f * 16.0f * invSr);
+                const float cutAlpha = 1.0f - std::exp(-4.0f / std::max(1.0f, 0.005f * sr));
+                const int   machine  = juce::jlimit(0, 3, s.oscAWt);
+                const int   algoMode = juce::jlimit(0, 7, s.oscAWarpMode);
+                const int   fltType  = juce::jlimit(0, 5, s.fltMode);
+                const bool  fxPost   = s.flt2Parallel;
+                const float baseHz   = juce::jlimit(20.0f, 0.42f * sr, baseFreq * sharedPitchMul * std::pow(2.0f, static_cast<float>(s.oscAOct) + s.oscAFine / 1200.0f));
+                const float ratA     = semiToFmRatio(s.oscASemi);
+                const float ratB     = semiToFmRatio(s.oscBSemi) * std::pow(2.0f, s.oscBFine / 1200.0f);
+                const float detAmt   = juce::jlimit(0.0f, 1.0f, s.oscADetune);
+                const float harmBase = juce::jlimit(0.0f, 1.0f, s.oscAWtPos);
+                const float warpBase = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt);
+                const float blendVal = juce::jlimit(0.0f, 1.0f, s.oscABlend);
+                const float levA     = juce::jlimit(0.0f, 1.0f, s.oscALevel);
+                const float levB     = juce::jlimit(0.0f, 1.0f, s.oscBLevel);
+                const float wav2Base = juce::jlimit(0.0f, 1.0f, s.oscBWtPos);
+                const float pd2Base  = juce::jlimit(0.0f, 1.0f, s.oscBWarpAmt);
+                const float nzLvl    = juce::jlimit(0.0f, 1.0f, s.noiseLevel);
+                const float nzRateHz = 350.0f * std::pow(48.0f, juce::jlimit(0.0f, 1.0f, s.noisePitch));
+                const float mainOctM = std::pow(2.0f, static_cast<float>(juce::jlimit(-2, 0, s.subOct)));
+                const float trkVol   = 0.35f + 0.90f * juce::jlimit(0.0f, 1.0f, s.subLevel);
+                const float fRes     = juce::jlimit(0.0f, 0.95f, s.fltRes);
+                const float fParam   = juce::jlimit(0.0f, 1.0f, s.flt2Drive);
+                const float ktMul    = std::pow(std::max(0.2f, baseFreq / 261.63f), juce::jlimit(0.0f, 1.0f, s.fltKeytrack));
+                const float tgtCut   = juce::jlimit(28.0f, 0.44f * sr, s.fltCutoff);
+                const float baseHpHz = juce::jlimit(20.0f, 8000.0f, s.flt2Cutoff);
+                const bool  hasBaseHp = (baseHpHz > 24.5f);
+                const float baseHpA  = std::exp(-6.2831853f * baseHpHz * invSr);
+                const float width01  = juce::jlimit(0.0f, 1.0f, s.flt2Res);
+                const bool  hasWidthLp = (width01 < 0.955f);
+                const float widthHz  = 280.0f * std::pow(19500.0f / 280.0f, width01);
+                const float widthLpA = 1.0f - std::exp(-6.2831853f * std::min(widthHz, 0.44f * sr) * invSr);
+
+                // Per-Voice FX params: OVER (flt_drive), BR (oscb_detune: 8->2 bit), SRR (flt_fat: SR-invariant decimation!)
+                const float overAmt  = juce::jlimit(0.0f, 1.0f, s.fltDrive);
+                const float brAmt    = juce::jlimit(0.0f, 1.0f, s.oscBDetune);
+                const float brSteps  = (brAmt > 0.015f) ? std::pow(2.0f, 5.0f - brAmt * 3.8f) : 0.0f;
+                const float invBrSt  = (brSteps > 0.0f) ? (1.0f / brSteps) : 1.0f;
+                const float srrAmt   = juce::jlimit(0.0f, 1.0f, s.fltFat);
+                const float srrStep  = (srrAmt > 0.015f) ? (32000.0f * std::pow(0.036f, srrAmt) * invSr) : 0.0f;
+
+                const float envFltAmt = s.modAmt[0]; // Bipolar FLTR ENV -> Freq
+                const float lfo1Amt   = s.modAmt[1]; // LFO 1 -> Filter Freq
+                const float lfo2Amt   = s.modAmt[2]; // LFO 2 -> SYN HARM / PD / ANIM
+                const float lfo3Amt   = s.modAmt[3]; // LFO 3 -> Pitch / Stereo Pan
+                const float dLfo1     = juce::jlimit(0.02f, 40.0f, lfoRates[0]) * invSr;
+                const float dLfo2     = juce::jlimit(0.02f, 40.0f, lfoRates[1]) * invSr;
+                const float dLfo3     = juce::jlimit(0.02f, 40.0f, lfoRates[2]) * invSr;
+
+                // Load voice state
+                float p0 = v.dx7Phase[0], p1 = v.dx7Phase[1], p2 = v.dx7Phase[2];
+                float p3 = v.dx7Phase[3], p4 = v.dx7Phase[4], p5 = v.dx7Phase[5], p6 = v.clavStepPhase;
+                float pL1 = v.vlStepPhase, pL2 = v.clavPrevSample, pL3 = v.clavCurrSample;
+                float srrPh = v.clavContactSec, srrHold = v.clavContactAmp;
+                float fbState = v.dx7Fb1, nzHold = v.dx7Fb2, nzPh = v.vlPrevSample;
+                float hpState = v.vlCurrSample, hpPrev = v.vlJetState, lpState = v.vlAirLpHi;
+                float ic1 = v.vlApPrev, ic2 = v.vlApState;
+                float ls1 = v.ssm2044[0], ls2 = v.ssm2044[1], ls3 = v.ssm2044[2], ls4 = v.ssm2044[3];
+                float rs1 = v.ssm2044R[0], rs2 = v.ssm2044R[1], rs3 = v.ssm2044R[2], rs4 = v.ssm2044R[3];
+                float dcXL = v.laRingPrevL, dcYL = v.laRingDcL, dcXR = v.laRingPrevR, dcYR = v.laRingDcR;
+                float smCut = (v.smoothCtrlA > 0.0f) ? v.smoothCtrlA : tgtCut;
+                float l1Rnd = v.smoothCtrlC, l2Rnd = v.smoothCtrlD;
+                int l1Tick = v.clavWriteIdx, l2Tick = v.vlWriteIdx;
+                float noteAge = v.laPcmAge;
+                uint32_t rng = v.rngState;
+
+                const float envOpA = juce::jlimit(0.0f, 1.0f, envVal[1]);
+                const float envOpB = juce::jlimit(0.0f, 1.0f, envVal[2]);
+
+                // Control-rate filter coefficients (refreshed every 4 samples for < 3.5% 4-voice CPU!)
+                float fG = 0.25f, fDamp = 1.4f, svA1 = 0.5f, svA2 = 0.2f, svA3 = 0.05f;
+                float ladG = 0.2f, ladG2 = 0.04f, ladG3 = 0.008f, ladG4 = 0.0016f, ladK = 0.5f;
+                float combDel = 120.0f, combFb = 0.0f, combLpA = 0.5f;
+                float eqGain = 0.0f;
+                float l1 = 0.0f, l2 = 0.0f, l3 = 0.0f;
+
+                auto evalLfoVal = [&](float ph, int sh, float rndV) noexcept -> float
+                {
+                    if (sh == 0) return trig.sin01(ph);
+                    if (sh == 1) return 1.0f - 4.0f * std::abs(ph - 0.5f);
+                    if (sh == 2) return 2.0f * ph - 1.0f;
+                    if (sh == 3) return (ph < 0.5f) ? 1.0f : -1.0f;
+                    return rndV;
+                };
+                auto applyVoiceFx = [&](float x) noexcept -> float
+                {
+                    float y = x;
+                    if (overAmt > 0.01f)
+                    {
+                        const float pre = 1.0f + overAmt * 4.4f;
+                        y = fastTanh(y * pre + 0.14f * overAmt * y * y) * (1.0f / (1.0f + overAmt * 0.52f));
+                    }
+                    if (brSteps > 0.0f)
+                        y = std::round(y * brSteps) * invBrSt;
+                    if (srrStep > 0.0f)
+                    {
+                        srrPh += srrStep;
+                        if (srrPh >= 1.0f) { srrPh -= std::floor(srrPh); srrHold = y; }
+                        y = srrHold;
+                    }
+                    return y;
+                };
+
+                const float swmDet[6] = { -1.00f, -0.58f, -0.22f, +0.22f, +0.58f, +1.00f };
+                float blkEnvPeak = 0.0f;
+
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    // 1. Advance 3 Assignable LFOs
+                    pL1 += dLfo1; if (pL1 >= 1.0f) { pL1 -= 1.0f; ++l1Tick; rng = rng * 1664525u + 1013904223u; l1Rnd = (static_cast<float>(rng >> 8) * (1.0f / 8388608.0f)) - 1.0f; }
+                    pL2 += dLfo2; if (pL2 >= 1.0f) { pL2 -= 1.0f; ++l2Tick; rng = rng * 1664525u + 1013904223u; l2Rnd = (static_cast<float>(rng >> 8) * (1.0f / 8388608.0f)) - 1.0f; }
+                    pL3 += dLfo3; if (pL3 >= 1.0f) pL3 -= 1.0f;
+
+                    if ((i & 3) == 0)
+                    {
+                        l1 = evalLfoVal(pL1, s.lfoShape[0], l1Rnd);
+                        l2 = evalLfoVal(pL2, s.lfoShape[1], l2Rnd);
+                        l3 = evalLfoVal(pL3, s.lfoShape[2], 0.0f);
+
+                        smCut += cutAlpha * (tgtCut - smCut);
+                        const float cutOct = envFltAmt * envOpA * 4.8f + lfo1Amt * l1 * 3.0f;
+                        const float fc = juce::jlimit(28.0f, 0.44f * sr, smCut * ktMul * std::pow(2.0f, juce::jlimit(-5.0f, 5.5f, cutOct)));
+                        fG = std::min(0.84f, std::tan(3.14159265f * fc * invSr));
+                        if (fltType == 0 || fltType == 2) // Multi-Mode / Legacy LP-HP
+                        {
+                            fDamp = juce::jlimit(0.08f, 1.95f, 1.85f * (1.0f - fRes * 0.94f));
+                            svA1 = 1.0f / (1.0f + fG * (fG + fDamp));
+                            svA2 = fG * svA1;
+                            svA3 = fG * svA2;
+                        }
+                        else if (fltType == 1) // Lowpass 4 (24dB Ladder)
+                        {
+                            ladG  = fG / (1.0f + fG);
+                            ladG2 = ladG * ladG;
+                            ladG3 = ladG2 * ladG;
+                            ladG4 = ladG2 * ladG2;
+                            ladK  = fRes * 3.68f;
+                        }
+                        else if (fltType == 3 || fltType == 4) // Comb- / Comb+
+                        {
+                            combDel = juce::jlimit(4.0f, 1900.0f, sr / std::max(32.0f, fc));
+                            const float mag = 0.14f + fRes * 0.80f;
+                            combFb  = (fltType == 3) ? -mag : mag;
+                            const float lpfHz = 600.0f * std::pow(18000.0f / 600.0f, 1.0f - fParam * 0.82f);
+                            combLpA = 1.0f - std::exp(-6.2831853f * std::min(lpfHz, 0.44f * sr) * invSr);
+                        }
+                        else // 5 = Equalizer (Parametric Bell Peak/Cut!)
+                        {
+                            fDamp = juce::jlimit(0.16f, 2.2f, 2.0f - fParam * 1.75f);
+                            svA1 = 1.0f / (1.0f + fG * (fG + fDamp));
+                            svA2 = fG * svA1;
+                            svA3 = fG * svA2;
+                            eqGain = (fRes >= 0.5f) ? ((fRes - 0.5f) * 5.6f) : ((fRes - 0.5f) * 1.64f);
+                        }
+                    }
+
+                    const float pitchVib = (std::abs(lfo3Amt) > 0.004f) ? (1.0f + l3 * lfo3Amt * 0.025f) : 1.0f;
+                    const float harmNow  = juce::jlimit(0.0f, 1.0f, harmBase + lfo2Amt * l2 * 0.35f);
+                    const float warpNow  = juce::jlimit(0.0f, 1.0f, warpBase + lfo2Amt * l2 * 0.30f);
+
+                    float synL = 0.0f, synR = 0.0f;
+
+                    // 2. Synthesize Active SYN Machine (0=FM TONE, 1=FM DRUM, 2=WAVETONE, 3=SWARMER)
+                    if (machine == 0)
+                    {
+                        // === MACHINE 0: FM TONE (4-Op FM: C, A, B1, B2 + 8 Algorithms + Bipolar HARM + X/Y MIX!) ===
+                        const float fC  = baseHz * pitchVib;
+                        const float fA  = std::min(0.45f * sr, fC * ratA);
+                        const float dtB = 1.0f + detAmt * 0.022f;
+                        const float fB1 = std::min(0.45f * sr, fC * ratB * dtB);
+                        const float fB2 = std::min(0.45f * sr, fC * ratB / dtB);
+
+                        p0 += fC  * invSr; if (p0 >= 1.0f) p0 -= std::floor(p0);
+                        p1 += fA  * invSr; if (p1 >= 1.0f) p1 -= std::floor(p1);
+                        p2 += fB1 * invSr; if (p2 >= 1.0f) p2 -= std::floor(p2);
+                        p3 += fB2 * invSr; if (p3 >= 1.0f) p3 -= std::floor(p3);
+
+                        const float hC   = std::max(0.0f, (0.50f - harmNow) * 2.0f);
+                        const float hMod = std::max(0.0f, (harmNow - 0.50f) * 2.0f);
+                        auto opShape = [&](float ph, float hAmt) noexcept -> float
+                        {
+                            float w = ph - static_cast<float>(static_cast<int>(ph));
+                            if (w < 0.0f) w += 1.0f;
+                            const float s1 = trig.sin01(w);
+                            if (hAmt <= 0.005f) return s1;
+                            float w2 = w * 2.0f; if (w2 >= 1.0f) w2 -= 1.0f;
+                            float w3 = w * 3.0f; w3 -= static_cast<float>(static_cast<int>(w3));
+                            return (s1 + hAmt * (0.48f * trig.sin01(w2) + 0.28f * trig.sin01(w3))) / (1.0f + hAmt * 0.52f);
+                        };
+
+                        const float fbIdx = warpNow * 0.34f;
+                        const float idxA  = levA * (0.28f + 0.72f * envOpA) * 0.85f;
+                        const float idxB  = levB * (0.28f + 0.72f * envOpB) * 0.85f;
+
+                        float outX = 0.0f, outY = 0.0f;
+                        if (algoMode == 0)
+                        {
+                            const float oB2 = trig.sin01(p3 + fbState * fbIdx);
+                            const float oB1 = opShape(p2 + oB2 * idxB, hMod);
+                            const float oA  = opShape(p1 + oB1 * idxB, hMod);
+                            fbState = 0.5f * (fbState + oB2);
+                            outX = opShape(p0 + oA * idxA, hC);
+                            outY = oB1;
+                        }
+                        else if (algoMode == 1)
+                        {
+                            const float oB2 = trig.sin01(p3 + fbState * fbIdx);
+                            const float oB1 = opShape(p2, hMod);
+                            const float oA  = opShape(p1 + oB1 * idxB, hMod);
+                            fbState = 0.5f * (fbState + oB2);
+                            outX = opShape(p0 + oA * idxA + oB2 * idxB * 0.75f, hC);
+                            outY = oB1;
+                        }
+                        else if (algoMode == 2)
+                        {
+                            const float oB2 = trig.sin01(p3 + fbState * fbIdx);
+                            const float oB1 = opShape(p2 + oB2 * idxB, hMod);
+                            const float oA  = opShape(p1, hMod);
+                            fbState = 0.5f * (fbState + oB2);
+                            outX = opShape(p0 + oA * idxA + oB1 * idxB * 0.75f, hC);
+                            outY = oB1;
+                        }
+                        else if (algoMode == 3)
+                        {
+                            const float oB1 = opShape(p2 + fbState * fbIdx, hMod);
+                            const float oB2 = trig.sin01(p3);
+                            const float oA  = opShape(p1 + oB1 * idxB * 0.65f + oB2 * idxB * 0.65f, hMod);
+                            fbState = 0.5f * (fbState + oB1);
+                            outX = opShape(p0 + oA * idxA + oB1 * idxB * 0.5f, hC);
+                            outY = oA;
+                        }
+                        else if (algoMode == 4)
+                        {
+                            const float oA  = opShape(p1 + fbState * fbIdx, hMod);
+                            const float oB2 = trig.sin01(p3 + fbState * fbIdx * 0.6f);
+                            fbState = 0.5f * (fbState + oA);
+                            outX = opShape(p0 + oA * idxA, hC);
+                            outY = opShape(p2 + oB2 * idxB, hC);
+                        }
+                        else if (algoMode == 5)
+                        {
+                            const float oB2 = trig.sin01(p3 + fbState * fbIdx);
+                            fbState = 0.5f * (fbState + oB2);
+                            const float oA  = opShape(p1 + oB2 * idxA, hMod);
+                            const float oB1 = opShape(p2 + oB2 * idxB, hMod);
+                            outX = opShape(p0 + oB2 * idxA, hC);
+                            outY = 0.55f * (oA + oB1);
+                        }
+                        else if (algoMode == 6)
+                        {
+                            const float oA = opShape(p1 + fbState * fbIdx, hMod);
+                            fbState = 0.5f * (fbState + oA);
+                            outX = opShape(p0 + oA * idxA, hC);
+                            outY = 0.55f * (opShape(p2, hC) + trig.sin01(p3));
+                        }
+                        else
+                        {
+                            const float oA  = opShape(p1 + fbState * fbIdx, hMod);
+                            const float oB2 = trig.sin01(p3 + fbState * fbIdx * 0.8f);
+                            fbState = 0.5f * (fbState + oA);
+                            outX = 0.55f * (opShape(p0, hC) + oA);
+                            outY = 0.55f * (opShape(p2, hC) + oB2);
+                        }
+
+                        const float fmOutMono = outX * (1.0f - blendVal) + outY * blendVal;
+                        const float stOff = (outY - outX) * detAmt * 0.14f;
+                        synL = fmOutMono + stOff;
+                        synR = fmOutMono - stOff;
+                    }
+                    else if (machine == 1)
+                    {
+                        // === MACHINE 1: FM DRUM (3-Op Percussive/Melodic FM + Exp Pitch Sweep + Body Wavefolder + Transient/Grain!) ===
+                        const float swTau = 0.008f + detAmt * 0.34f;
+                        const float swEnv = std::exp(-noteAge / swTau);
+                        const float swMul = std::pow(2.0f, warpNow * 3.0f * swEnv);
+                        const float fC    = std::min(0.45f * sr, baseHz * pitchVib * swMul);
+                        const float fA    = std::min(0.45f * sr, fC * ratA);
+                        const float fB    = std::min(0.45f * sr, fC * ratB);
+
+                        p0 += fC * invSr; if (p0 >= 1.0f) p0 -= std::floor(p0);
+                        p1 += fA * invSr; if (p1 >= 1.0f) p1 -= std::floor(p1);
+                        p2 += fB * invSr; if (p2 >= 1.0f) p2 -= std::floor(p2);
+
+                        const float mA = trig.sin01(p1) * levA * (0.18f + 0.82f * envOpA) * 0.72f;
+                        const float mB = trig.sin01(p2) * levB * (0.18f + 0.82f * envOpB) * 0.65f;
+                        float body = trig.sin01(p0 + mA + mB);
+                        if (blendVal > 0.01f)
+                        {
+                            const float fAmt = 1.0f + blendVal * 3.4f;
+                            const float folded = trig.sin01(body * fAmt * 0.25f + 0.5f) * -1.0f;
+                            body = body * (1.0f - blendVal * 0.65f) + folded * (blendVal * 0.85f);
+                        }
+                        const float clickEnv = std::exp(-noteAge / 0.009f);
+                        float trSig = 0.0f;
+                        if (nzLvl > 0.004f || harmNow > 0.55f)
+                        {
+                            nzPh += nzRateHz * invSr;
+                            if (nzPh >= 1.0f)
+                            {
+                                nzPh -= std::floor(nzPh);
+                                rng = rng * 1664525u + 1013904223u;
+                                nzHold = (static_cast<float>(rng >> 8) * (1.0f / 8388608.0f)) - 1.0f;
+                            }
+                            const float clickAmt = std::max(0.0f, harmNow - 0.50f) * 1.1f;
+                            trSig = nzHold * (nzLvl * 0.58f * (0.15f + 0.85f * envOpB) + clickAmt * clickEnv * 0.45f);
+                        }
+                        const float dSig = fastTanh((body * 0.92f + trSig) * 1.12f);
+                        synL = dSig;
+                        synR = dSig;
+                    }
+                    else if (machine == 2)
+                    {
+                        // === MACHINE 2: WAVETONE (Dual Morphing PD Oscs + OFF/RING/RING-FIX/HARD-SYNC + Grain Noise!) ===
+                        const float f1 = baseHz * pitchVib;
+                        const float f2 = std::min(0.45f * sr, f1 * std::pow(2.0f, (static_cast<float>(s.oscBSemi) + s.oscBFine * 0.01f) / 12.0f));
+                        p0 += f1 * invSr;
+                        bool osc1Wrapped = false;
+                        if (p0 >= 1.0f) { p0 -= std::floor(p0); osc1Wrapped = true; }
+                        p1 += f2 * invSr;
+                        if (p1 >= 1.0f) p1 -= std::floor(p1);
+                        if ((algoMode & 3) == 3 && osc1Wrapped)
+                            p1 = 0.0f;
+
+                        const float o1 = evalMorphPdWave(p0, harmNow, warpNow);
+                        const float o2 = evalMorphPdWave(p1, wav2Base, juce::jlimit(0.0f, 1.0f, pd2Base + blendVal * 0.5f));
+                        float wtSig = 0.0f;
+                        const int modMode = algoMode & 3;
+                        if (modMode == 0 || modMode == 3)
+                            wtSig = (o1 * levA + o2 * levB) * 0.65f;
+                        else if (modMode == 1)
+                            wtSig = (o1 * levA * 0.35f) + (o1 * o2 * 1.18f * std::max(0.25f, levB));
+                        else
+                        {
+                            const float fFix = 320.0f * std::pow(2.0f, static_cast<float>(s.oscBSemi) / 12.0f);
+                            p2 += std::min(0.45f * sr, fFix) * invSr;
+                            if (p2 >= 1.0f) p2 -= std::floor(p2);
+                            wtSig = (o1 * levA * 0.38f) + (o1 * trig.sin01(p2) * 1.12f * std::max(0.25f, levB));
+                        }
+
+                        if (nzLvl > 0.004f)
+                        {
+                            nzPh += nzRateHz * invSr;
+                            if (nzPh >= 1.0f)
+                            {
+                                nzPh -= std::floor(nzPh);
+                                rng = rng * 1664525u + 1013904223u;
+                                nzHold = (static_cast<float>(rng >> 8) * (1.0f / 8388608.0f)) - 1.0f;
+                            }
+                            wtSig += nzHold * nzLvl * 0.48f;
+                        }
+                        synL = wtSig;
+                        synR = wtSig;
+                    }
+                    else
+                    {
+                        // === MACHINE 3: SWARMER (1 Main Osc w/ M.OCT + 6 Detuned Swarm Oscs w/ Paired Hidden-LFO ANIM + N.MOD!) ===
+                        const float fMain = std::max(20.0f, baseHz * pitchVib * mainOctM);
+                        p0 += fMain * invSr; if (p0 >= 1.0f) p0 -= 1.0f;
+                        const float mainOsc = trig.sin01(p0) * (1.0f - harmNow) + (2.0f * p0 - 1.0f) * harmNow;
+
+                        float nMod = 0.0f;
+                        if (nzLvl > 0.004f)
+                        {
+                            rng = rng * 1664525u + 1013904223u;
+                            nMod = ((static_cast<float>(rng >> 8) * (1.0f / 8388608.0f)) - 1.0f) * nzLvl * 0.085f;
+                        }
+
+                        const float anim1 = trig.sin01(pL2 + 0.17f) * warpNow * 0.012f;
+                        const float anim2 = trig.sin01(pL2 + 0.51f) * warpNow * 0.015f;
+                        const float anim3 = trig.sin01(pL2 + 0.83f) * warpNow * 0.010f;
+                        const float dSpan = 0.004f + detAmt * 0.055f;
+                        const float baseInc = baseHz * pitchVib * invSr;
+                        const float swInc[6] = {
+                            std::min(0.45f, baseInc * (1.0f + swmDet[0] * dSpan + anim1)),
+                            std::min(0.45f, baseInc * (1.0f + swmDet[1] * dSpan + anim2)),
+                            std::min(0.45f, baseInc * (1.0f + swmDet[2] * dSpan + anim3)),
+                            std::min(0.45f, baseInc * (1.0f + swmDet[3] * dSpan - anim3)),
+                            std::min(0.45f, baseInc * (1.0f + swmDet[4] * dSpan - anim2)),
+                            std::min(0.45f, baseInc * (1.0f + swmDet[5] * dSpan - anim1))
+                        };
+                        float* swPh[6] = { &p1, &p2, &p3, &p4, &p5, &p6 };
+                        float swL = 0.0f, swR = 0.0f;
+                        const float swW = wav2Base;
+                        const float plsThresh = 0.5f - blendVal * 0.30f;
+                        for (int k = 0; k < 6; ++k)
+                        {
+                            float ph = *swPh[k] + swInc[k];
+                            if (ph >= 1.0f) ph -= 1.0f;
+                            *swPh[k] = ph;
+                            float pm = ph + nMod;
+                            if (pm >= 1.0f) pm -= 1.0f;
+                            else if (pm < 0.0f) pm += 1.0f;
+                            const float oSaw = 2.0f * pm - 1.0f;
+                            const float o = (swW < 0.5f)
+                                ? (trig.sin01(pm) * (1.0f - swW * 2.0f) + oSaw * (swW * 2.0f))
+                                : (oSaw * (1.0f - (swW - 0.5f) * 2.0f) + (pm < plsThresh ? 0.90f : -0.90f) * ((swW - 0.5f) * 2.0f));
+                            if (k < 3) { swL += o * 0.31f; swR += o * 0.05f; }
+                            else       { swL += o * 0.05f; swR += o * 0.31f; }
+                        }
+                        const float mainG  = levA * (1.0f - levB * 0.42f);
+                        const float swarmG = 0.22f + levB * 0.92f;
+                        synL = mainOsc * mainG + swL * swarmG;
+                        synR = mainOsc * mainG + swR * swarmG;
+                    }
+
+                    noteAge += invSr;
+
+                    // 3. Pre-Filter Per-Voice FX (when fxPost == false)
+                    float xL = synL, xR = synR;
+                    if (!fxPost)
+                    {
+                        const float fxM = applyVoiceFx(0.5f * (xL + xR));
+                        const float side = 0.5f * (xL - xR);
+                        xL = fxM + side;
+                        xR = fxM - side;
+                    }
+
+                    // 4. Active Filter Machine (0=Multi-Mode, 1=Lowpass 4, 2=Legacy LP/HP, 3=Comb-, 4=Comb+, 5=Equalizer)
+                    float yL = xL, yR = xR;
+                    if (fltType == 0 || fltType == 2)
+                    {
+                        const float v3L = xL - ic2;
+                        const float v1L = svA1 * ic1 + svA2 * v3L;
+                        const float v2L = ic2 + svA2 * ic1 + svA3 * v3L;
+                        ic1 = 2.0f * v1L - ic1; ic2 = 2.0f * v2L - ic2;
+                        const float hpL = xL - fDamp * v1L - v2L;
+
+                        const float v3R = xR - rs2;
+                        const float v1R = svA1 * rs1 + svA2 * v3R;
+                        const float v2R = rs2 + svA2 * rs1 + svA3 * v3R;
+                        rs1 = 2.0f * v1R - rs1; rs2 = 2.0f * v2R - rs2;
+                        const float hpR = xR - fDamp * v1R - v2R;
+
+                        if (fltType == 2)
+                        {
+                            yL = (fParam < 0.5f) ? v2L : hpL;
+                            yR = (fParam < 0.5f) ? v2R : hpR;
+                        }
+                        else if (fParam <= 0.5f)
+                        {
+                            const float t = fParam * 2.0f;
+                            yL = v2L * (1.0f - t) + v1L * t;
+                            yR = v2R * (1.0f - t) + v1R * t;
+                        }
+                        else
+                        {
+                            const float t = (fParam - 0.5f) * 2.0f;
+                            yL = v1L * (1.0f - t) + hpL * t;
+                            yR = v1R * (1.0f - t) + hpR * t;
+                        }
+                    }
+                    else if (fltType == 1)
+                    {
+                        auto stepLad = [&](float xin, float& z1, float& z2, float& z3, float& z4) noexcept -> float
+                        {
+                            const float comp = xin * (1.0f + ladK * 0.34f);
+                            const float S = ladG3 * z1 + ladG2 * z2 + ladG * z3 + z4;
+                            const float u = fastTanh((comp - ladK * S) / (1.0f + ladK * ladG4));
+                            const float a1 = (u  - z1) * ladG; const float b1 = a1 + z1; z1 = b1 + a1;
+                            const float a2 = (b1 - z2) * ladG; const float b2 = a2 + z2; z2 = b2 + a2;
+                            const float a3 = (b2 - z3) * ladG; const float b3 = a3 + z3; z3 = b3 + a3;
+                            const float a4 = (b3 - z4) * ladG; const float b4 = a4 + z4; z4 = b4 + a4;
+                            return b4;
+                        };
+                        yL = stepLad(xL, ls1, ls2, ls3, ls4);
+                        yR = stepLad(xR, rs1, rs2, rs3, rs4);
+                    }
+                    else if (fltType == 3 || fltType == 4)
+                    {
+                        const float monoIn = 0.5f * (xL + xR);
+                        const float cb = opBoxComb.processSample(static_cast<int>(vIdx), monoIn, combDel, combFb, combLpA);
+                        const float side = 0.5f * (xL - xR) * 0.65f;
+                        yL = cb + side;
+                        yR = cb - side;
+                    }
+                    else
+                    {
+                        const float v3L = xL - ic2;
+                        const float v1L = svA1 * ic1 + svA2 * v3L;
+                        const float v2L = ic2 + svA2 * ic1 + svA3 * v3L;
+                        ic1 = 2.0f * v1L - ic1; ic2 = 2.0f * v2L - ic2;
+                        yL = xL + eqGain * fDamp * v1L;
+
+                        const float v3R = xR - rs2;
+                        const float v1R = svA1 * rs1 + svA2 * v3R;
+                        const float v2R = rs2 + svA2 * rs1 + svA3 * v3R;
+                        rs1 = 2.0f * v1R - rs1; rs2 = 2.0f * v2R - rs2;
+                        yR = xR + eqGain * fDamp * v1R;
+                    }
+
+                    // 5. Base-Width Digital Filter (BASE HPF + WIDTH LPF)
+                    if (hasBaseHp)
+                    {
+                        const float mIn = 0.5f * (yL + yR);
+                        hpState = baseHpA * (hpState + mIn - hpPrev);
+                        hpPrev = mIn;
+                        const float hpDelta = hpState - mIn;
+                        yL += hpDelta;
+                        yR += hpDelta;
+                    }
+                    if (hasWidthLp)
+                    {
+                        const float mIn = 0.5f * (yL + yR);
+                        lpState += widthLpA * (mIn - lpState);
+                        const float lpDelta = lpState - mIn;
+                        yL += lpDelta;
+                        yR += lpDelta;
+                    }
+
+                    // 6. Post-Filter Per-Voice FX (when fxPost == true)
+                    if (fxPost)
+                    {
+                        const float fxM = applyVoiceFx(0.5f * (yL + yR));
+                        const float side = 0.5f * (yL - yR);
+                        yL = fxM + side;
+                        yR = fxM - side;
+                    }
+
+                    // 7. Track Volume, Stereo Pan & DC Guard
+                    const float panVal = juce::jlimit(-1.0f, 1.0f, s.oscAPan + l3 * lfo3Amt * 0.45f);
+                    const float gL = trkVol * (1.0f - std::max(0.0f, panVal) * 0.55f);
+                    const float gR = trkVol * (1.0f + std::min(0.0f, panVal) * 0.55f);
+                    const float outSL = fastTanh(yL * gL * 0.92f);
+                    const float outSR = fastTanh(yR * gR * 0.92f);
+                    dcYL = outSL - dcXL + dcAlpha * dcYL; dcXL = outSL;
+                    dcYR = outSR - dcXR + dcAlpha * dcYR; dcXR = outSR;
+                    toFltL[i] = dcYL;
+                    toFltR[i] = dcYR;
+                    blkEnvPeak = std::max(blkEnvPeak, std::max(std::abs(dcYL), std::abs(dcYR)));
+                }
+
+                auto cleanF = [](float x) noexcept { return (x > -1e3f && x < 1e3f) ? x : 0.0f; };
+                v.dx7Phase[0] = p0; v.dx7Phase[1] = p1; v.dx7Phase[2] = p2;
+                v.dx7Phase[3] = p3; v.dx7Phase[4] = p4; v.dx7Phase[5] = p5;
+                v.clavStepPhase  = p6;
+                v.vlStepPhase    = pL1; v.clavPrevSample = pL2; v.clavCurrSample = pL3;
+                v.clavContactSec = srrPh; v.clavContactAmp = cleanF(srrHold);
+                v.dx7Fb1 = cleanF(fbState); v.dx7Fb2 = cleanF(nzHold); v.vlPrevSample = nzPh;
+                v.vlCurrSample = cleanF(hpState); v.vlJetState = cleanF(hpPrev); v.vlAirLpHi = cleanF(lpState);
+                v.vlApPrev = cleanF(ic1); v.vlApState = cleanF(ic2);
+                v.ssm2044[0]  = cleanF(ls1); v.ssm2044[1]  = cleanF(ls2); v.ssm2044[2]  = cleanF(ls3); v.ssm2044[3]  = cleanF(ls4);
+                v.ssm2044R[0] = cleanF(rs1); v.ssm2044R[1] = cleanF(rs2); v.ssm2044R[2] = cleanF(rs3); v.ssm2044R[3] = cleanF(rs4);
+                v.laRingPrevL = cleanF(dcXL); v.laRingDcL = cleanF(dcYL);
+                v.laRingPrevR = cleanF(dcXR); v.laRingDcR = cleanF(dcYR);
+                v.smoothCtrlA = smCut;
+                v.smoothCtrlC = l1Rnd; v.smoothCtrlD = l2Rnd;
+                v.clavWriteIdx = l1Tick; v.vlWriteIdx = l2Tick;
+                v.laPcmAge = noteAge;
+                v.rngState = rng;
+                opBoxLevelEnv.store(std::max(blkEnvPeak * envVal[0], opBoxLevelEnv.load(std::memory_order_relaxed) * 0.85f), std::memory_order_relaxed);
+
+}
+
 void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                                    juce::MidiBuffer& midiMessages,
                                    juce::AudioProcessorValueTreeState& apvts,
@@ -2345,6 +3573,54 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
         melloKeyMask.store(0u, std::memory_order_relaxed);
         melloMeterA.store(melloMeterA.load(std::memory_order_relaxed) * 0.72f, std::memory_order_relaxed);
         melloMeterB.store(melloMeterB.load(std::memory_order_relaxed) * 0.72f, std::memory_order_relaxed);
+    }
+    if (s.synthModel == Model_Cosmograph)
+    {
+        if (cosmoPendingClearLoops.exchange(false, std::memory_order_acq_rel))
+        {
+            cosmoFx.clearLoops();
+            cosmoLoopAHasAudio.store(false, std::memory_order_relaxed);
+            cosmoLoopBHasAudio.store(false, std::memory_order_relaxed);
+        }
+        const int reqPlate = cosmoTouchPlateReq.load(std::memory_order_relaxed);
+        if (reqPlate != cosmoPrevPlate)
+        {
+            if (cosmoPrevPlate >= 0 && cosmoPrevPlate < 12)
+                midiMessages.addEvent(juce::MidiMessage::noteOff(1, 60 + cosmoPrevPlate), 0);
+            if (reqPlate >= 0 && reqPlate < 12)
+            {
+                const float vel = juce::jlimit(0.15f, 1.0f, cosmoTouchVelReq.load(std::memory_order_relaxed));
+                midiMessages.addEvent(juce::MidiMessage::noteOn(1, 60 + reqPlate, vel), 0);
+            }
+            cosmoPrevPlate = reqPlate;
+            cosmoActivePlate.store(reqPlate, std::memory_order_relaxed);
+        }
+    }
+    else if (cosmoPrevPlate >= 0)
+    {
+        cosmoPrevPlate = -1;
+        cosmoActivePlate.store(-1, std::memory_order_relaxed);
+    }
+    if (s.synthModel == Model_OpBoxII)
+    {
+        const int reqTrig = opBoxTrigReq.load(std::memory_order_relaxed);
+        if (reqTrig != opBoxPrevTrig)
+        {
+            if (opBoxPrevTrig >= 0 && opBoxPrevTrig < 16)
+                midiMessages.addEvent(juce::MidiMessage::noteOff(1, 60 + opBoxPrevTrig), 0);
+            if (reqTrig >= 0 && reqTrig < 16)
+            {
+                const float vel = juce::jlimit(0.15f, 1.0f, opBoxTrigVelReq.load(std::memory_order_relaxed));
+                midiMessages.addEvent(juce::MidiMessage::noteOn(1, 60 + reqTrig, vel), 0);
+            }
+            opBoxPrevTrig = reqTrig;
+            opBoxActiveTrig.store(reqTrig, std::memory_order_relaxed);
+        }
+    }
+    else if (opBoxPrevTrig >= 0)
+    {
+        opBoxPrevTrig = -1;
+        opBoxActiveTrig.store(-1, std::memory_order_relaxed);
     }
 
     float* outL = buffer.getWritePointer(0);
@@ -10253,6 +11529,714 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                     std::fill(bypassR, bypassR + activeLen, 0.0f);
                 }
             }
+            // === DEDICATED MATRIX II 16x16 ANALOG MATRIX MODULAR ENGINE (Model_MatrixII) ===
+            // Official Manual-Calibrated Architecture:
+            //   1) OSC 1: Dual Simultaneous Pulse (PWM) + Sine-to-Sharkfin/Inverted-Sharkfin Waveshaper (Manual p.6)
+            //   2) OSC 2: Dual Simultaneous Pulse (PWM) + Saw-to-Dual-Super-Saw Waveshaper + Sub-Sample Hard Sync OSC2->OSC1 (Manual p.7)
+            //   3) OSC 3: 0.05..500 Hz Free or 1V/Oct KEY FOL + Morphing Tri/Saw/Ramp & Pulse (Manual p.8)
+            //   4) RANDOM S&H: Free/Gate 0.2..3500 Hz Stepped CV & Audio-Rate Analogue Bitcrush (Manual p.9)
+            //   5) Zener Diode Continuous Colored Noise + 4-Quadrant Ring Modulator w/ 6-Way SOURCE B Rotary (Manual pp.8-9)
+            //   6) 2x-OS ZDF Serial HPF + LPF Multimode Filter w/ HPF/BOTH/LPF CV Switch & Pure Sine Self-Osc at RES >= 7 (Manual p.8)
+            //   7) Looping Trapezoid EG (Attack 6..850ms, ON 0..1.5s, VC-Decay 16ms..2s, OFF 14ms..1.3s) & Trapezoid VCA (Manual p.10)
+            //   8) 8 Signature 16x16 Matrix Patch Topologies + Live 3-Level Interactive Pin Overrides + Input-2 Invert Stereo Autopan + Joystick X/Y!
+            else if (s.synthModel == Model_MatrixII)
+            {
+                const auto& trig  = FastTrigLUT::get();
+                const float invSr = 1.0f / std::max(8000.0f, sr);
+                const float inv2Sr = 0.5f * invSr;
+                const float twoPi = 6.28318530718f;
+
+                auto fastTanh = [](float x) noexcept -> float
+                {
+                    x = juce::jlimit(-2.95f, 2.95f, x);
+                    const float x2 = x * x;
+                    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+                };
+                auto polyBlep = [](float t, float dt) noexcept -> float
+                {
+                    if (dt <= 1e-6f || dt >= 0.45f) return 0.0f;
+                    if (t < dt) { float x = t / dt; return x + x - x * x - 1.0f; }
+                    if (t > 1.0f - dt) { float x = (t - 1.0f) / dt; return x * x + x + x + 1.0f; }
+                    return 0.0f;
+                };
+
+                const int   bank      = juce::jlimit(0, 7, s.oscAWt);
+                const int   ringSrcB  = juce::jlimit(0, 5, s.oscBWt); // 0=OSC2, 1=OSC3, 2=IN1, 3=IN2, 4=NOISE, 5=VCF
+                const bool  sync2to1  = (s.oscAWarpMode >= 1);
+                const int   osc1CvSw  = juce::jlimit(0, 2, s.lfoShape[1]); // 0=PWM, 1=BOTH, 2=SINE
+                const int   osc2CvSw  = juce::jlimit(0, 2, s.lfoShape[2]); // 0=PWM, 1=OFF, 2=SAW
+                const int   fltCvSw   = juce::jlimit(0, 2, s.fltMode);     // 0=BOTH(BP), 1=HPF, 2=LPF
+                const bool  osc3Key   = s.subDirect;
+                const int   rndMode   = juce::jlimit(0, 2, s.subShape);    // 0=OSC3 Pulse, 1=S&H Free, 2=S&H Gate
+                const bool  loopTrap  = s.flt2Parallel;
+                const bool  in2AutoPan = s.subOn || (bank == 2);
+
+                // Interactive 16x16 user pin extra sends (row 0..15, col 0..15 -> gain 0 / 0.3 / 0.7 / 1.0!)
+                float pinOsc1Fm = 0.0f, pinFltFm = 0.0f, pinShapeCv = 0.0f, pinRingAdd = 0.0f, pinDecCv = 0.0f;
+                if (matrixIIHasUserPins.load(std::memory_order_relaxed))
+                {
+                    auto pinGain = [&](int r, int c) noexcept -> float
+                    {
+                        const uint8_t lv = matrixIIPins[static_cast<size_t>(r * 16 + c)].load(std::memory_order_relaxed);
+                        return (lv == 3u) ? 1.0f : ((lv == 2u) ? 0.7f : ((lv == 1u) ? 0.3f : 0.0f));
+                    };
+                    pinOsc1Fm  = pinGain(2, 6) * 0.65f + pinGain(3, 6) * 0.45f;
+                    pinFltFm   = pinGain(3, 12) * 0.55f + pinGain(4, 12) * 0.55f + pinGain(14, 12) * 0.50f;
+                    pinShapeCv = pinGain(3, 9) * 0.55f + pinGain(15, 9) * 0.55f;
+                    pinRingAdd = (pinGain(0, 4) + pinGain(1, 4) + pinGain(2, 4)) * 0.45f;
+                    pinDecCv   = pinGain(3, 10) * 0.60f + pinGain(4, 10) * 0.60f;
+                }
+
+                // Bank topology presets (authentic Manual pp.19-23 patches blended smoothly with panel knobs!)
+                const float bankRingBoost = (bank == 3) ? 0.65f : ((bank == 7) ? 0.25f : 0.0f);
+                const float bankFmBoost   = (bank == 5) ? 0.58f : 0.0f;
+                const float bankShAudio   = (bank == 4) ? 1.0f  : 0.0f;
+                const bool  bankLoopForce = (bank == 6);
+
+                // Pitch multipliers
+                const float driftMul = 1.0f + s.vintageDrift * 0.0045f * v.vintagePitchSeed;
+                const float oct1Mul  = std::pow(2.0f, static_cast<float>(juce::jlimit(-2, 2, s.oscAOct)) + s.oscASemi / 12.0f + s.oscAFine / 1200.0f);
+                const float oct2Mul  = std::pow(2.0f, static_cast<float>(juce::jlimit(-2, 2, s.oscBOct)) + s.oscBSemi / 12.0f + s.oscBFine / 1200.0f);
+
+                // OSC 3 Frequency: 0.05 Hz .. 500 Hz exponential when FREE, or 1V/oct when KEY FOL!
+                const float lfo1Norm = juce::jlimit(0.0f, 1.0f, (s.lfoRate[0] - 0.05f) / 24.95f);
+                const float osc3FreeHz = 0.05f * std::pow(10000.0f, lfo1Norm); // 0.05 Hz .. 500 Hz exact manual range!
+
+                // Random S&H Rate: 0.2 Hz .. 3500 Hz (reaches analogue bitcrush rates at top of dial!)
+                const float lfo2Norm = juce::jlimit(0.0f, 1.0f, (s.lfoRate[1] - 0.05f) / 24.95f);
+                const float shRateHz = 0.20f * std::pow(17500.0f, lfo2Norm);
+
+                // Joystick X/Y (-1..+1) scaled by X/Y LEVEL knobs (macros[2] / macros[3])!
+                const float joyX = (s.macros[0] - 0.5f) * 2.0f * juce::jlimit(0.0f, 1.0f, s.macros[2]);
+                const float joyY = (s.macros[1] - 0.5f) * 2.0f * juce::jlimit(0.0f, 1.0f, s.macros[3]);
+
+                // Panel levels & shapes
+                const float o1PlsLv  = juce::jlimit(0.0f, 1.0f, s.oscALevel);
+                const float o1SinLv  = juce::jlimit(0.0f, 1.0f, s.oscABlend);
+                const float o2PlsLv  = juce::jlimit(0.0f, 1.0f, s.oscBLevel);
+                const float o2SawLv  = juce::jlimit(0.0f, 1.0f, s.oscBBlend);
+                const float o3TriLv  = juce::jlimit(0.0f, 1.0f, s.subLevel);
+                const float rndLv    = juce::jlimit(0.0f, 1.0f, s.oscBDetune);
+                const float noiseLv  = juce::jlimit(0.0f, 1.0f, s.noiseLevel);
+                const float ringLv   = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + bankRingBoost + pinRingAdd);
+                const float sigVcaLv = juce::jlimit(0.08f, 1.15f, s.oscAWidth);
+                const float fltDrv   = 1.0f + juce::jlimit(0.0f, 1.0f, s.fltDrive) * 1.65f;
+                const float velCutMul = std::pow(2.0f, (v.velocity - 0.5f) * (0.45f + 0.95f * s.fltDrive));
+
+                // Colored Zener Noise filter coefficient
+                const float noiseCutHz = 180.0f * std::pow(85.0f, juce::jlimit(0.0f, 1.0f, s.noisePitch));
+                const float noiseAlpha = 1.0f - std::exp(-twoPi * std::min(0.42f * sr, noiseCutHz) * invSr);
+                const float dcAlpha    = std::exp(-twoPi * 16.0f * invSr);
+
+                // Looping Trapezoid times (Manual p.10: Attack 6..850ms, ON 0..1.5s, Decay 16ms..2s, OFF 14ms..1.3s!)
+                const float trapAtkSec = juce::jlimit(0.006f, 0.85f, s.envA[0]);
+                const float trapOnSec  = juce::jlimit(0.005f, 1.50f, s.envS[0] * 1.25f);
+                const float trapDecSec = juce::jlimit(0.016f, 2.00f, s.envD[0]);
+                const float trapOffSec = juce::jlimit(0.014f, 1.30f, s.envR[0]);
+
+                // Dual Output Ch 1 & Ch 2 Stereo Pan Gains
+                const float pan1 = juce::jlimit(0.0f, 1.0f, s.oscAPan);
+                const float pan2 = juce::jlimit(0.0f, 1.0f, s.oscBPan);
+                const float p1L = std::cos(pan1 * 1.5707963f), p1R = std::sin(pan1 * 1.5707963f);
+                const float p2L = std::cos(pan2 * 1.5707963f), p2R = std::sin(pan2 * 1.5707963f);
+
+                // Filter resonance: Manual p.8 -> RES >= 7 (0.70) enters pure sinewave self-oscillation (k > 4.0 for 4-pole ZDF!)
+                const float resNorm = juce::jlimit(0.0f, 0.96f, s.fltRes);
+                const float kRes = (resNorm < 0.70f)
+                    ? (resNorm * (3.78f / 0.70f))
+                    : (4.12f + (resNorm - 0.70f) * (0.65f / 0.26f)); // 4.12 .. 4.77 bold clean sine self-oscillation!
+                const bool selfOscActive = (resNorm >= 0.70f);
+                const float hpfResQ = 1.0f / (0.72f + resNorm * 2.2f);
+
+                // Load persistent per-voice states
+                float p1 = v.dx7Phase[0];
+                float p2 = v.dx7Phase[1];
+                float p2s = v.dx7Phase[2];
+                float p3 = v.dx7Phase[3];
+                float pSh = v.dx7Phase[4];
+                float shHold = v.dx7Fb1;
+                float nLp = v.dx7Fb2;
+                float hp1 = v.vlPrevSample, hp2 = v.vlCurrSample;
+                float prevIn = v.vlApPrev;
+                float trapLoopVal = v.vlApState;
+                float lastVcf = v.vlAirLpHi;
+                float lp1 = v.ssm2044[0], lp2 = v.ssm2044[1], lp3 = v.ssm2044[2], lp4 = v.ssm2044[3];
+                float dcXL = v.laRingPrevL, dcYL = v.laRingDcL;
+                float dcXR = v.laRingPrevR, dcYR = v.laRingDcR;
+                uint32_t rng = v.rngState;
+                int trapStage = v.clavWriteIdx;
+                float trapAge = v.laPcmAge;
+
+                float scopeAccum = 0.0f;
+                float trapAccum = 0.0f;
+                const bool isLooping = loopTrap || bankLoopForce;
+                const float osc3Shape = juce::jlimit(0.05f, 0.95f, s.oscADetune);
+                const float keyTrkMul = std::pow(std::max(20.0f, v.currentFreq) / 261.6256f, juce::jlimit(0.0f, 1.0f, s.fltKeytrack));
+
+                const float baseHz = std::max(14.0f, baseFreq * mpeBendRatio * driftMul);
+                for (int i = 0; i < activeLen; ++i)
+                {
+
+                    // 1. Zener Diode Colored Noise
+                    rng = rng * 1664525u + 1013904223u;
+                    const float wNoise = (static_cast<float>(rng >> 8) * (1.0f / 8388608.0f)) - 1.0f;
+                    nLp += noiseAlpha * (wNoise - nLp);
+                    const float coloredNoise = (s.noisePitch >= 0.5f)
+                        ? (nLp + (wNoise - nLp) * ((s.noisePitch - 0.5f) * 2.0f))
+                        : nLp;
+
+                    // 2. Oscillator 3 (0.05..500 Hz Free or KEY FOL) + Random S&H
+                    const float f3 = osc3Key ? (baseHz * 0.5f) : osc3FreeHz;
+                    const float dt3 = std::min(0.42f, f3 * invSr);
+                    p3 += dt3;
+                    if (p3 >= 1.0f) p3 -= 1.0f;
+                    const float o3Tri = (p3 < osc3Shape)
+                        ? (-1.0f + 2.0f * (p3 / osc3Shape))
+                        : (1.0f - 2.0f * ((p3 - osc3Shape) / (1.0f - osc3Shape)));
+                    const float o3Pls = (p3 < osc3Shape) ? 1.0f : -1.0f;
+
+                    // Random S&H clock (Free internal clock or Gate-triggered; SR-invariant deterministic tick RNG!)
+                    const float dtSh = std::min(0.48f, shRateHz * invSr);
+                    pSh += dtSh;
+                    if (rndMode == 1 && pSh >= 1.0f)
+                    {
+                        pSh -= std::floor(pSh);
+                        v.dx7Phase[5] += 1.0f;
+                        const uint32_t tickH = static_cast<uint32_t>(v.dx7Phase[5]) * 2654435761u ^ 0x9E3779B9u;
+                        const float srInvRand = (static_cast<float>(tickH >> 8) * (1.0f / 8388608.0f)) - 1.0f;
+                        shHold = (bank == 4 && shRateHz > 80.0f) ? lastVcf : (0.65f * srInvRand + 0.35f * o3Tri);
+                    }
+                    else if (rndMode == 2 && i == 0 && v.laPcmAge < 0.002f)
+                    {
+                        shHold = o3Tri;
+                    }
+                    const float modSrc5 = (rndMode == 0) ? (o3Pls * rndLv) : (shHold * (0.35f + 0.65f * rndLv));
+                    const float modCv   = (o3Tri * o3TriLv + modSrc5) * 0.72f;
+
+                    // 3. Looping Trapezoid Envelope (or standard MIDI Gate Trapezoid via env0Buf[i]!)
+                    float trapCv = env0Buf[i];
+                    if (isLooping)
+                    {
+                        const float decModMul = std::pow(2.0f, (s.modAmt[7] + pinDecCv) * modCv * 1.6f);
+                        const float curDec = juce::jlimit(0.012f, 2.5f, trapDecSec * decModMul);
+                        trapAge += invSr;
+                        if (trapStage == 0) // ATTACK
+                        {
+                            trapLoopVal = juce::jlimit(0.0f, 1.0f, trapAge / trapAtkSec);
+                            if (trapAge >= trapAtkSec) { trapStage = 1; trapAge = 0.0f; trapLoopVal = 1.0f; }
+                        }
+                        else if (trapStage == 1) // ON
+                        {
+                            trapLoopVal = 1.0f;
+                            if (trapAge >= trapOnSec) { trapStage = 2; trapAge = 0.0f; }
+                        }
+                        else if (trapStage == 2) // DECAY
+                        {
+                            trapLoopVal = juce::jlimit(0.0f, 1.0f, 1.0f - (trapAge / curDec));
+                            if (trapAge >= curDec) { trapStage = 3; trapAge = 0.0f; trapLoopVal = 0.0f; }
+                        }
+                        else // OFF
+                        {
+                            trapLoopVal = 0.0f;
+                            if (trapAge >= trapOffSec) { trapStage = 0; trapAge = 0.0f; }
+                        }
+                        trapCv = trapLoopVal * (v.held ? 1.0f : env0Buf[i]);
+                    }
+                    trapAccum = std::max(trapAccum, trapCv);
+
+                    // 4. Pitch & Waveshaper CV Routing from Matrix + Joystick!
+                    const float pitchModSemi = (s.modAmt[2] * modCv * 12.0f) + (s.modAmt[5] * joyX * 7.0f) + ((bank == 1) ? joyY * 5.0f : 0.0f);
+                    const float pitchModMul  = std::pow(2.0f, juce::jlimit(-24.0f, 24.0f, pitchModSemi) / 12.0f);
+
+                    const float shapeCvTotal = (s.modAmt[3] * modCv) + (s.modAmt[5] * joyX * 0.45f) + pinShapeCv * modCv
+                                             + ((bank == 1) ? joyX * 0.35f : 0.0f);
+
+                    // OSC 2 first (for Osc2->Osc1 Audio-Rate Cross-FM!)
+                    const float f2 = juce::jlimit(14.0f, 0.42f * sr, baseHz * oct2Mul * pitchModMul);
+                    const float dt2 = f2 * invSr;
+                    const float f2s = juce::jlimit(14.0f, 0.42f * sr, f2 * (1.0f + 0.0085f * juce::jlimit(0.0f, 1.0f, s.oscBWtPos)));
+                    const float dt2s = f2s * invSr;
+
+                    // OSC 1 (with Audio-Rate Cross-FM from OSC 2!)
+                    const float fmDepth = juce::jlimit(0.0f, 1.2f, std::abs(s.modAmt[4]) + bankFmBoost + pinOsc1Fm);
+                    const float prevO2  = v.ssm2044R[0];
+                    const float f1 = juce::jlimit(14.0f, 0.42f * sr, baseHz * oct1Mul * pitchModMul * (1.0f + fmDepth * prevO2 * 1.15f));
+                    const float dt1 = f1 * invSr;
+
+                    p1 += dt1;
+                    bool osc1Wrapped = false;
+                    float wrapFrac = 0.0f;
+                    if (p1 >= 1.0f)
+                    {
+                        p1 -= std::floor(p1);
+                        osc1Wrapped = true;
+                        wrapFrac = (dt1 > 1e-6f) ? (p1 / dt1) : 0.0f;
+                    }
+
+                    p2 += dt2;
+                    p2s += dt2s;
+                    if (sync2to1 && osc1Wrapped)
+                    {
+                        // Sub-sample Hard Sync OSC 2 -> OSC 1 (Manual p.7!)
+                        p2  = juce::jlimit(0.0f, 0.999f, wrapFrac * dt2);
+                        p2s = juce::jlimit(0.0f, 0.999f, wrapFrac * dt2s);
+                    }
+                    else
+                    {
+                        if (p2 >= 1.0f) p2 -= std::floor(p2);
+                        if (p2s >= 1.0f) p2s -= std::floor(p2s);
+                    }
+
+                    // OSC 1 Waveshaper: Manual p.6 (Pulse PWM + Pure Sine -> Inverted/Forward Sharkfin!)
+                    const float o1ShPwm = juce::jlimit(0.06f, 0.94f, s.oscAWtPos + ((osc1CvSw == 0 || osc1CvSw == 1) ? shapeCvTotal * 0.42f : 0.0f));
+                    const float o1ShSin = juce::jlimit(0.0f,  1.0f,  s.oscAWtPos + ((osc1CvSw == 2 || osc1CvSw == 1) ? shapeCvTotal * 0.48f : 0.0f));
+                    float o1Pls = (p1 < o1ShPwm ? 1.0f : -1.0f) + polyBlep(p1, dt1) - polyBlep(std::fmod(p1 - o1ShPwm + 1.0f, 1.0f), dt1);
+                    const float sharkAsym = (o1ShSin - 0.5f) * 2.0f; // -1 = inverted sharkfin, 0 = pure sine, +1 = sharkfin!
+                    const float sharkPh = p1 + (sharkAsym * 0.24f) * trig.sin01(p1);
+                    const float o1Sin = trig.sin01(sharkPh - std::floor(sharkPh));
+
+                    // OSC 2 Waveshaper: Manual p.7 (Pulse PWM + Single Saw -> Dual Super-Saw!)
+                    const float o2ShPwm = juce::jlimit(0.06f, 0.94f, s.oscBWtPos + ((osc2CvSw == 0) ? shapeCvTotal * 0.42f : 0.0f));
+                    const float o2ShSaw = juce::jlimit(0.0f,  1.0f,  s.oscBWtPos + ((osc2CvSw == 2) ? shapeCvTotal * 0.48f : 0.0f));
+                    float o2Pls = (p2 < o2ShPwm ? 1.0f : -1.0f) + polyBlep(p2, dt2) - polyBlep(std::fmod(p2 - o2ShPwm + 1.0f, 1.0f), dt2);
+                    const float sawMain = (2.0f * p2 - 1.0f) - polyBlep(p2, dt2);
+                    const float p2Shift = std::fmod(p2s + 0.37f, 1.0f);
+                    const float sawSup  = (2.0f * p2Shift - 1.0f) - polyBlep(p2Shift, dt2s);
+                    const float o2Saw   = sawMain * (1.0f - 0.38f * o2ShSaw) + sawSup * (0.68f * o2ShSaw);
+                    const float o2Mix   = o2Pls * o2PlsLv + o2Saw * o2SawLv;
+                    v.ssm2044R[0] = o2Mix;
+
+                    // 5. Four-Quadrant Ring Modulator w/ 6-Way SOURCE B Rotary (Manual p.9)
+                    float ringSig = 0.0f;
+                    if (ringLv > 0.002f)
+                    {
+                        const float sigA = o1Pls * o1PlsLv + o1Sin * o1SinLv;
+                        float sigB = o2Mix;
+                        if      (ringSrcB == 1) sigB = o3Tri;
+                        else if (ringSrcB == 2) sigB = o1Sin;       // IN1 / Scope normalled
+                        else if (ringSrcB == 3) sigB = -o2Mix;      // IN2 / Inverted
+                        else if (ringSrcB == 4) sigB = coloredNoise;
+                        else if (ringSrcB == 5) sigB = lastVcf;     // VCF feedback ring mod!
+                        ringSig = fastTanh(sigA * sigB * 1.45f) * ringLv;
+                    }
+
+                    // Mix Sources into Serial Filter Input (plus S&H audio bitcrush in Bank 4!)
+                    float srcMix = (o1Pls * o1PlsLv + o1Sin * o1SinLv + o2Mix + o3Tri * o3TriLv * (osc3Key ? 0.85f : 0.18f)
+                                  + coloredNoise * noiseLv * 0.75f + ringSig) * 0.44f;
+                    if (bankShAudio > 0.5f && shRateHz > 80.0f)
+                        srcMix = srcMix * (1.0f - 0.65f * rndLv) + shHold * (0.65f * rndLv);
+
+                    // 6. 2x-Oversampled ZDF Serial HPF + LPF Multimode Filter (Manual p.8!)
+                    const float fltCvOct = (s.modAmt[0] * trapCv * 4.5f)
+                                         + ((s.modAmt[1] + pinFltFm) * modCv * 3.2f)
+                                         + (s.modAmt[6] * joyY * 3.5f)
+                                         + (modWheelSmooth * 2.5f);
+                    const float cvMul = std::pow(2.0f, juce::jlimit(-5.5f, 6.0f, fltCvOct));
+
+                    const float hpfBase = juce::jlimit(18.0f, 12000.0f, s.flt2Cutoff);
+                    const float lpfBase = juce::jlimit(24.0f, 19500.0f, s.fltCutoff);
+                    const float hpfHz = (fltCvSw == 2) ? hpfBase : juce::jlimit(18.0f, 0.40f * sr, hpfBase * cvMul * keyTrkMul);
+                    const float lpfHz = (fltCvSw == 1) ? lpfBase : juce::jlimit(24.0f, 0.42f * sr, lpfBase * cvMul * keyTrkMul * velCutMul);
+                    const bool hpfActive = (hpfHz > 30.0f);
+                    const bool lpfActive = (lpfHz < 17800.0f) || selfOscActive;
+
+                    const float gHp = std::min(0.84f, std::tan(3.14159265f * hpfHz * inv2Sr));
+                    const float gLp = std::min(0.86f, std::tan(3.14159265f * lpfHz * inv2Sr));
+                    const float G = gLp / (1.0f + gLp);
+                    const float G2 = G * G, G3 = G2 * G, G4 = G2 * G2;
+
+                    const float inMid = 0.5f * (prevIn + srcMix);
+                    prevIn = srcMix;
+                    float fltOut = 0.0f;
+                    for (int os = 0; os < 2; ++os)
+                    {
+                        float x = (os == 0) ? inMid : srcMix;
+                        x = fastTanh(x * fltDrv);
+                        if (hpfActive)
+                        {
+                            const float hp = (x - (hpfResQ + gHp) * hp1 - hp2) / (1.0f + gHp * (hpfResQ + gHp));
+                            const float bp = gHp * hp + hp1; hp1 = gHp * hp + bp;
+                            const float lp = gHp * bp + hp2; hp2 = gHp * bp + lp;
+                            x = hp;
+                        }
+                        if (lpfActive)
+                        {
+                            const float seedExc = selfOscActive ? (wNoise * 0.008f) : 0.0f;
+                            const float S = G3 * lp1 + G2 * lp2 + G * lp3 + lp4;
+                            const float u = fastTanh((x + seedExc - kRes * S) / (1.0f + kRes * G4));
+                            const float v1 = (u  - lp1) * G; const float y1 = v1 + lp1; lp1 = y1 + v1;
+                            const float v2 = (y1 - lp2) * G; const float y2 = v2 + lp2; lp2 = y2 + v2;
+                            const float v3 = (y2 - lp3) * G; const float y3 = v3 + lp3; lp3 = y3 + v3;
+                            const float v4 = (y3 - lp4) * G; const float y4 = v4 + lp4; lp4 = y4 + v4;
+                            x = y4 * (1.0f + resNorm * 0.35f);
+                        }
+                        fltOut = x;
+                    }
+                    lastVcf = fltOut;
+
+                    // 7. Trapezoid VCA + Dual Output Amplifiers (Ch 1 & Ch 2 + Input 2 Invert Stereo Autopan!)
+                    const float vcaGain = sigVcaLv * (isLooping ? (0.15f + 0.85f * trapCv) : 1.0f);
+                    const float postVca = fltOut * vcaGain;
+                    float ch1Gain = 1.0f, ch2Gain = 1.0f;
+                    if (in2AutoPan)
+                    {
+                        const float panDepth = juce::jlimit(0.18f, 0.92f, 0.45f + std::abs(s.modAmt[7]) * 0.55f);
+                        ch1Gain = juce::jlimit(0.05f, 1.45f, 1.0f + panDepth * o3Tri);
+                        ch2Gain = juce::jlimit(0.05f, 1.45f, 1.0f - panDepth * o3Tri);
+                    }
+
+                    const float sigL = (postVca * ch1Gain * p1L + postVca * ch2Gain * p2L) * 0.82f;
+                    const float sigR = (postVca * ch1Gain * p1R + postVca * ch2Gain * p2R) * 0.82f;
+
+                    dcYL = sigL - dcXL + dcAlpha * dcYL; dcXL = sigL;
+                    dcYR = sigR - dcXR + dcAlpha * dcYR; dcXR = sigR;
+                    toFltL[i] = dcYL;
+                    toFltR[i] = dcYR;
+                    scopeAccum = std::max(scopeAccum, std::max(std::abs(dcYL), std::abs(dcYR)));
+                }
+
+                auto cleanF = [](float x) noexcept { return (x > -1e3f && x < 1e3f) ? x : 0.0f; };
+                v.dx7Phase[0] = p1; v.dx7Phase[1] = p2; v.dx7Phase[2] = p2s; v.dx7Phase[3] = p3; v.dx7Phase[4] = pSh;
+                v.dx7Fb1      = cleanF(shHold);
+                v.dx7Fb2      = cleanF(nLp);
+                v.vlPrevSample = cleanF(hp1); v.vlCurrSample = cleanF(hp2);
+                v.vlApPrev    = cleanF(prevIn);
+                v.vlApState   = cleanF(trapLoopVal);
+                v.vlAirLpHi   = cleanF(lastVcf);
+                v.ssm2044[0]  = cleanF(lp1); v.ssm2044[1] = cleanF(lp2); v.ssm2044[2] = cleanF(lp3); v.ssm2044[3] = cleanF(lp4);
+                v.laRingPrevL = cleanF(dcXL); v.laRingDcL = cleanF(dcYL);
+                v.laRingPrevR = cleanF(dcXR); v.laRingDcR = cleanF(dcYR);
+                v.rngState    = rng;
+                v.clavWriteIdx = trapStage;
+                v.laPcmAge    = trapAge;
+
+                matrixIIScopeLevel.store(juce::jlimit(0.0f, 1.0f, scopeAccum * 1.45f), std::memory_order_relaxed);
+                matrixIITrapLed.store(juce::jlimit(0.0f, 1.0f, trapAccum), std::memory_order_relaxed);
+
+                if (anyBypass)
+                {
+                    std::fill(bypassL, bypassL + activeLen, 0.0f);
+                    std::fill(bypassR, bypassR + activeLen, 0.0f);
+                }
+            }
+            // === DEDICATED COSMOGRAPH u-TONAL EXPRESSIVE 5-OSCILLATOR SYNTH ENGINE (Model_Cosmograph) ===
+            // FW 1.14 Architecture:
+            //   1) Phase-Distortion (SIZE + bipolar TILT) + West Coast Multi-Stage Wavefolder (FOLD: 0..0.25 clean ramp, 0.25..1 fold)
+            //   2) Dual Harmonic Alias Voices (F1, F2 intervals sharing exact live SIZE/TILT/FOLD waveshape!)
+            //   3) Dedicated Sub Oscillator (Sine/Saw/Square, 0/-1/-2 Oct + ModKey P1 boost)
+            //   4) 5th Oscillator: Complex Modulator (0.02Hz..2.4kHz Key-Track or Fixed, Sin/Saw/SR-Invariant Rnd -> AM/FM/SIZE/TILT/FOLD/MIX)
+            //   5) 8 Microtonal Scales (Chromatic, 5-Limit Just, Maqam Hijaz, Hirajoshi, Pelog, Slendro, 24-TET, 19-TET)
+            //   6) 2x-OS ZDF Multimode Dynamic LPG Filter (LP/HP/BP) + Resonance + Env->Filter + Complex LFO + ASR/Vactrol Staccato!
+            else if (s.synthModel == Model_Cosmograph)
+            {
+                const auto& trig  = FastTrigLUT::get();
+                const float invSr = 1.0f / std::max(8000.0f, sr);
+
+                auto fastTanh = [](float x) noexcept -> float
+                {
+                    x = juce::jlimit(-2.95f, 2.95f, x);
+                    const float x2 = x * x;
+                    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+                };
+                auto polyBlep = [](float t, float dt) noexcept -> float
+                {
+                    if (dt <= 1e-6f || dt >= 0.45f) return 0.0f;
+                    if (t < dt) { float x = t / dt; return x + x - x * x - 1.0f; }
+                    if (t > 1.0f - dt) { float x = (t - 1.0f) / dt; return x * x + x + x + 1.0f; }
+                    return 0.0f;
+                };
+                auto detHash = [](uint32_t k) noexcept -> float
+                {
+                    k ^= k >> 16; k *= 0x7FEB352Du; k ^= k >> 15; k *= 0x846CA68Bu; k ^= k >> 16;
+                    return (static_cast<float>(k & 0xFFFFu) / 32767.5f) - 1.0f;
+                };
+
+                // Core Phase-Distortion (SIZE + TILT) + West Coast Buchla-style Wavefolder (FOLD) — Precomputed Params + Zero-Div Inner Eval!
+                auto wrap01 = [](float x) noexcept -> float
+                {
+                    x -= static_cast<float>(static_cast<int>(x));
+                    return (x < 0.0f) ? (x + 1.0f) : x;
+                };
+                auto evalCosmoFast = [&](float ph, float split, float halfInvSplit, float halfInvRest,
+                                         bool hasSize, float twoSG, float halfNormSize,
+                                         float fold01, float fDrive, float fBlend) noexcept -> float
+                {
+                    const float pWrap = wrap01(ph);
+                    const float pt = (pWrap < split)
+                        ? (pWrap * halfInvSplit)
+                        : (0.5f + (pWrap - split) * halfInvRest);
+                    const float pWarped = hasSize
+                        ? (0.5f + fastTanh((pt - 0.5f) * twoSG) * halfNormSize)
+                        : pt;
+                    float sig = trig.sin01(pWarped);
+                    if (fold01 <= 0.25f)
+                        return sig * fDrive;
+                    const float x  = sig * fDrive;
+                    const float p1 = wrap01(x);
+                    const float p2 = wrap01(x + x);
+                    const float folded = trig.sin01(wrap01(p1 + 0.045f * trig.sin01(p2)));
+                    return sig * (1.0f - fBlend) + folded * fBlend;
+                };
+
+                // Microtonal Scale Mapping (Scale 0 = Exact 12-TET; Scales 1..7 = Authentic Microtonal Pitch Classes!)
+                const int scaleIdx = juce::jlimit(0, 7, s.oscAWt);
+                float microShiftSemi = 0.0f;
+                if (scaleIdx > 0)
+                {
+                    const int pc = ((v.midiNote % 12) + 12) % 12;
+                    microShiftSemi = getCosmographScaleSemitones(scaleIdx, pc) - static_cast<float>(pc);
+                }
+                const float octMul     = std::pow(2.0f, static_cast<float>(juce::jlimit(-2, 2, s.oscAOct)));
+                const float fineMul    = std::pow(2.0f, (microShiftSemi + s.oscAFine * 0.01f) / 12.0f);
+                const float cgBaseFreq = juce::jlimit(16.0f, 0.40f * sr, baseFreq * octMul * fineMul);
+
+                const float f1Ratio   = std::pow(2.0f, static_cast<float>(juce::jlimit(-12, 12, s.oscASemi)) / 12.0f);
+                const float f2Ratio   = std::pow(2.0f, static_cast<float>(juce::jlimit(-12, 12, s.oscBSemi)) / 12.0f);
+                const float subOctMul = std::pow(2.0f, static_cast<float>(juce::jlimit(-2, 0, s.subOct)));
+
+                const float mainVol   = juce::jlimit(0.05f, 1.0f, s.oscALevel);
+                const float aliasMix  = juce::jlimit(0.0f, 1.0f, s.oscBLevel + s.macros[1] * 0.65f);
+                const float subMix    = juce::jlimit(0.0f, 1.0f, s.subLevel + s.macros[0] * 0.65f);
+                const int   subShape  = juce::jlimit(0, 2, s.subShape);
+
+                // 5th Oscillator (Complex Modulator)
+                const int   modShape  = juce::jlimit(0, 2, s.lfoShape[0]); // 0=Sin, 1=Saw, 2=Rnd
+                const int   modDest   = juce::jlimit(0, 5, s.oscBWt);      // 0=AM, 1=FM, 2=SIZE, 3=TILT, 4=FOLD, 5=MIX
+                const float modAmt    = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[0]));
+                const bool  modFixed  = s.subDirect;
+                const float modNorm   = juce::jlimit(0.0f, 1.0f, std::log(std::max(0.05f, s.lfoRate[0]) / 0.05f) / std::log(25.0f / 0.05f));
+                const float modBaseHz = modFixed
+                    ? (0.04f * std::pow(55000.0f, modNorm))                                // 0.04 Hz .. 2.2 kHz fixed
+                    : (cgBaseFreq * 0.125f * std::pow(64.0f, modNorm));                    // 1/8x .. 8x harmonic key-tracked!
+
+                // Complex LFO
+                const int   lfoShape  = juce::jlimit(0, 5, s.lfoShape[1]); // 0=Sin, 1=Tri, 2=Ramp, 3=Saw, 4=Sqr, 5=Rnd
+                const int   lfoDest   = juce::jlimit(0, 5, s.lfoShape[2]); // 0=PAN, 1=FLT, 2=TILT, 3=FOLD, 4=PITCH, 5=DIFFUSE
+                const float lfoRateHz = juce::jlimit(0.05f, 25.0f, s.lfoRate[1]);
+                const float lfoAmt    = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[2]));
+
+                // Filter + Vactrol Staccato Mode + Pressure/Velocity
+                const int   fltMode   = juce::jlimit(0, 2, s.fltMode);     // 0=LP, 1=HP, 2=BP
+                const float envToFlt  = juce::jlimit(-1.0f, 1.0f, s.modAmt[1]);
+                const float fltRes    = juce::jlimit(0.0f, 0.92f, s.fltRes);
+                const float svfDamp   = juce::jlimit(0.08f, 1.65f, 1.62f - fltRes * 1.54f);
+                const bool  staccato  = s.flt2Parallel;
+                const float basePan   = juce::jlimit(-1.0f, 1.0f, s.oscAPan);
+                const bool  panModOn  = (lfoAmt > 0.002f) && (lfoDest == 0 || lfoDest == 5);
+                const float staticGL  = trig.sin01((basePan * 0.5f + 0.5f) * 0.25f + 0.25f) * 1.38f;
+                const float staticGR  = trig.sin01((basePan * 0.5f + 0.5f) * 0.25f) * 1.38f;
+                const float pressExpr = juce::jlimit(0.0f, 1.0f, v.mpePressureSmooth + modWheelSmooth * 0.65f);
+
+                // Smooth Filter Cutoff & Load States
+                const float targetCut = juce::jlimit(28.0f, 19500.0f, s.fltCutoff);
+                if (v.smoothCtrlA < 0.0f) v.smoothCtrlA = targetCut;
+                const float cutAlpha  = 1.0f - std::exp(-4.0f / std::max(1.0f, 0.008f * sr));
+                const float dcAlpha   = std::exp(-6.2831853f * 18.0f * invSr);
+                const float stacDecA  = std::exp(-1.0f / std::max(1.0f, (0.045f + s.envR[0] * 0.42f) * sr));
+
+                float pMain = v.dx7Phase[0], pA1 = v.dx7Phase[1], pA2 = v.dx7Phase[2];
+                float pSub  = v.dx7Phase[3], pMod = v.dx7Phase[4], pLfo = v.dx7Phase[5];
+                float modRnd = v.dx7Fb1, lfoRnd = v.dx7Fb2;
+                int   modTick = v.clavWriteIdx, lfoTick = v.vlWriteIdx;
+                float prevIn = v.vlPrevSample, stacEnv = v.vlCurrSample;
+                float ic1 = v.vlApPrev, ic2 = v.vlApState;
+                float dcXL = v.laRingPrevL, dcYL = v.laRingDcL;
+                float dcXR = v.laRingPrevR, dcYR = v.laRingDcR;
+                float smCut = v.smoothCtrlA;
+                float envPeak = 0.0f;
+
+                if (v.vlAirLpHi > 0.5f)
+                {
+                    stacEnv = 1.0f;
+                    v.vlAirLpHi = 0.0f;
+                }
+
+                const float dtLfo = lfoRateHz * invSr;
+                const float dtMod = juce::jlimit(0.02f, 0.35f * sr, modBaseHz) * invSr;
+                float svfA1 = 0.5f, svfA2 = 0.25f, svfA3 = 0.125f;
+
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    // 1. Complex LFO (SR-invariant!)
+                    pLfo += dtLfo;
+                    if (pLfo >= 1.0f)
+                    {
+                        pLfo -= std::floor(pLfo);
+                        ++lfoTick;
+                        lfoRnd = detHash(static_cast<uint32_t>(lfoTick * 7919 + v.midiNote * 31 + 17));
+                    }
+                    float cgLfoVal = 0.0f;
+                    if      (lfoShape == 0) cgLfoVal = trig.sin01(pLfo);
+                    else if (lfoShape == 1) cgLfoVal = 1.0f - 4.0f * std::abs(pLfo - 0.5f);
+                    else if (lfoShape == 2) cgLfoVal = 2.0f * pLfo - 1.0f;
+                    else if (lfoShape == 3) cgLfoVal = 1.0f - 2.0f * pLfo;
+                    else if (lfoShape == 4) cgLfoVal = (pLfo < 0.5f) ? 1.0f : -1.0f;
+                    else                    cgLfoVal = lfoRnd;
+                    const float lfoMod = cgLfoVal * lfoAmt;
+
+                    // 2. 5th Oscillator — Complex Modulator (SR-invariant!)
+                    pMod += dtMod;
+                    if (pMod >= 1.0f)
+                    {
+                        pMod -= std::floor(pMod);
+                        ++modTick;
+                        modRnd = detHash(static_cast<uint32_t>(modTick * 6271 + v.midiNote * 53 + 91));
+                    }
+                    float modOsc = 0.0f;
+                    if      (modShape == 0) modOsc = trig.sin01(pMod);
+                    else if (modShape == 1) modOsc = 2.0f * pMod - 1.0f;
+                    else                    modOsc = modRnd;
+                    const float modSig = modOsc * modAmt;
+
+                    // 3. Modulated Timbre & Pitch Parameters (Through-Zero West Coast FM via PM!)
+                    const float sizeEff = juce::jlimit(0.0f, 0.98f, s.oscAWtPos + (modDest == 2 ? modSig * 0.55f : 0.0f) + pressExpr * 0.25f);
+                    const float tiltEff = juce::jlimit(0.02f, 0.98f, s.oscABlend + (modDest == 3 ? modSig * 0.45f : 0.0f) + (lfoDest == 2 ? lfoMod * 0.35f : 0.0f));
+                    const float foldEff = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + (modDest == 4 ? modSig * 0.55f : 0.0f) + (lfoDest == 3 ? lfoMod * 0.35f : 0.0f) + pressExpr * 0.30f);
+
+                    const float pitchMul = (lfoDest == 4 && lfoAmt > 0.002f) ? std::pow(2.0f, (lfoMod * 1.5f) / 12.0f) : 1.0f;
+                    const float instHz   = juce::jlimit(16.0f, 0.42f * sr, cgBaseFreq * pitchMul);
+
+                    const float dtM  = instHz * invSr;
+                    const float dtA1 = juce::jlimit(16.0f, 0.42f * sr, instHz * f1Ratio) * invSr;
+                    const float dtA2 = juce::jlimit(16.0f, 0.42f * sr, instHz * f2Ratio) * invSr;
+                    const float dtSb = juce::jlimit(14.0f, 0.42f * sr, instHz * subOctMul) * invSr;
+
+                    pMain += dtM;  if (pMain >= 1.0f) pMain -= std::floor(pMain);
+                    pA1   += dtA1; if (pA1   >= 1.0f) pA1   -= std::floor(pA1);
+                    pA2   += dtA2; if (pA2   >= 1.0f) pA2   -= std::floor(pA2);
+                    pSub  += dtSb; if (pSub  >= 1.0f) pSub  -= std::floor(pSub);
+
+                    // Soft Nyquist guard prevents foldover aliasing on extreme high notes!
+                    const float nyqM = juce::jlimit(0.15f, 1.0f, 1.0f - dtM * 4.5f);
+                    const float fmPm = (modDest == 1) ? (modSig * 0.42f * nyqM) : 0.0f;
+
+                    // Precompute wave-shaping coefficients ONCE per sample for Main + Alias1 + Alias2!
+                    const float split = juce::jlimit(0.10f, 0.90f, 0.50f + (tiltEff - 0.5f) * 0.72f);
+                    const float halfInvSplit = 0.5f / split;
+                    const float halfInvRest  = 0.5f / (1.0f - split);
+                    const float szEff = juce::jlimit(0.0f, 0.96f, sizeEff) * nyqM;
+                    const bool  hasSz = (szEff > 0.005f);
+                    const float sG    = 1.0f + szEff * 3.8f;
+                    const float twoSG = sG + sG;
+                    const float halfNormSize = hasSz ? (0.5f / std::max(0.1f, fastTanh(sG))) : 0.5f;
+                    const float fDepth = (foldEff > 0.25f) ? (((foldEff - 0.25f) / 0.75f) * nyqM) : 0.0f;
+                    const float fDrive = (foldEff <= 0.25f) ? (0.34f + foldEff * 2.64f) : (0.25f + fDepth * 1.15f);
+                    const float fBlend = 0.88f * fDepth;
+
+                    // Main + 2 Cloned Harmonic Alias Voices sharing exact SIZE/TILT/FOLD!
+                    const float oscMain = evalCosmoFast(pMain + fmPm, split, halfInvSplit, halfInvRest, hasSz, twoSG, halfNormSize, foldEff, fDrive, fBlend);
+                    float oscAlias = 0.0f;
+                    if (aliasMix > 0.002f)
+                    {
+                        const float a1 = evalCosmoFast(pA1 + fmPm, split, halfInvSplit, halfInvRest, hasSz, twoSG, halfNormSize, foldEff, fDrive, fBlend);
+                        const float a2 = evalCosmoFast(pA2 + fmPm, split, halfInvSplit, halfInvRest, hasSz, twoSG, halfNormSize, foldEff, fDrive, fBlend);
+                        oscAlias = 0.72f * (a1 + a2);
+                    }
+
+                    // Dedicated Sub Oscillator (Sine / PolyBLEP Saw / PolyBLEP Square)
+                    float oscSub = 0.0f;
+                    if (subMix > 0.002f)
+                    {
+                        if      (subShape == 0) oscSub = trig.sin01(pSub);
+                        else if (subShape == 1) oscSub = (2.0f * pSub - 1.0f) - polyBlep(pSub, dtSb);
+                        else                    oscSub = (pSub < 0.5f ? 1.0f : -1.0f) + polyBlep(pSub, dtSb) - polyBlep(std::fmod(pSub + 0.5f, 1.0f), dtSb);
+                    }
+
+                    // MIX modulation (modDest == 5) crossfades main vs alias/sub; AM modulation (modDest == 0) rings main+alias!
+                    const float mixBias = (modDest == 5) ? (modSig * 0.45f) : 0.0f;
+                    const float effMainG  = juce::jlimit(0.0f, 1.25f, mainVol - mixBias);
+                    const float effAliasG = juce::jlimit(0.0f, 1.25f, aliasMix + mixBias);
+                    float coreSum = oscMain * effMainG + oscAlias * effAliasG;
+                    if (modDest == 0 && modAmt > 0.002f)
+                        coreSum *= (1.0f - modAmt * 0.5f + modSig * 0.95f);
+
+                    float srcMix = (coreSum + oscSub * subMix * 0.68f) * 0.52f;
+
+                    // 4. Vactrol Staccato vs ASR Dynamic LPG Envelope
+                    stacEnv *= stacDecA;
+                    const float dynEnv = staccato ? stacEnv : env0Buf[i];
+                    envPeak = std::max(envPeak, dynEnv * v.velocity);
+
+                    // 5. ZDF Multimode Dynamic LPG-Like Filter (LP / HP / BP) — Control-rate 4-sample coeff refresh!
+                    if ((i & 3) == 0)
+                    {
+                        smCut += cutAlpha * (targetCut - smCut);
+                        const float fltOctMod = envToFlt * dynEnv * 4.4f
+                                              + (lfoDest == 1 ? lfoMod * 2.6f : 0.0f)
+                                              + pressExpr * 1.8f;
+                        const float fc = juce::jlimit(24.0f, 0.42f * sr, smCut * std::pow(2.0f, juce::jlimit(-5.0f, 5.5f, fltOctMod)));
+                        const float g  = std::min(0.84f, std::tan(3.14159265f * fc * invSr));
+                        svfA1 = 1.0f / (1.0f + g * (g + svfDamp));
+                        svfA2 = g * svfA1;
+                        svfA3 = g * svfA2;
+                    }
+
+                    const float x  = fastTanh(srcMix * 1.18f);
+                    const float v3 = x - ic2;
+                    const float v1 = svfA1 * ic1 + svfA2 * v3;
+                    const float v2 = ic2 + svfA2 * ic1 + svfA3 * v3;
+                    ic1 = 2.0f * v1 - ic1;
+                    ic2 = 2.0f * v2 - ic2;
+                    const float fltOut = (fltMode == 0) ? v2 : ((fltMode == 1) ? (x - svfDamp * v1 - v2) : (v1 * 1.25f));
+
+                    // Apply Vactrol Staccato amplitude contour inside voice if STACCATO enabled (ASR uses host env0Buf!)
+                    const float postVca = staccato ? (fltOut * (0.04f + 0.96f * stacEnv)) : fltOut;
+                    float gL = staticGL, gR = staticGR;
+                    if (panModOn)
+                    {
+                        const float panNow = juce::jlimit(-1.0f, 1.0f, basePan + (lfoDest == 0 ? lfoMod * 0.85f : lfoMod * 0.35f));
+                        const float p01 = (panNow * 0.5f + 0.5f) * 0.25f;
+                        gL = trig.sin01(p01 + 0.25f) * 1.38f;
+                        gR = trig.sin01(p01) * 1.38f;
+                    }
+                    const float sigL = postVca * gL;
+                    const float sigR = postVca * gR;
+
+                    dcYL = sigL - dcXL + dcAlpha * dcYL; dcXL = sigL;
+                    dcYR = sigR - dcXR + dcAlpha * dcYR; dcXR = sigR;
+                    toFltL[i] = dcYL;
+                    toFltR[i] = dcYR;
+                }
+
+                auto cleanF = [](float x) noexcept { return (x > -1e3f && x < 1e3f) ? x : 0.0f; };
+                v.dx7Phase[0] = pMain; v.dx7Phase[1] = pA1; v.dx7Phase[2] = pA2;
+                v.dx7Phase[3] = pSub;  v.dx7Phase[4] = pMod; v.dx7Phase[5] = pLfo;
+                v.dx7Fb1 = cleanF(modRnd); v.dx7Fb2 = cleanF(lfoRnd);
+                v.clavWriteIdx = modTick;  v.vlWriteIdx = lfoTick;
+                v.vlPrevSample = cleanF(prevIn); v.vlCurrSample = cleanF(stacEnv);
+                v.vlApPrev = cleanF(ic1); v.vlApState = cleanF(ic2);
+                v.laRingPrevL = cleanF(dcXL); v.laRingDcL = cleanF(dcYL);
+                v.laRingPrevR = cleanF(dcXR); v.laRingDcR = cleanF(dcYR);
+                v.smoothCtrlA = smCut;
+
+                cosmoPressureEnv.store(juce::jlimit(0.0f, 1.0f, envPeak * 1.25f), std::memory_order_relaxed);
+
+                if (anyBypass)
+                {
+                    std::fill(bypassL, bypassL + activeLen, 0.0f);
+                    std::fill(bypassR, bypassR + activeLen, 0.0f);
+                }
+            }
+            // === DEDICATED LEVIATHAN 8 8-VOICE WAVEMORPH + 8-MUTANT + DUAL-FILTER ENGINE (Model_Leviathan8) ===
+            // Official v2.2.0 Manual-Calibrated Architecture:
+            //   1) OSC 1 & OSC 2: 8x8 Band-Limited WaveScan Wavetable ROM + Oscillator BitRedux (2..16 bit)
+            //   2) Dual Independent Mutant Processors (ALL 8 MODES on OSC 1 & OSC 2:
+            //        0=FM-Lin, 1=WavStack 5-Copy Detuned, 2=OSC Sync w/ Hann Window, 3=PW-Orig,
+            //        4=PW-Sqeez, 5=PW-Warp 8-Segment FM, 6=Harmonic Sweep, 7=PhazDiff!)
+            //   3) OSC 3 Single-Wave Sub/Harmonic + Balanced Ring Mod (OSC1 x OSC2) + Colored Noise (Brown..White..Violet)
+            //   4) Filter 1 (8 Models: LP Ldr24, LP Fat24 Compensated, LP Ldr12, LP MS20, HP MS20, LP Gate, LP 8Pole 48dB, Vowel!)
+            //   5) Filter 2 (SEM 12dB Continuous Morph SVF: LP->BP->HP OR LP->Notch->HP!) in SERIES or PARALLEL routing!
+            //   6) Voice Analog Feel, Warm Mode, Stereo Rotate/Alter Spread, Polytouch AT + 4 Live Macros!
+            else if (s.synthModel == Model_Leviathan8)
+            {
+                renderLeviathan8Voice(v, vIdx, s, baseFreq, sr, envVal, env0Buf, toFltL, toFltR, activeLen);
+                if (anyBypass) { std::fill(bypassL, bypassL + activeLen, 0.0f); std::fill(bypassR, bypassR + activeLen, 0.0f); }
+            }
+            else if (s.synthModel == Model_OpBoxII)
+            {
+                renderOpBoxIIVoice(v, vIdx, s, baseFreq, sharedPitchMul, sr, lfoRates, envVal, toFltL, toFltR, activeLen);
+                if (anyBypass) { std::fill(bypassL, bypassL + activeLen, 0.0f); std::fill(bypassR, bypassR + activeLen, 0.0f); }
+            }
             // Official Sequential Prophet-5 User's Guide (v1.3) + SSM2040/SSI2140 & CEM3320 Schematic Physics:
             //   1) Dual CEM 3340 Analog VCOs w/ Simultaneous Additive Waveshapes (Osc A: Saw+Pulse; Osc B: Saw+Tri+Pulse)
             //   2) True Sub-Sample Hard Sync (Osc A synced to Osc B!) + Osc B LO FREQ (5x Per-Voice Poly LFO!) & KBD OFF (9-Oct Drone!)
@@ -13799,7 +15783,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             // 5. Filter 1 & Optional Dual Filter 2 (Hexa 6, Page IIx, Linear 50, Meridian M1, Virtuoso VL1, Colossus 55, Cobalt 2.2 & Phase Z1 run their own dedicated engines!)
             float* voiceSigL = toFltL;
             float* voiceSigR = toFltR;
-            if (s.fltOn && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro)
+            if (s.fltOn && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII)
             {
                 // Iconic TB-303 Velocity + ACCENT Knob Capacitor Bite on accented notes!
                 const float accentKnob = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[1]) * 1.4f);
@@ -13817,7 +15801,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 voiceSigR = fltOutR;
             }
 
-            if (s.flt2On && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro)
+            if (s.flt2On && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII)
             {
                 float cutoff2 = juce::jlimit(24.0f, 20000.0f, s.flt2Cutoff * v.cachedCutoff2ModRatio);
                 // Viper 20 (Korg MS-20) runs BOTH HPF Peak & LPF Peak through true Korg-35 Sallen-Key diode-clipped loops!
@@ -13843,7 +15827,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
 
             // 6. Voice-Card Pan, Velocity, Amp Envelope & Sum into Stereo Bus!
             float voiceCardPan = 0.0f;
-            if (s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Hexa6 && s.synthModel != Model_Colossus55 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && modelProf.voicePanSpread > 0.01f)
+            if (s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Hexa6 && s.synthModel != Model_Colossus55 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && modelProf.voicePanSpread > 0.01f)
                 voiceCardPan = ((((vIdx & 1u) == 0u) ? -1.0f : 1.0f) * modelProf.voicePanSpread * 0.42f);
             float panM = juce::jlimit(-1.0f, 1.0f, mod[ModDst_MasterPan] + voiceCardPan);
             const float velScale = (0.28f + 0.72f * v.velocity) * 0.45f;
@@ -13931,11 +15915,26 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
         vcs3MeterLevel.store(vcs3MeterLevel.load(std::memory_order_relaxed) * 0.84f, std::memory_order_relaxed);
         vcs3SpringCvMod *= 0.85f;
     }
+    if (s.synthModel == Model_MatrixII && activeCnt == 0)
+    {
+        matrixIIScopeLevel.store(matrixIIScopeLevel.load(std::memory_order_relaxed) * 0.84f, std::memory_order_relaxed);
+        matrixIITrapLed.store(matrixIITrapLed.load(std::memory_order_relaxed) * 0.80f, std::memory_order_relaxed);
+    }
+    if (s.synthModel == Model_Cosmograph && activeCnt == 0)
+    {
+        cosmoPressureEnv.store(cosmoPressureEnv.load(std::memory_order_relaxed) * 0.82f, std::memory_order_relaxed);
+    }
+    if (s.synthModel == Model_OpBoxII && activeCnt == 0)
+    {
+        opBoxLevelEnv.store(opBoxLevelEnv.load(std::memory_order_relaxed) * 0.82f, std::memory_order_relaxed);
+    }
 
     // Auto-sleep FX Rack once voices are off and reverb/delay/shimmer tails have fully decayed (0% idle CPU, zero wake pops!)
     const bool chromaSurfActive = (s.synthModel == Model_ChromaPlane)
                                && (chromaPlane.isSurfaceActive() || s.fltRes > 0.80f);
-    if (activeCnt > 0 || chromaSurfActive)
+    const bool cosmoLoopActive  = (s.synthModel == Model_Cosmograph)
+                               && (cosmoFx.hasAudioA || cosmoFx.hasAudioB || s.flt2On || s.subOn);
+    if (activeCnt > 0 || chromaSurfActive || cosmoLoopActive)
     {
         fxSilentSamples = 0;
         fxIsSleeping = false;
@@ -13944,9 +15943,11 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     const bool hasTailFx = s.fx.delayOn || s.fx.reverbOn || s.fx.shimmerOn
                         || (s.synthModel == Model_GrandM && s.oscAWidth > 0.01f)
                         || (s.synthModel == Model_PutneyVCS3 && (s.fltFat > 0.01f || vcs3SpringCvMod > 0.01f))
-                        || (s.synthModel == Model_ChromaPlane && (s.fltFat > 0.01f || s.fltRes > 0.78f));
+                        || (s.synthModel == Model_ChromaPlane && (s.fltFat > 0.01f || s.fltRes > 0.78f))
+                        || (s.synthModel == Model_MatrixII && s.fltFat > 0.01f)
+                        || (s.synthModel == Model_Cosmograph && (s.fltFat > 0.01f || s.fltDrive > 0.01f || cosmoFx.hasAudioA || cosmoFx.hasAudioB));
     const int sleepThresh = static_cast<int>(sr * (hasTailFx ? 3.5f : 0.65f));
-    const bool fxAwake = (activeCnt > 0) || chromaSurfActive || (fxSilentSamples < sleepThresh);
+    const bool fxAwake = (activeCnt > 0) || chromaSurfActive || cosmoLoopActive || (fxSilentSamples < sleepThresh);
     float peak = 0.0f;
 
     if (fxAwake)
@@ -14013,6 +16014,29 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                                  s.subOn, s.oscBOn, s.flt2On, s.flt2Parallel,
                                  s.fltOn, s.subDirect, s.fltCutoff, s.fltRes, s.fltDrive, modWheelSmooth,
                                  s.subLevel, s.oscBLevel, s.fltFat, koHint);
+        }
+
+        // Authentic Matrix II Built-In 112dB-Style Tape/BBD Stereo Delay, Drone-Looping Reverb & Output Filter Tilt EQ!
+        if (s.synthModel == Model_MatrixII)
+        {
+            matrixIIFx.process(outL, outR, numSamples, sr,
+                               s.flt2On, (s.flt2Mode >= 1),
+                               s.fx.delayTimeL, s.fx.delayFb, s.fltFat,
+                               s.flt2Res);
+        }
+
+        // Authentic Cosmograph Built-In Karplus-Strong / Synced Stereo Delay, 6-Mode Diffuse Reverb & Dual-Reel Frippertronics Looper!
+        if (s.synthModel == Model_Cosmograph)
+        {
+            cosmoFx.process(outL, outR, numSamples, sr, static_cast<float>(bpm),
+                            s.fx.delayTimeL, s.fx.delayFb, s.oscADetune, s.fltFat,
+                            s.fltDrive, s.flt2Mode,
+                            s.flt2On, s.subOn, s.oscBDetune, s.oscBBlend,
+                            (s.oscAWarpMode >= 1), s.oscAWidth);
+            const float reelLenF = std::max(4096.0f, (60.0f / juce::jlimit(40.0f, 240.0f, static_cast<float>(bpm))) * 2.0f * sr);
+            cosmoReelPhase.store(std::fmod(cosmoFx.reelPosA / reelLenF + 1.0f, 1.0f), std::memory_order_relaxed);
+            cosmoLoopAHasAudio.store(cosmoFx.hasAudioA, std::memory_order_relaxed);
+            cosmoLoopBHasAudio.store(cosmoFx.hasAudioB, std::memory_order_relaxed);
         }
 
         // Authentic 1982 Roland TB-303 Onboard Acid Overdrive runs inside Tb303Loop directly (never double-distort in fxRack!)

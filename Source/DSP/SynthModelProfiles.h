@@ -347,6 +347,34 @@ inline const SynthModelProfile& getSynthModelProfile(int modelIndex) noexcept
             10, 0.10f, 0.06f, 0.10f, 0.08f, 0.25f, 0.0f, -0.04f,
             0xFFF2F2EEu, 0xFFDADAD4u, 0xFFD4D7DCu, 0xFFE8E8E2u, 0xFFC2C4C0u,
             0xFF2088C8u, 0xFF1A1D22u, 0xFF181A1Eu, 0xFF565B64u, true, true
+        },
+        // 35: Matrix II (Modern Baltic Analog 16x16 Digitally-Controlled Patch Matrix Modular Synthesizer!)
+        {
+            Model_MatrixII, "Matrix II", "MX-II", "ANALOG 16x16 MATRIX MODULAR (SHARKFIN/SUPERSAW VCO + SERIAL HPF/LPF + 4-QUAD RING + TRAPEZOID + TAPE/BBD FX + JOYSTICK)",
+            4, 0.14f, 0.18f, 0.20f, 0.12f, 0.14f, 0.0f, -0.04f,
+            0xFF1D1F23u, 0xFF111216u, 0xFF17191Du, 0xFF54331Au, 0xFF241308u,
+            0xFFFF9A2Eu, 0xFFE8ECF2u, 0xFFF2F5FAu, 0xFF949AA6u, false, false
+        },
+        // 36: Cosmograph (Experimental Sculpted CNC Aluminum Microtonal Phase-Distortion / West-Coast Wavefolding Synth!)
+        {
+            Model_Cosmograph, "Cosmograph", "CG-01", "u-TONAL EXPRESSIVE SYNTH (SIZE/TILT/FOLD + ALIAS F1/F2 + MOD OSC + KARPLUS DELAY + 6-MODE DIFFUSE + DUAL-REEL LOOPER)",
+            6, 0.08f, 0.10f, 0.14f, 0.10f, 0.22f, 0.0f, -0.04f,
+            0xFF18191Du, 0xFF0C0D10u, 0xFF121317u, 0xFF7A381Cu, 0xFF3E1A0Au,
+            0xFFA66BFFu, 0xFF42D4FFu, 0xFFF2F5FAu, 0xFF9098A8u, false, false
+        },
+        // 37: Leviathan 8 (Modern 8-Voice Wavemorphing + Dual-Mutant + Dual-Filter Synthesizer w/ Brushed Aluminum Cheeks & Orange OLED Accents!)
+        {
+            Model_Leviathan8, "Leviathan 8", "LV-08", "8-VOICE WAVEMORPH SYNTH (WAVESCAN + 8 MUTANTS + DUAL SERIES/PARALLEL FILTERS + 4-OCT RIBBON)",
+            8, 0.06f, 0.08f, 0.16f, 0.28f, 0.36f, 0.0f, 0.12f,
+            0xFF14161Au, 0xFF0A0B0Eu, 0xFF101216u, 0xFFD2D8E0u, 0xFF7D8592u,
+            0xFFF26C1Du, 0xFF36E2C4u, 0xFFF2F5FAu, 0xFF9CA4B2u, true, true
+        },
+        // 38: OpBox II (Modern 16-Voice Scandinavian Multi-Machine Digital FM Groovebox Synth!)
+        {
+            Model_OpBoxII, "OpBox II", "OP-16", "16-VOICE MULTI-MACHINE FM SYNTH (FM TONE / FM DRUM / WAVETONE / SWARMER + 6 FILTERS + BR/SRR/OVER)",
+            12, 0.02f, 0.04f, 0.12f, 0.22f, 0.26f, 0.0f, 0.08f,
+            0xFF17191Du, 0xFF0C0E11u, 0xFF111318u, 0xFF22262Eu, 0xFF0B0C0Fu,
+            0xFF2CE0D0u, 0xFFFF5244u, 0xFFF4F7FCu, 0xFF9AA4B2u, false, false
         }
     }};
 
@@ -1354,6 +1382,220 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
             };
             break;
 
+        case Model_MatrixII: // Matrix II — Classic Manual p.20-21 Dual-VCO + Serial HPF/LPF + Trapezoid + 16x16 Matrix + Tape Delay!
+            p = {
+                {"synth_model", 35.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.0f}, {"vintage_drift", 0.14f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"oscb_on", 1.0f}, {"oscb_engine", 0.0f},
+                // 16x16 Patch Matrix Topology (0..7) & Ringmod Source B (0..5)
+                {"osca_wt", 0.0f},        // Matrix Bank 0: Classic Lead/Bass (Osc1+2 -> Filter -> Trap VCA -> Ch1/2 + FX)
+                {"oscb_wt", 0.0f},        // Ringmod Source B: 0=OSC2, 1=OSC3, 2=IN1/SCOPE, 3=IN2/INV, 4=NOISE, 5=VCF
+                // Osc 1 (Pulse + Sine/Sharkfin) & Osc 2 (Pulse + Saw/Dual-SuperSaw + Hard Sync)
+                {"osca_oct", 0.0f}, {"osca_semi", 0.0f}, {"osca_fine", 0.0f},
+                {"osca_wt_pos", 0.64f},   // Osc 1 Shape (0.5=Sine/50%Sq; >0.5=Sharkfin + PWM)
+                {"osca_level", 0.72f},    // Osc 1 Pulse Level
+                {"osca_blend", 0.56f},    // Osc 1 Sine/Sharkfin Level
+                {"osca_warp_mode", 0.0f}, // SYNC: 0=OFF, 1=OSC2->OSC1 Hard Sync
+                {"lfo2_shape", 1.0f},     // Osc 1 Shape CV Switch: 0=PWM, 1=BOTH, 2=SINE
+                {"oscb_oct", 0.0f}, {"oscb_semi", 0.0f}, {"oscb_fine", 7.0f},
+                {"oscb_wt_pos", 0.58f},   // Osc 2 Shape (0=Saw -> 1=Dual Super-Saw + PWM)
+                {"oscb_level", 0.38f},    // Osc 2 Pulse Level
+                {"oscb_blend", 0.68f},    // Osc 2 Saw/SuperSaw Level
+                {"lfo3_shape", 2.0f},     // Osc 2 Shape CV Switch: 0=PWM, 1=OFF, 2=SAW
+                // Osc 3 (0.05..500Hz / KEY FOL) & Random S&H / Bitcrush + Zener Noise
+                {"lfo1_rate", 2.4f},      // Osc 3 Tune (0.05..500Hz Free or KEY FOL)
+                {"sub_direct", 0.0f},     // Osc 3 FREE(0) / KEY FOL(1)
+                {"osca_detune", 0.50f},   // Osc 3 Shape (Tri/Saw/Ramp + PW)
+                {"sub_level", 0.25f},     // Osc 3 Tri/Ramp Level
+                {"lfo2_rate", 5.5f},      // Random S&H Rate (0.2Hz..3.5kHz Bitcrush)
+                {"sub_shape", 1.0f},      // 0=OSC3 Pulse, 1=S&H Free, 2=S&H Gate
+                {"oscb_detune", 0.20f},   // Random / Osc 3 Pulse Level
+                {"noise_on", 1.0f}, {"noise_pitch", 0.52f}, {"noise_level", 0.06f},
+                // Serial HPF + LPF Multimode Filter (Res >= 0.70 pure sine self-osc!)
+                {"flt_on", 1.0f}, {"flt2_cutoff", 24.0f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.28f},
+                {"flt_mode", 2.0f},       // Filter CV Switch: 0=BOTH(BP), 1=HPF, 2=LPF
+                {"flt_drive", 0.32f},     // Filter Level / Warmth + VELC
+                {"flt_keytrack", 0.55f},  // KEYC Filter Tracking
+                // Ringmod, Built-in 112dB Tape/BBD Delay & Drone Reverb, Dual Output Ch1/2 + Tilt EQ
+                {"osca_warp_amt", 0.0f},  // Ringmod Level
+                {"flt2_on", 0.0f},        // Effects: 0=DELAY, 1=REVERB
+                {"flt2_mode", 0.0f},      // FX Character: 0=TAPE, 1=BBD
+                {"fx_delay_time_l", 0.32f}, {"fx_delay_fb", 0.36f}, {"flt_fat", 0.28f}, // FX Time, Feedback, Wet Level
+                {"osca_pan", 0.28f}, {"oscb_pan", 0.72f}, // Output Ch1 / Ch2 Stereo Pan
+                {"flt2_res", 0.50f},      // Output Filter Tilt EQ (0.5=Flat)
+                {"sub_on", 0.0f},         // Input 2 Invert Stereo Autopan (0=Off, 1=On)
+                // Looping Trapezoid EG & VCA + Matrix CV Depths + Joystick X/Y & X/Y Level
+                {"env1_attack", 0.008f}, {"env1_sustain", 0.78f}, {"env1_decay", 0.42f}, {"env1_release", 0.34f},
+                {"flt2_parallel", 0.0f},  // Trapezoid: 0=Manual/MIDI Gate (OFF>9), 1=Looping
+                {"osca_width", 0.86f},    // Trapezoid SIGNAL VCA Level
+                {"mod1_amt", 0.48f},      // Trapezoid CV -> Filter Cutoff
+                {"mod2_amt", 0.14f},      // Osc3/S&H -> Filter Freq
+                {"mod3_amt", 0.0f},       // Osc3/S&H -> Osc1+2 Pitch
+                {"mod4_amt", 0.22f},      // Osc3/JoyX -> Osc1+2 Shape
+                {"mod5_amt", 0.0f},       // Osc2 -> Osc1 Audio FM
+                {"mod6_amt", 0.24f},      // Joystick X -> Shape/Pitch
+                {"mod7_amt", 0.40f},      // Joystick Y -> Filter Cutoff
+                {"mod8_amt", 0.0f},       // Osc3 -> VC Decay / Autopan Depth
+                {"macro1", 0.50f}, {"macro2", 0.50f}, {"macro3", 0.65f}, {"macro4", 0.65f},
+                {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 0.0f}
+            };
+            break;
+
+        case Model_Cosmograph: // Cosmograph — Expressive Phase-Distortion + Wavefold + Harmonic Alias + Bliss Reverb Init!
+            p = {
+                {"synth_model", 36.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.04f}, {"vintage_drift", 0.06f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"oscb_on", 1.0f}, {"oscb_engine", 0.0f},
+                // Core Sine Phase-Distortion + West-Coast Wavefolding
+                {"osca_wt_pos", 0.34f},   // SIZE (0=pure sine -> 1=metallic glassy spike wave)
+                {"osca_blend", 0.62f},    // TILT (bipolar 0.5=neutral; <0.5 / >0.5 asymmetric formant/brass)
+                {"osca_warp_amt", 0.36f}, // FOLD (0..0.25 clean gain -> 0.25..1.0 West Coast wavefolder)
+                {"osca_level", 0.85f},    // MAIN SYNTH VOLUME
+                // Harmonic Aliasing (F1/F2 intervals +/-12st) + Microtonal Scale (0..7)
+                {"osca_wt", 0.0f},        // SCALE: 0=Chromatic, 1=Just, 2=Hijaz, 3=Hirajoshi, 4=Pelog, 5=Slendro, 6=24-TET, 7=19-TET
+                {"oscb_level", 0.38f},    // ALIAS blend level (2 harmonic clone voices!)
+                {"osca_semi", 7.0f},      // F1 Alias 1 interval (+7st fifth)
+                {"oscb_semi", 12.0f},     // F2 Alias 2 interval (+12st octave)
+                // Dedicated Sub Oscillator
+                {"sub_shape", 0.0f},      // SUB WAVE: 0=Sine, 1=Saw, 2=Square
+                {"sub_oct", -1.0f},       // SUB OCT: 0=Unison, -1=-1 Oct, -2=-2 Oct
+                {"sub_level", 0.32f},     // SUB AMP
+                // 5th Osc: Complex Modulation Oscillator (0.001 Hz .. 3 kHz)
+                {"lfo1_rate", 4.5f},      // MOD SPEED
+                {"lfo1_shape", 0.0f},     // MOD WAVE: 0=Sine, 1=Saw, 2=Random
+                {"oscb_wt", 3.0f},        // MOD DEST: 0=AM, 1=FM, 2=SIZE, 3=TILT, 4=FOLD, 5=MIX
+                {"mod1_amt", 0.18f},      // MOD AMOUNT
+                {"sub_direct", 0.0f},     // MOD TRACK: 0=Key Track, 1=Fixed Free
+                // Dynamic LPG-like Filter (LP/HP/BP) + Pan + Complex LFO
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, // 0=LP, 1=HP, 2=BP
+                {"flt_cutoff", 4800.0f}, {"flt_res", 0.22f}, {"mod2_amt", 0.38f}, // Cutoff, Res, ENV->Filter
+                {"osca_pan", 0.50f},      // PAN
+                {"lfo2_shape", 0.0f},     // LFO WAVE: 0=Sin, 1=Tri, 2=Ramp, 3=Saw, 4=Sqr, 5=Rnd
+                {"lfo2_rate", 1.8f},      // LFO SPEED
+                {"mod3_amt", 0.24f},      // LFO AMOUNT
+                {"lfo3_shape", 0.0f},     // LFO DEST: 0=PAN, 1=FILTER, 2=TILT, 3=FOLD, 4=PITCH, 5=DIFFUSE
+                // ASR Envelope + Staccato Vactrol + Reference Tune
+                {"env1_attack", 0.025f}, {"env1_decay", 0.45f}, {"env1_sustain", 0.86f}, {"env1_release", 0.65f},
+                {"flt2_parallel", 0.0f},  // STACCATO: 0=ASR Sustain, 1=Vactrol Staccato
+                {"osca_fine", 0.0f},      // 440Hz Reference Fine Tune
+                // Stereo Morphing Delay (0..0.25 Karplus-Strong / 0.25..1.0 Synced) + 6-Mode Diffuse Reverb + Dual-Reel Looper
+                {"fx_delay_time_l", 0.44f}, // DELAY DeltaT (0..0.25 Karplus resonator, 0.25..1.0 tempo-synced)
+                {"fx_delay_fb", 0.42f},     // REGEN (up to infinite non-clipping hold)
+                {"osca_detune", 0.22f},     // DELAY SHIFT stereo L/R offset
+                {"flt_fat", 0.26f},         // DELAY MIX
+                {"flt_drive", 0.42f},       // DIFFUSE (Reverb intensity/gate)
+                {"flt2_mode", 1.0f},        // DIFFUSE MODE: 0=Normal, 1=Bliss(Shimmer), 2=Ducked, 3=Gated, 4=Dark, 5=Space
+                {"oscb_detune", 0.72f},     // LOOP A VOLUME
+                {"oscb_blend", 0.72f},      // LOOP B VOLUME
+                {"flt2_on", 0.0f},          // LOOP A REC/OVERDUB
+                {"sub_on", 0.0f},           // LOOP B REC/OVERDUB
+                {"osca_warp_mode", 0.0f},   // LOOP REVERSE (0=Fwd, 1=Rev)
+                {"osca_width", 0.15f},      // LOOP DRIFT (0..50% stereo phase drift)
+                {"macro1", 0.0f}, {"macro2", 0.0f}, // ModKeys P1 (->Sub) & P2 (->Alias)
+                {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 0.0f}
+            };
+            break;
+
+        case Model_Leviathan8: // Leviathan 8 — 8-Voice Wavemorphing + Dual Mutant + Dual Series/Parallel Filter Init!
+            p = {
+                {"synth_model", 37.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.02f}, {"vintage_drift", 0.16f}, {"mpe_enabled", 1.0f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"oscb_on", 1.0f}, {"oscb_engine", 0.0f},
+                // OSC 1 (WaveList 0..7 + WaveScan 0..1 + Mutant 1 Mode 0..7 + Depth + Blend + BitRedux)
+                {"osca_wt", 0.0f},        // OSC 1 WaveList (0=Classic .. 7=Harmon)
+                {"osca_wt_pos", 0.42f},   // OSC 1 WaveScan 1.0..8.0
+                {"osca_oct", 0.0f}, {"osca_semi", 0.0f}, {"osca_fine", 0.0f},
+                {"osca_warp_mode", 1.0f}, // MUTANT 1: 0=FM-Lin, 1=WavStack, 2=OSC Sync, 3=PW-Orig, 4=PW-Sqeez, 5=PW-Warp, 6=Harmonic, 7=PhazDiff
+                {"osca_warp_amt", 0.36f}, // MUTANT 1 Depth
+                {"osca_blend", 0.65f},    // MUTANT 1 Dry/Wet & Ratio
+                {"osca_detune", 0.0f},    // Oscillator BitRedux (0=Off .. 1=3-bit crush!)
+                {"osca_level", 0.84f},    // Mixer OSC 1 Level
+                {"osca_width", 0.68f},    // Voice Stereo Width (Rotate/Alter spread)
+                // OSC 2 (WaveList 0..7 + WaveScan 0..1 + Mutant 2 Mode 0..7 + Depth + Blend + Ring Mod)
+                {"oscb_wt", 1.0f},        // OSC 2 WaveList (1=SpectGlass)
+                {"oscb_wt_pos", 0.34f},   // OSC 2 WaveScan 1.0..8.0
+                {"oscb_oct", 0.0f}, {"oscb_semi", 0.0f}, {"oscb_fine", 7.0f},
+                {"oscb_warp_mode", 0.0f}, // MUTANT 2: 0=FM-Lin .. 7=PhazDiff
+                {"oscb_warp_amt", 0.22f}, // MUTANT 2 Depth
+                {"oscb_blend", 0.55f},    // MUTANT 2 Dry/Wet & Ratio
+                {"oscb_detune", 0.0f},    // Ring Mod Level (OSC 1 x OSC 2!)
+                {"oscb_level", 0.72f},    // Mixer OSC 2 Level
+                // OSC 3 (Single-Wave Fixed Sub/Harmonic) + Noise + Warm Mode
+                {"sub_on", 1.0f}, {"sub_shape", 0.0f}, {"sub_oct", -1.0f}, {"sub_level", 0.36f},
+                {"sub_direct", 1.0f},     // Voice WARM MODE (0=HiFi Digital, 1=Warm Low-Boost/Silky HF!)
+                {"noise_on", 1.0f}, {"noise_pitch", 0.55f}, {"noise_level", 0.04f},
+                // Dual Filters: Filter 1 (8 Models: Ldr24/Fat24/Ldr12/MS20LP/MS20HP/LPG/8Pole/Vowel) + Filter 2 (SEM 12dB Continuous Morph!)
+                {"flt_on", 1.0f}, {"flt_mode", 1.0f}, {"flt_cutoff", 2600.0f}, {"flt_res", 0.22f}, {"flt_drive", 0.24f}, {"flt_keytrack", 0.55f},
+                {"flt2_on", 1.0f}, {"flt2_mode", 0.0f}, {"flt2_cutoff", 6400.0f}, {"flt2_res", 0.14f}, {"flt2_drive", 0.0f}, {"flt2_parallel", 0.0f},
+                // Envelopes (ENV1=Amp, ENV2=Filter, ENV3=WaveScan/Mutant) & LFOs (LFO1=Filter, LFO2=WaveScan/Mutant, LFO3=Vibrato)
+                {"env1_attack", 0.024f}, {"env1_decay", 0.72f}, {"env1_sustain", 0.80f}, {"env1_release", 0.58f},
+                {"env2_attack", 0.018f}, {"env2_decay", 0.58f}, {"env2_sustain", 0.32f}, {"env2_release", 0.48f},
+                {"env3_attack", 0.065f}, {"env3_decay", 0.85f}, {"env3_sustain", 0.25f}, {"env3_release", 0.55f},
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 1.8f},
+                {"lfo2_shape", 0.0f}, {"lfo2_rate", 0.48f},
+                {"lfo3_shape", 0.0f}, {"lfo3_rate", 5.2f},
+                // Pre-wired Mod Routes + 4 Live Macro Encoders (Master Control OLED Strip!)
+                {"mod1_amt", 0.52f},      // ENV 1 -> Filter 1 Cutoff (bipolar)
+                {"mod2_amt", 0.12f},      // LFO 1 -> Filter 1 Cutoff (bipolar)
+                {"mod3_amt", 0.28f},      // ENV 1 -> Filter 2 Cutoff (bipolar)
+                {"mod4_amt", 0.08f},      // LFO 1 -> Filter 2 Cutoff (bipolar)
+                {"mod5_amt", 0.26f},      // ENV 3 -> WaveScan 1+2 Morph!
+                {"mod6_amt", 0.22f},      // LFO 2 -> WaveScan + Mutant Depth!
+                {"mod7_amt", 0.08f},      // LFO 3 -> Pitch Vibrato / Tremolo
+                {"macro1", 0.50f}, {"macro2", 0.50f}, {"macro3", 0.50f}, {"macro4", 0.35f},
+                // Built-In Studio FX (Chorus Pre-FX + Stereo Delay + Cloud Reverb)
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.42f}, {"fx_chorus_depth", 0.44f}, {"fx_chorus_mix", 0.26f},
+                {"fx_delay_on", 1.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.50f}, {"fx_delay_fb", 0.36f}, {"fx_delay_mix", 0.20f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.78f}, {"fx_reverb_damp", 0.32f}, {"fx_reverb_mix", 0.28f}
+            };
+            break;
+
+        case Model_OpBoxII: // OpBox II — 16-Voice Multi-Machine Digital FM Synth (FM Tone Init w/ Supervoid Reverb & Saturator Delay!)
+            p = {
+                {"synth_model", 38.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.0f}, {"vintage_drift", 0.04f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"oscb_on", 1.0f}, {"oscb_engine", 0.0f},
+                // SYN Machine (0=FM TONE, 1=FM DRUM, 2=WAVETONE, 3=SWARMER) & Algorithm / Mod Mode
+                {"osca_wt", 0.0f},        // Machine: 0=FM TONE
+                {"osca_warp_mode", 0.0f}, // FM Tone Algo 0..7 (or Wavetone Mod: 0=OFF, 1=RING, 2=RING FIX, 3=SYNC)
+                {"osca_oct", 0.0f}, {"osca_semi", 0.0f}, {"osca_fine", 0.0f},
+                {"osca_wt_pos", 0.54f},   // HARM (bipolar 0.5=Sine, <0.5=OpC Harm, >0.5=OpA/B1 Harm) / WAV1 / MAIN
+                {"osca_warp_amt", 0.24f}, // FDBK / SDEP / PD1 / ANIM
+                {"osca_blend", 0.38f},    // X/Y MIX / FOLD / PD2
+                {"osca_detune", 0.14f},   // DTUN / STIM / SWARM DET
+                {"osca_level", 0.78f},    // LEV A / LEV 1 / BODY LEV
+                {"oscb_wt_pos", 0.36f},   // WAV2 / SWARM WAVE
+                {"oscb_semi", 12.0f},     // Ratio B / TUN2 (semitones)
+                {"oscb_fine", 5.0f},
+                {"oscb_warp_amt", 0.20f}, // PD2 / FM B Mod
+                {"oscb_level", 0.56f},    // LEV B / LEV 2 / SWARM MIX
+                {"sub_oct", 0.0f}, {"sub_level", 0.88f}, // M.OCT / Track Volume
+                {"noise_on", 1.0f}, {"noise_pitch", 0.55f}, {"noise_level", 0.0f}, // Drum/Wavetone Noise / Swarmer N.MOD
+                // 6 Filter Machines (0=Multi-Mode, 1=Lowpass 4, 2=Legacy LP/HP, 3=Comb-, 4=Comb+, 5=Equalizer) + Base-Width Filter!
+                {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 3400.0f}, {"flt_res", 0.24f}, {"flt_keytrack", 0.50f},
+                {"flt2_drive", 0.0f},     // Filter TYPE (Multi-Mode 0=LP..0.5=BP..1=HP / Legacy <0.5 LP >=0.5 HP / Comb LPF / EQ Q)
+                {"flt2_cutoff", 24.0f},   // Base-Width Filter BASE (HPF 20..8000 Hz)
+                {"flt2_res", 0.96f},      // Base-Width Filter WIDTH (LPF 0..1 -> 250..19500 Hz)
+                {"flt2_parallel", 0.0f},  // Per-Voice FX Routing: 0=PRE-FILTER, 1=POST-FILTER!
+                // Per-Voice FX (Overdrive, Bit Reduction, Sample Rate Reduction)
+                {"flt_drive", 0.16f},     // OVER (Per-voice Overdrive!)
+                {"oscb_detune", 0.0f},    // BR (Bit Reduction 0..1!)
+                {"flt_fat", 0.0f},        // SRR (Sample Rate Reduction 0..1!)
+                // Envelopes (ENV1=AMP, ENV2=FLTR/OpA, ENV3=OpB) & 3 Assignable LFOs
+                {"env1_attack", 0.008f}, {"env1_decay", 0.68f}, {"env1_sustain", 0.72f}, {"env1_release", 0.48f},
+                {"env2_attack", 0.004f}, {"env2_decay", 0.42f}, {"env2_sustain", 0.22f}, {"env2_release", 0.36f},
+                {"env3_attack", 0.006f}, {"env3_decay", 0.34f}, {"env3_sustain", 0.18f}, {"env3_release", 0.32f},
+                {"lfo1_shape", 0.0f}, {"lfo1_rate", 1.6f},
+                {"lfo2_shape", 0.0f}, {"lfo2_rate", 0.65f},
+                {"lfo3_shape", 0.0f}, {"lfo3_rate", 4.8f},
+                {"mod1_amt", 0.48f},      // FLTR ENV Depth (bipolar)
+                {"mod2_amt", 0.10f},      // LFO 1 -> Filter Freq
+                {"mod3_amt", 0.14f},      // LFO 2 -> SYN HARM / PD / ANIM
+                {"mod4_amt", 0.04f},      // LFO 3 -> Pitch / Stereo Pan
+                {"osca_pan", 0.0f},
+                // Send FX (Panoramic Chorus + Saturator Delay + Supervoid Reverb)
+                {"fx_chorus_on", 1.0f}, {"fx_chorus_rate", 0.45f}, {"fx_chorus_depth", 0.48f}, {"fx_chorus_mix", 0.24f},
+                {"fx_delay_on", 1.0f},  {"fx_delay_time_l", 0.375f}, {"fx_delay_time_r", 0.50f}, {"fx_delay_fb", 0.38f}, {"fx_delay_mix", 0.22f},
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.80f}, {"fx_reverb_damp", 0.30f}, {"fx_reverb_mix", 0.28f}
+            };
+            break;
+
         case Model_LarusDefault:
         default:
             p = {
@@ -1717,6 +1959,192 @@ inline const MelloTapeInfo& getMelloMicroTapeInfo(int idx) noexcept
         { "CHMB", "Chamberlin",    "M-Series Cello",    0xFFB47840u }  // 15: Dusty 1950s Chamberlin Solo Cello
     };
     return kTapes[juce::jlimit(0, 15, idx)];
+}
+
+// =========================================================================
+// SHARED MATRIX II (16x16 ANALOG MATRIX MODULAR) PATCH BANKS & RINGMOD SOURCES
+// =========================================================================
+inline const char* getMatrixIIPatchName(int idx) noexcept
+{
+    static constexpr const char* kBanks[8] = {
+        "01 CLASSIC LEAD/BASS",
+        "02 FILTER MOD + JOY",
+        "03 IN2 INVERT AUTOPAN",
+        "04 4-QUAD RING MOD",
+        "05 S&H BITCRUSH/STEP",
+        "06 CROSS-FM + VCF FM",
+        "07 LOOPING TRAP DRONE",
+        "08 SELF-OSC FILTER"
+    };
+    return kBanks[juce::jlimit(0, 7, idx)];
+}
+
+inline const char* getMatrixIIRingSourceName(int idx) noexcept
+{
+    static constexpr const char* kSrc[6] = { "OSC2", "OSC3", "IN1", "IN2", "NOISE", "VCF" };
+    return kSrc[juce::jlimit(0, 5, idx)];
+}
+
+// =========================================================================
+// SHARED COSMOGRAPH (u-TONAL EXPRESSIVE SYNTH) SCALES, MOD TARGETS & DIFFUSE MODES
+// =========================================================================
+inline const char* getCosmographScaleName(int idx) noexcept
+{
+    static constexpr const char* kScales[8] = {
+        "01 Chromatic", "02 Just Inton.", "03 Maqam Hijaz", "04 Hirajoshi",
+        "05 Pelog Bali", "06 Slendro 5", "07 24-TET uTon", "08 19-TET Xeno"
+    };
+    return kScales[juce::jlimit(0, 7, idx)];
+}
+
+inline float getCosmographScaleSemitones(int scaleIdx, int plateIdx0to11) noexcept
+{
+    // Exact microtonal intervals (in semitones from C4) for the 12 stainless touch plates!
+    static constexpr float kTable[8][12] = {
+        { 0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f },               // 0: Chromatic
+        { 0.0f, 1.117f, 2.039f, 3.156f, 3.863f, 4.980f, 5.902f, 7.020f, 8.137f, 8.844f, 9.961f, 10.883f }, // 1: 5-Limit Just
+        { 0.0f, 1.0f, 4.0f, 5.0f, 7.0f, 8.0f, 10.5f, 12.0f, 13.0f, 16.0f, 17.0f, 19.0f },            // 2: Maqam Hijaz (w/ quarter-flat B)
+        { 0.0f, 2.0f, 3.0f, 7.0f, 8.0f, 12.0f, 14.0f, 15.0f, 19.0f, 20.0f, 24.0f, 26.0f },           // 3: Japanese Hirajoshi
+        { 0.0f, 1.25f, 2.85f, 5.75f, 6.95f, 8.15f, 10.65f, 12.0f, 13.25f, 14.85f, 17.75f, 18.95f },  // 4: Balinese Pelog
+        { 0.0f, 2.40f, 4.80f, 7.20f, 9.60f, 12.0f, 14.40f, 16.80f, 19.20f, 21.60f, 24.0f, 26.40f },  // 5: Indonesian Slendro (5-TET)
+        { 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f, 4.5f, 5.0f, 5.5f },                  // 6: Quarter-Tones (24-TET)
+        { 0.0f, 0.632f, 1.895f, 3.158f, 3.789f, 5.053f, 6.316f, 6.947f, 8.211f, 9.474f, 10.105f, 11.368f } // 7: 19-TET Xenoharmonic
+    };
+    return kTable[juce::jlimit(0, 7, scaleIdx)][juce::jlimit(0, 11, plateIdx0to11)];
+}
+
+inline const char* getCosmographModDestName(int idx) noexcept
+{
+    static constexpr const char* kDst[6] = { "AM", "FM", "SIZE", "TILT", "FOLD", "MIX" };
+    return kDst[juce::jlimit(0, 5, idx)];
+}
+
+inline const char* getCosmographDiffuseName(int idx) noexcept
+{
+    static constexpr const char* kRev[6] = { "NORMAL", "BLISS", "DUCKED", "GATED", "DARK", "SPACE" };
+    return kRev[juce::jlimit(0, 5, idx)];
+}
+
+// =========================================================================
+// SHARED LEVIATHAN 8 (8-VOICE WAVEMORPH SYNTH) WAVELISTS, MUTANTS & FILTERS
+// =========================================================================
+inline const char* getLeviathan8WaveListName(int idx) noexcept
+{
+    static constexpr const char* kLists[8] = {
+        "01 Classic", "02 SpectGlass", "03 VokzForm", "04 Klangor",
+        "05 Scorpio", "06 Horizon", "07 Tronic", "08 Harmon"
+    };
+    return kLists[juce::jlimit(0, 7, idx)];
+}
+
+inline const char* getLeviathan8MutantName(int idx) noexcept
+{
+    static constexpr const char* kMut[8] = {
+        "FM-Lin", "WavStack", "OSC Sync", "PW-Orig",
+        "PW-Sqeez", "PW-Warp", "Harmonic", "PhazDiff"
+    };
+    return kMut[juce::jlimit(0, 7, idx)];
+}
+
+inline const char* getLeviathan8Filter1Name(int idx) noexcept
+{
+    static constexpr const char* kF1[8] = {
+        "LP Ldr24", "LP Fat24", "LP Ldr12", "LP MS20",
+        "HP MS20", "LP Gate", "LP 8Pole", "Vowel"
+    };
+    return kF1[juce::jlimit(0, 7, idx)];
+}
+
+inline void getLeviathan8Harmonics(int listIdx, float scan01, std::array<float, 16>& outH) noexcept
+{
+    const int w = juce::jlimit(0, 7, listIdx);
+    const float t = juce::jlimit(0.0f, 1.0f, scan01);
+    for (int i = 0; i < 16; ++i)
+    {
+        const float k = static_cast<float>(i + 1);
+        float a = 0.0f;
+        switch (w)
+        {
+            case 0: // 01 Classic: Sine -> Tri -> Saw -> Pulse -> Horizon -> SyncLav
+            {
+                const float sinA = (i == 0) ? 1.0f : 0.0f;
+                const float sawA = 1.0f / k;
+                const float plsA = std::abs(std::sin(3.14159265f * k * (0.50f - 0.34f * t))) / k * 1.35f;
+                if (t < 0.33f)      a = sinA + (t / 0.33f) * (sawA - sinA);
+                else if (t < 0.67f) a = sawA + ((t - 0.33f) / 0.34f) * (plsA - sawA);
+                else                a = plsA * (0.82f + 0.38f * std::cos(k * (1.2f + t * 2.5f)));
+                break;
+            }
+            case 1: // 02 SpectGlass: Crystalline FM/bell/organ glass wavemorph!
+            {
+                const float pk = 2.0f + t * 11.0f;
+                const float glass = std::exp(-0.20f * (k - pk) * (k - pk));
+                const bool chime = (i == 0 || i == 2 || i == 5 || i == 8 || i == 11 || i == 14);
+                a = (i == 0 ? 0.92f : 0.0f) + (chime ? 0.55f / std::pow(k, 0.55f) : 0.08f / k) + 0.78f * glass;
+                break;
+            }
+            case 2: // 03 VokzForm: Sweeping vocal formant wavetable (Ooh -> Aah -> Eeh -> Choir)!
+            {
+                const float f1 = 1.8f + 2.6f * t;
+                const float f2 = 4.2f + 9.2f * t;
+                a = (i == 0 ? 0.88f : 0.0f)
+                  + 0.92f * std::exp(-0.46f * (k - f1) * (k - f1))
+                  + 0.76f * std::exp(-0.22f * (k - f2) * (k - f2));
+                break;
+            }
+            case 3: // 04 Klangor: Metallic steel/induct/gong partials!
+            {
+                const bool oddish = (i == 0 || i == 3 || i == 6 || i == 9 || i == 12 || i == 15);
+                const float ring = 0.5f + 0.5f * std::sin(k * (1.7f + t * 4.8f));
+                a = (i == 0 ? 0.84f : 0.0f) + (oddish ? 0.82f : 0.24f) * ring / std::pow(k, 0.42f);
+                break;
+            }
+            case 4: // 05 Scorpio: Aggressive acid saw/cluster/squroo buzz!
+            {
+                const float resPk = 2.5f + t * 10.5f;
+                const float bite = 0.85f * std::exp(-0.18f * (k - resPk) * (k - resPk));
+                a = (1.0f / std::pow(k, 0.62f)) * (0.65f + 0.35f * ((i & 1) == 0 ? 1.0f : t)) + bite;
+                break;
+            }
+            case 5: // 06 Horizon: Lush warm string/organ/alweg cinematic pad morph!
+            {
+                const float comb = 0.62f + 0.38f * std::cos(k * 0.85f - t * 4.4f);
+                a = (i == 0 ? 0.96f : (0.85f / std::pow(k, 0.82f))) * comb;
+                break;
+            }
+            case 6: // 07 Tronic: Digital sync/chebyshev cyber shimmer!
+            {
+                const float syncF = 1.5f + t * 8.5f;
+                const float sEnv = std::abs(std::sin(3.14159265f * (k - syncF) * 0.32f)) / (1.0f + 0.28f * std::abs(k - syncF));
+                a = (i == 0 ? 0.82f : 0.0f) + 0.92f * sEnv + (0.28f / k);
+                break;
+            }
+            case 7: // 08 Harmon: Pure additive harmonic series scanner (Harmon 1..16)!
+            default:
+            {
+                const float targetH = 1.0f + t * 14.0f;
+                a = (i == 0 ? 0.72f : 0.0f) + 0.96f * std::exp(-0.35f * (k - targetH) * (k - targetH))
+                  + 0.38f * std::exp(-0.45f * (k - targetH * 0.5f) * (k - targetH * 0.5f));
+                break;
+            }
+        }
+        outH[static_cast<size_t>(i)] = juce::jlimit(0.0f, 1.0f, a);
+    }
+}
+
+// =========================================================================
+// SHARED OPBOX II (16-VOICE MULTI-MACHINE FM SYNTH) MACHINES & FILTER NAMES
+// =========================================================================
+inline const char* getOpBoxIIMachineName(int idx) noexcept
+{
+    static constexpr const char* kMach[4] = { "FM TONE", "FM DRUM", "WAVETONE", "SWARMER" };
+    return kMach[juce::jlimit(0, 3, idx)];
+}
+
+inline const char* getOpBoxIIFilterName(int idx) noexcept
+{
+    static constexpr const char* kFlt[6] = { "MULTI-MODE", "LOWPASS 4", "LEGACY LP/HP", "COMB-", "COMB+", "EQUALIZER" };
+    return kFlt[juce::jlimit(0, 5, idx)];
 }
 
 } // namespace larus

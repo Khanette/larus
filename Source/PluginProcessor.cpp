@@ -379,6 +379,55 @@ bool LarusAudioProcessor::applyAIPatchJson(const juce::var& json, juce::String& 
             }
         }
 
+        // Apply optional AI-designed 16-Step Sequence ("sequence" / "arp" / "arpSteps" / "steps") right inside main AI synth patch JSON!
+        {
+            juce::var seqVar = json.getProperty("sequence", juce::var());
+            if (!seqVar.isObject()) seqVar = json.getProperty("arp", juce::var());
+            juce::var stepsVar = seqVar.isObject() ? seqVar.getProperty("steps", juce::var()) : juce::var();
+            if (!stepsVar.isArray()) stepsVar = json.getProperty("arpSteps", juce::var());
+            if (!stepsVar.isArray()) stepsVar = json.getProperty("steps", juce::var());
+
+            if (seqVar.isObject() || (stepsVar.isArray() && stepsVar.size() > 0))
+            {
+                auto setSeqP = [&](const char* pid, const char* key)
+                {
+                    if (seqVar.isObject() && seqVar.hasProperty(key))
+                    {
+                        if (auto* p = apvts.getParameter(pid))
+                        {
+                            float v = static_cast<float>(static_cast<double>(seqVar.getProperty(key, 0.0)));
+                            p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(v)));
+                        }
+                    }
+                };
+                if (auto* p = apvts.getParameter(ParamID::arpOn)) p->setValueNotifyingHost(1.0f);
+                setSeqP(ParamID::arpMode,    "arp_mode");
+                setSeqP(ParamID::arpRate,    "arp_rate");
+                setSeqP(ParamID::arpOctaves, "arp_octaves");
+                setSeqP(ParamID::arpGate,    "arp_gate");
+                setSeqP(ParamID::arpSwing,   "arp_swing");
+                setSeqP(ParamID::chordMode,  "chord_mode");
+                setSeqP(ParamID::scaleLock,  "scale_lock");
+                setSeqP(ParamID::scaleRoot,  "scale_root");
+
+                if (stepsVar.isArray())
+                {
+                    for (int i = 0; i < std::min(ArpChordEngine::kNumSteps, stepsVar.size()); ++i)
+                    {
+                        auto s = stepsVar[i];
+                        if (!s.isObject()) continue;
+                        ArpChordEngine::Step st;
+                        st.active         = static_cast<bool>(s.getProperty("active", true));
+                        st.semitoneOffset = juce::jlimit(-12, 12, static_cast<int>(s.getProperty("semi", 0)));
+                        st.velocity       = juce::jlimit(0.15f, 1.0f, static_cast<float>(static_cast<double>(s.getProperty("vel", 0.85))));
+                        st.accent         = static_cast<bool>(s.getProperty("accent", false));
+                        st.slide          = static_cast<bool>(s.getProperty("slide", false));
+                        engine.getArpEngine().setStep(i, st);
+                    }
+                }
+            }
+        }
+
         const juce::ScopedLock sl(metaLock);
         if (!preserveExistingState)
             factoryPresetActive = false;
@@ -588,6 +637,9 @@ bool LarusAudioProcessor::applyAIArpJson(const juce::var& json, juce::String& ou
     setP(ParamID::arpOctaves, "arp_octaves");
     setP(ParamID::arpGate,    "arp_gate");
     setP(ParamID::arpSwing,   "arp_swing");
+    setP(ParamID::chordMode,  "chord_mode");
+    setP(ParamID::scaleLock,  "scale_lock");
+    setP(ParamID::scaleRoot,  "scale_root");
 
     auto stepsVar = json.getProperty("steps", juce::var());
     if (stepsVar.isArray())
@@ -601,6 +653,7 @@ bool LarusAudioProcessor::applyAIArpJson(const juce::var& json, juce::String& ou
             st.semitoneOffset = juce::jlimit(-12, 12, static_cast<int>(s.getProperty("semi", 0)));
             st.velocity       = juce::jlimit(0.15f, 1.0f, static_cast<float>(static_cast<double>(s.getProperty("vel", 0.85))));
             st.accent         = static_cast<bool>(s.getProperty("accent", false));
+            st.slide          = static_cast<bool>(s.getProperty("slide", false));
             engine.getArpEngine().setStep(i, st);
         }
         return true;
@@ -674,6 +727,17 @@ void LarusAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     state.setProperty("customBStart", vecToCsv(engine.getWavetableBank().getCustomHarmonicsStart(1)), nullptr);
     state.setProperty("customBEnd",   vecToCsv(engine.getWavetableBank().getCustomHarmonicsEnd(1)), nullptr);
 
+    // Persist 16-Step Sequencer pattern (active, semi, vel, accent, slide) in DAW project state!
+    {
+        auto steps = engine.getArpEngine().getSteps();
+        juce::StringArray stepToks;
+        for (const auto& st : steps)
+            stepToks.add(juce::String(st.active ? 1 : 0) + ":" + juce::String(st.semitoneOffset) + ":"
+                       + juce::String(st.velocity, 3) + ":" + juce::String(st.accent ? 1 : 0) + ":"
+                       + juce::String(st.slide ? 1 : 0));
+        state.setProperty("arpSteps", stepToks.joinIntoString(";"), nullptr);
+    }
+
     // Persist Model V (CHIMERA Vocal) lyrics, language, creature & beatbox preset in DAW project state!
     const auto& chv = engine.getChimeraVocal();
     state.setProperty("chimeraLyrics",     chv.getLyrics(), nullptr);
@@ -720,6 +784,28 @@ void LarusAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
         auto b0 = csvToVec(tree.getProperty("customBStart", "").toString());
         auto b1 = csvToVec(tree.getProperty("customBEnd", "").toString());
         if (!b0.empty()) engine.getWavetableBank().setCustomHarmonics(1, b0, b1.empty() ? b0 : b1);
+
+        // Restore 16-Step Sequencer pattern from DAW project state!
+        if (tree.hasProperty("arpSteps"))
+        {
+            juce::StringArray stepToks;
+            stepToks.addTokens(tree.getProperty("arpSteps", "").toString(), ";", "");
+            for (int i = 0; i < std::min(ArpChordEngine::kNumSteps, stepToks.size()); ++i)
+            {
+                juce::StringArray f;
+                f.addTokens(stepToks[i], ":", "");
+                if (f.size() >= 4)
+                {
+                    ArpChordEngine::Step st;
+                    st.active         = (f[0].getIntValue() != 0);
+                    st.semitoneOffset = juce::jlimit(-12, 12, f[1].getIntValue());
+                    st.velocity       = juce::jlimit(0.15f, 1.0f, f[2].getFloatValue());
+                    st.accent         = (f[3].getIntValue() != 0);
+                    st.slide          = (f.size() >= 5) ? (f[4].getIntValue() != 0) : false;
+                    engine.getArpEngine().setStep(i, st);
+                }
+            }
+        }
 
         // Restore Model V (CHIMERA Vocal) lyrics, language, creature & beatbox preset cleanly!
         auto& chv = engine.getChimeraVocal();

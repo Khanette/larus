@@ -20,7 +20,11 @@ public:
     OledPresetDisplayButton()
     {
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
-        setTooltip("Open Larus Analog Patch Vault (510 Iconic Presets across 34 Synthesizers: 5 Bass / 5 Keys / 5 Lead each)");
+        const int activeSynths = static_cast<int>(Model_Count) - 1;
+        const int totalPresets = static_cast<int>(FactoryPresets::getAll().size());
+        setTooltip("Open Larus Analog Patch Vault (" + juce::String(totalPresets)
+                   + " Iconic Presets across " + juce::String(activeSynths)
+                   + " Synthesizers: 5 Bass / 5 Keys / 5 Lead each)");
     }
 
     std::function<void()> onClick;
@@ -382,15 +386,17 @@ public:
 
         g.setColour(juce::Colour(0xFF9CB0CA));
         g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+        const int activeSynths = static_cast<int>(Model_Count) - 1;
         juce::String subStats = juce::String(getVisiblePresetCount()) + " / "
                               + juce::String(static_cast<int>(FactoryPresets::getAll().size()))
-                              + " PRESETS  \xC2\xB7  32 SYNTHS  \xC2\xB7  5 BASS / 5 KEYS / 5 LEAD";
+                              + " PRESETS  \xC2\xB7  " + juce::String(activeSynths)
+                              + " SYNTHS  \xC2\xB7  5 BASS / 5 KEYS / 5 LEAD";
         g.drawText(subStats, static_cast<int>(ledX + 20.0f), static_cast<int>(hdr.getY()) + 25, 360, 16, juce::Justification::centredLeft);
 
         // Column Engraved Silkscreen Labels
         g.setColour(juce::Colour(0xFFA8B7CC));
         g.setFont(juce::FontOptions(11.4f, juce::Font::bold));
-        g.drawText("SYNTHESIZER RACK (32)", synthListBox.getX() + 2, synthListBox.getY() - 19, synthListBox.getWidth(), 16, juce::Justification::centredLeft);
+        g.drawText("SYNTHESIZER RACK (" + juce::String(activeSynths) + ")", synthListBox.getX() + 2, synthListBox.getY() - 19, synthListBox.getWidth(), 16, juce::Justification::centredLeft);
 
         juce::String centerTitle = (selectedSynthModel < 0)
             ? "ALL SYNTHESIZERS  (GROUPED BY INSTRUMENT)"
@@ -886,11 +892,11 @@ private:
         synthRows.clear();
 
         // Master "All Instruments" row
-        synthRows.push_back({ false, -1, "All Instruments", "34 Synths", countMatchingForSynth(-1) });
+        synthRows.push_back({ false, -1, "All Instruments", "38 Synths", countMatchingForSynth(-1) });
 
         struct GroupDef { const char* title; std::vector<int> models; };
         const std::vector<GroupDef> groups = {
-            { "MODERN SYNTHS (7)", { Model_LarusDefault, Model_HyperTwin, Model_TitanX8, Model_GrandM, Model_Brute12, Model_SubStationII, Model_MelloMicro } },
+            { "MODERN SYNTHS (10)", { Model_LarusDefault, Model_HyperTwin, Model_TitanX8, Model_GrandM, Model_Brute12, Model_SubStationII, Model_MelloMicro, Model_MatrixII, Model_Leviathan8, Model_OpBoxII } },
             { "ICONIC SYNTHS (22)", {
                 Model_OracleV, Model_Helios8, Model_Solstice80, Model_Aurelia106, Model_TitanXa,
                 Model_MonolithD, Model_Patchwerk2600, Model_Viper20, Model_Acidline303, Model_Pulse101,
@@ -900,7 +906,7 @@ private:
             } },
             { "VOCAL SYNTHS (1)", { Model_ModelV } },
             { "PHYSICAL MODELING (1)", { Model_Clav } },
-            { "EXPERIMENTAL SYNTHS (2)", { Model_MagneOM1, Model_ChromaPlane } },
+            { "EXPERIMENTAL SYNTHS (3)", { Model_MagneOM1, Model_ChromaPlane, Model_Cosmograph } },
             { "PERCUSSIVE SYNTHS (1)", { Model_Subharmonix } }
         };
 

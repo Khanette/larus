@@ -23,6 +23,7 @@ public:
         int semitoneOffset = 0; // -12..+12
         float velocity = 0.85f; // 0.2..1.0
         bool accent = false;
+        bool slide = false;     // Legato overlap / TB-303 portamento tie into next step!
     };
 
     ArpChordEngine()
@@ -47,6 +48,7 @@ public:
         rawToQuantizedArp.fill(-1);
         stepCounter = 0;
         samplesUntilNextStep = 0.0;
+        currentStepSlide = false;
         currentPlayStep.store(-1, std::memory_order_relaxed);
     }
 
@@ -95,8 +97,32 @@ public:
         const int nxt = 1 - activeStepBuf.load(std::memory_order_relaxed);
         static constexpr bool act[16] = { 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1 };
         static constexpr int offs[16] = { 0, 0, 12, 0, 0, 3, 0, 0, 7, 0, 0, 10, 12, 0, 5, 3 };
+        static constexpr bool sld[16] = { 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0 };
         for (int i = 0; i < kNumSteps; ++i)
-            stepBufs[static_cast<size_t>(nxt)][static_cast<size_t>(i)] = { act[i], offs[i], (i % 3 == 0) ? 0.95f : 0.70f, (i % 3 == 0) };
+            stepBufs[static_cast<size_t>(nxt)][static_cast<size_t>(i)] = { act[i], offs[i], (i % 3 == 0) ? 0.95f : 0.72f, (i % 3 == 0), sld[i] };
+        activeStepBuf.store(nxt, std::memory_order_release);
+    }
+
+    void loadPresetBerlin8()
+    {
+        const juce::SpinLock::ScopedLockType sl(stepLock);
+        const int nxt = 1 - activeStepBuf.load(std::memory_order_relaxed);
+        static constexpr int offs[16] = { 0, 7, 12, 7, 3, 7, 10, 7, 0, 7, 12, 10, 7, 5, 3, -2 };
+        for (int i = 0; i < kNumSteps; ++i)
+            stepBufs[static_cast<size_t>(nxt)][static_cast<size_t>(i)] = { true, offs[i], (i % 4 == 0) ? 0.92f : 0.76f, (i == 0 || i == 8 || i == 11), (i == 2 || i == 10) };
+        activeStepBuf.store(nxt, std::memory_order_release);
+    }
+
+    void loadPresetTechnoFm()
+    {
+        const juce::SpinLock::ScopedLockType sl(stepLock);
+        const int nxt = 1 - activeStepBuf.load(std::memory_order_relaxed);
+        static constexpr bool act[16] = { 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1 };
+        static constexpr int offs[16] = { 0, 0, 0, 3, 0, 7, 0, 0, 0, 0, 10, 0, 7, 3, 0, -2 };
+        static constexpr bool acc[16] = { 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1 };
+        static constexpr bool sld[16] = { 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0 };
+        for (int i = 0; i < kNumSteps; ++i)
+            stepBufs[static_cast<size_t>(nxt)][static_cast<size_t>(i)] = { act[i], offs[i], acc[i] ? 0.96f : 0.74f, acc[i], sld[i] };
         activeStepBuf.store(nxt, std::memory_order_release);
     }
 
@@ -420,8 +446,8 @@ public:
         int pos = 0;
         while (pos < numSamples)
         {
-            // Check gate-off
-            if (!activeOutputNotes.empty() && samplesUntilGateOff <= 0.0)
+            // Check gate-off (suppressed on slide/tie steps so mono/legato synths glide cleanly into next note!)
+            if (!activeOutputNotes.empty() && !currentStepSlide && samplesUntilGateOff <= 0.0)
             {
                 for (int n : activeOutputNotes)
                     outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
@@ -430,14 +456,25 @@ public:
 
             if (samplesUntilNextStep <= 0.0)
             {
-                // Turn off previous notes
-                for (int n : activeOutputNotes)
-                    outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
-                activeOutputNotes.clear();
-
                 int stepIdx = stepCounter % kNumSteps;
                 currentPlayStep.store(stepIdx, std::memory_order_relaxed);
                 const auto& st = localSteps[static_cast<size_t>(stepIdx)];
+
+                // Remember previous active notes when sliding so new NoteOn overlaps BEFORE old NoteOff (authentic TB-303/legato slide!)
+                FixedList<int, 64> prevSlideNotes;
+                if (currentStepSlide && st.active && !activeOutputNotes.empty())
+                {
+                    prevSlideNotes = activeOutputNotes;
+                    activeOutputNotes.clear();
+                }
+                else
+                {
+                    for (int n : activeOutputNotes)
+                        outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
+                    activeOutputNotes.clear();
+                }
+
+                currentStepSlide = st.active && st.slide;
 
                 if (st.active)
                 {
@@ -507,6 +544,11 @@ public:
                     }
                 }
 
+                // Release overlapped slide notes AFTER new NoteOn so legato/portamento glides smoothly without re-attack!
+                for (int oldN : prevSlideNotes)
+                    if (!activeOutputNotes.contains(oldN))
+                        outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, oldN), pos);
+
                 // Swing alternates even/odd step lengths cleanly
                 double swingFactor = ((stepCounter & 1) == 0) ? (1.0 + arpSwing * 0.65) : (1.0 - arpSwing * 0.65);
                 double thisStepLen = std::max(64.0, baseStepSamples * swingFactor);
@@ -537,6 +579,7 @@ private:
     int stepCounter = 0;
     double samplesUntilNextStep = 0.0;
     double samplesUntilGateOff  = 0.0;
+    bool currentStepSlide = false;
     uint32_t rngState = 0x9E3779B9u;
 
     mutable juce::SpinLock stepLock;

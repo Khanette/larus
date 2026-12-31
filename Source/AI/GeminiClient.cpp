@@ -627,7 +627,9 @@ juce::String GeminiClient::buildFocusedSystemPrompt(int targetModel, bool isEvol
             << "  * fx_shimmer_on (0/1), fx_shimmer_amt (0..0.65), fx_shimmer_mix (0..0.45)\n"
             << "  * fx_vhs_on (0/1), fx_vhs_wow/flutter/age/mix (0..1)\n"
             << "  * fx_eq_on (0/1), fx_eq_low/mid/high (-12..+12 dB)\n"
-            << "  * fx_dist_on (0/1), fx_dist_type (0=Tube,1=Tape,2=Diode,3=Fold,4=Bit), fx_dist_drive (0..1), fx_dist_mix (0..1)\n\n"
+            << "  * fx_dist_on (0/1), fx_dist_type (0=Tube,1=Tape,2=Diode,3=Fold,4=Bit), fx_dist_drive (0..1), fx_dist_mix (0..1)\n"
+            << "- Built-In 16-Step Sequencer & Arpeggiator (ONLY enable when user requests a sequence, arpeggio, bassline, ostinato, or rhythmic pattern!):\n"
+            << "  * arp_on (0/1), arp_mode (0=Up,1=Down,2=UpDown,3=Random,4=Chord,5=StepSeq), arp_rate (0=1/4,1=1/8,2=1/16,3=1/8T,4=1/16T,5=1/32), arp_octaves (1..4), arp_gate (0.1..0.98), arp_swing (0..0.5), chord_mode (0..8), scale_lock (0..6), scale_root (0..11)\n\n"
             << "=== HARDWARE CALIBRATION SAFETY RULES ===\n"
             << "1. NEVER confuse parameter meanings from other synths! Follow ONLY " << prof.name << "'s exact parameter table above.\n"
             << "2. NEVER leave all oscillators muted or flt_cutoff < 140 Hz without a strong Filter Envelope sweep (sound must be immediately audible, rich, and balanced!).\n"
@@ -648,7 +650,8 @@ juce::String GeminiClient::buildFocusedSystemPrompt(int targetModel, bool isEvol
         << "  \"name\": \"Evocative 2-4 word preset name\",\n"
         << "  \"description\": \"Short musical description in the SAME language as the user prompt\",\n"
         << "  \"macroNames\": [\"MACRO1\", \"MACRO2\", \"MACRO3\", \"MACRO4\"],\n"
-        << "  \"params\": { \"synth_model\": " << targetModel << ", ...exact numeric parameters... }\n"
+        << "  \"params\": { \"synth_model\": " << targetModel << ", ...exact numeric parameters... },\n"
+        << "  \"sequence\": { \"arp_mode\": 5, \"arp_rate\": 2, \"arp_gate\": 0.65, \"arp_swing\": 0.08, \"steps\": [ /* OPTIONAL: ONLY include 16 step objects {active, semi -12..12, vel 0.3..1.0, accent, slide} when user asks for a sequence/arp/bassline/ostinato! */ ] }\n"
         << "}\n";
     return out;
 }
@@ -915,8 +918,33 @@ Larus houses 32 distinct studio instruments! IGNORE whichever synth the user cur
    * Exact APVTS params for Velotron D4 (DUAL-BANK 16 CLASSIC MASTER TAPES + A/B MIX + VARISPEED HALF-SPEED + ANALOG TONE + 3 CHARACTER PREAMPS!):
      - Dual Master-Tape Banks & Mix: osca_wt_pos (0..1 -> Bank A Tape 0..15: 0=MkII Flute, 1=3 Violins, 2=8 Voice Choir, 3=M400 Cello, 4=M300 Strings B Low, 5=16 Violins, 6=4V Female Choir, 7=Boys Choir, 8=MkII Brass, 9=M400 2 Brass, 10=MkI Rev Organ Loop, 11=Pipe Organ, 12='66 Celeste, 13=Vibes w/ Vib, 14=Chmb MM500 Flute, 15=Chmb M-Series Cello!), oscb_wt_pos (0..1 -> Bank B Tape 0..15!), osca_blend (0=A .. 0.5=MIX .. 1=B crossfade!)
      - Varispeed, Tone & Tape Transport: osca_oct (-1=LOW, 0=MID, +1=HIGH front toggle!), mod1_amt (-1..+1 -> -7..+7st Varispeed PITCH!), flt_mode (SPEED: 0=1x Normal, 1=1/2x Half-Speed -1 Oct!, 2=1/4x Quarter-Speed -2 Oct!), osca_warp_mode (CHAR: 0=M400 Clean Solid-State, 1=MkII 1963 British Tube, 2=Chamberlin 1950s Lo-Fi Head!), flt_cutoff (Passive Analog TONE 650..11000 Hz!), flt_drive (0..1 Capstan Wow/Flutter & Pinch-Roller Scoop!), flt_fat (0..1 3/8" Tape Age, Oxide Hiss & Key Click!), sub_direct (0=Authentic 8s Tape End, 1=LOOP sustain!), sub_level (VOLUME!), env1_attack/release!
-DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, Velotron D4 / VT-4000 / Mellotron / M4000D / M4000D Micro / Chamberlin / Strawberry Fields flute / 3 Violins / 8 Voice Choir / half-speed tape strings / prog rock choir, Moog Subharmonicon / Subharmonix / polyrhythmic synth / Trautonium / subharmonic chords / Schillinger / Rhythmicon / self-oscillating kick / Bateria / percussive synth, Clavia Nord Lead / Nordic Lead / Nord Rack / Swedish virtual analog / Pitch Stick / Notch+LP / FM Morph / Sync Sweep / Sawbrass / 90s trance lead, KOMA Elektronik Chromaplane / Chroma Plane / Haloplane / Passepartout Duo / electromagnetic synthesizer / pickup coil / elektromanyetik synth / Sighing Delays / PT2399 lo-fi delay drone, EMS VCS 3 / VCS3 / Putney / Synthi AKS / Pink Floyd On The Run / Dark Side of the Moon / Jean-Michel Jarre Oxygene / BBC Radiophonic / pin matrix / trapezoid / ring mod sci-fi modular, Novation Bass Station II / Sub Station II / Swifty Edition / AFX Mode / Osc Filter Mod / UK rave bass / paraphonic bass, Onde Magnetique OM-1 / Magne OM-1 / cassette tape synth / kaset synth / AM/FM radio ghost / Cristal Baschet / Ondes Martenot / experimental tape drone, Arturia PolyBrute 12 / Brute 12 / Metalizer / Steiner-Parker / Brute Factor / Morphee / FullTouch analog morphing synth, Moog Grandmother / Grand M / CP3 mixer / 905 spring reverb / semi-modular Moog, Oberheim OB-X8 / Titan X8 / SEM 12dB / CEM3320 / OB-X8 brass/strings/notch pad, Hohner Clavinet D6 / funk clav / Superstition / auto-wah clavinet / reggae clav / harpsichord clav, DX7/FM piano/bell/slap bass, Synclavier II gong/glass harp, Fairlight CMI breath choir/orchestra hit/ARR1/ORCH5/shakuhachi flute, Roland D-50 Fantasia/Soundtrack/Staccato Heaven/Pizzagogo/LA bell pad, Korg M1 Piano 16'/Organ 2/Universe/Lore/90s house piano/house organ/pan flute workstation, Yamaha VL1 Virtual Acoustic saxophone/clarinet/solo trumpet/violin/flute/french horn/physical modeling wind, Moog System 55 modular/914 fixed filter bank/960 Berlin-School sequence/Wendy Carlos/Keith Emerson/Tangerine Dream/CP3A overdrive, PPG Wave 2.2 hybrid 8-bit wavetable/glass choir/metallic bell/SSM2044 wavetable sweep, Casio CZ-101 / CZ-1000 / CZ-5000 Phase Distortion brass/bell/electric piano/slap bass/DCW/ring-mod digital synth, UDO Super Gemini / Super 6 / Hyper Twin binaural super-wave dual-layer SSI2144 modern hybrid pad/brass/keys/bass, Korg Polysix ensemble strings/pad, ARP Odyssey duophonic/sync/S&H lead, OR human vocal/choir/singing/speaking/beatbox/creature voice - pick the exact matching synth (1..34)!
 )LARUS_P1A4";
+
+    p += R"LARUS_P1A5(- 35 = Matrix II (Modern Baltic Analog 16x16 Digitally-Controlled Patch Matrix Modular Synthesizer! BEST FOR daunting industrial & Berlin dark-techno basses, Sharkfin + Dual Super-Saw hard-sync leads, unique serial HPF+LPF variable-bandwidth bandpass keys, pure sinewave self-oscillating filter whistles/808s [RES >= 0.70], audio-rate S&H analogue bitcrush textures, 4-quadrant metallic ring-mod bells, Input 2 Invert stereo autopanning pads, looping Trapezoid rhythmic chords & 112dB-style Tape/BBD Delay + infinite-feedback Drone Reverb!)
+   * Exact APVTS params for Matrix II (OFFICIAL 16x16 MATRIX MODULAR ARCHITECTURE: DUAL WAVESHAPING VCOs + OSC 3 + S&H BITCRUSH + SERIAL HPF/LPF + 6-SOURCE 4-QUAD RING MOD + LOOPING TRAPEZOID + TAPE/BBD DELAY & DRONE REVERB + JOYSTICK!):
+     - 16x16 Matrix Bank & Ringmod: osca_wt (0=Classic Lead/Bass, 1=Filter Mod + Joystick, 2=Input2 Invert Stereo Autopan, 3=4-Quad Ring Mod, 4=S&H Staircase/Bitcrush, 5=Cross-FM + VCF FM, 6=Looping Trapezoid Drone, 7=Self-Osc Filter Perc!), oscb_wt (Ringmod Source B 0..5: 0=OSC2, 1=OSC3, 2=IN1, 3=IN2, 4=NOISE, 5=VCF!), osca_warp_amt (0..1 Ringmod Level!)
+     - OSC 1 & OSC 2: osca_oct/semi/fine, osca_wt_pos (0.5=Sine/50%Sq, <0.5=Inv Sharkfin, >0.5=Sharkfin + PWM!), osca_level (Osc1 Pulse), osca_blend (Osc1 Sine/Sharkfin), osca_warp_mode (1=Hard Sync OSC2->OSC1!), lfo2_shape (Osc1 Shape CV: 0=PWM, 1=BOTH, 2=SINE), oscb_oct/semi/fine, oscb_wt_pos (0=Saw -> 1=Dual Super-Saw + PWM!), oscb_level (Osc2 Pulse), oscb_blend (Osc2 Saw/SuperSaw), lfo3_shape (Osc2 Shape CV: 0=PWM, 1=OFF, 2=SAW)
+     - OSC 3, S&H & Noise: lfo1_rate (Osc3 Tune 0.05..500Hz Free or KEY FOL!), sub_direct (0=FREE, 1=KEY FOL!), osca_detune (Osc3 Tri/Saw/Ramp Shape), sub_level (Osc3 Tri Level), lfo2_rate (Random S&H Rate 0.2..3500Hz Bitcrush!), sub_shape (0=OSC3 Pulse, 1=S&H Free, 2=S&H Gate), oscb_detune (Random/Osc3 Pulse Level), noise_pitch/noise_level (Zener Colored Noise!)
+     - Serial HPF+LPF Filter, Built-In Tape/BBD FX & Trapezoid: flt2_cutoff (HPF 20..12000Hz), flt_cutoff (LPF 24..19500Hz), flt_res (0..0.96, >=0.70 pure sinewave self-osc!), flt_mode (CV Switch: 0=BOTH BP, 1=HPF, 2=LPF!), flt_drive (Filter Level/VELC), flt_keytrack (KEYC!), flt2_on (0=DELAY, 1=REVERB!), flt2_mode (0=TAPE, 1=BBD!), fx_delay_time_l (Time/Room), fx_delay_fb (Feedback/Drone Loop!), flt_fat (FX Wet Level!), osca_pan/oscb_pan (Ch1/Ch2 Pan!), flt2_res (Output Tilt EQ 0.5=Flat!), sub_on (1=Input 2 Invert Stereo Autopan!), env1_* (Trapezoid Attack/ON/Decay/OFF), flt2_parallel (1=Looping Trapezoid!), osca_width (SIGNAL VCA Level!), mod1_amt (Trap->Filter), mod2_amt (Osc3/S&H->Filter), mod4_amt (Shape CV), mod5_amt (Osc2->Osc1 FM), mod6_amt/mod7_amt (Joystick X/Y), macro1..4 (Joystick X/Y & X/Y Level!)
+- 36 = Cosmograph (Sculpted Matte-Black CNC Aluminum & Mahogany u-Tonal Expressive 5-Oscillator West Coast Synthesizer & Dual-Reel Frippertronics Looper! BEST FOR Buchla-style wavefolded sine basses & leads, phase-distorted SIZE/TILT glass harps & clavs, Harmonic Alias dual-interval chords, 8 microtonal scales [5-Limit Just, Maqam Hijaz, Hirajoshi, Pelog, Slendro, 24-TET, 19-TET], Vactrol Staccato low-pass-gate plucks, morphing Karplus-Strong comb resonator [DELTA T <= 0.25] / tempo-synced stereo shift delay, 6-mode Diffuse reverb [Normal, Bliss Shimmer, Ducked, Gated, Dark, Space], and expressive Frippertronics ambient textures!)
+   * Exact APVTS params for Cosmograph (OFFICIAL 5-OSCILLATOR WEST COAST + KARPLUS/DELAY + 6-MODE DIFFUSE REVERB ARCHITECTURE!):
+     - Core Phase-Distortion & Wavefolder: osca_wt_pos (SIZE 0=Pure Sine -> 1=Glassy Spike!), osca_blend (TILT 0.5=Sym, bipolar formant skew!), osca_warp_amt (FOLD: 0..0.25 clean ramp, 0.25..1.0 Buchla multi-stage wavefolder!), osca_level (MAIN VOL!), osca_wt (SCALE 0..7: 0=Chromatic, 1=Just Inton., 2=Maqam Hijaz, 3=Hirajoshi, 4=Pelog, 5=Slendro, 6=24-TET, 7=19-TET!), osca_oct (-2..+2), osca_fine (A440 tune)
+     - Harmonic Alias Voices & Sub: oscb_level (ALIAS blend!), osca_semi (F1 -12..+12st), oscb_semi (F2 -12..+12st), sub_shape (0=Sin, 1=Saw, 2=Sqr), sub_oct (0/-1/-2), sub_level (SUB AMP!), macro1/macro2 (ModKeys P1->Sub, P2->Alias!)
+     - 5th Complex Modulator & Complex LFO: lfo1_rate (MOD SPD), lfo1_shape (0=Sin, 1=Saw, 2=Rnd), oscb_wt (MOD DEST: 0=AM, 1=FM, 2=SIZE, 3=TILT, 4=FOLD, 5=MIX!), mod1_amt (MOD AMT!), sub_direct (0=KeyTrack, 1=Fixed!), lfo2_shape (LFO WAV 0..5), lfo2_rate (LFO SPD), mod3_amt (LFO AMT), lfo3_shape (LFO DEST: 0=PAN, 1=FLT, 2=TILT, 3=FOLD, 4=PITCH, 5=DIFFUSE!)
+     - Dynamic LPG Filter, ASR/Staccato & Built-In Morphing FX: flt_mode (0=LP, 1=HP, 2=BP!), flt_cutoff, flt_res, mod2_amt (ENV->FLT!), osca_pan (PAN!), env1_attack/release, flt2_parallel (0=ASR, 1=Vactrol Staccato!), glide_time (GLISS!), fx_delay_time_l (DELTA T: 0..0.25=Karplus-Strong Comb Resonator, 0.25..1.0=Synced Delay!), fx_delay_fb (REGEN!), osca_detune (SHIFT!), flt_fat (DLY MIX!), flt_drive (DIFFUSE!), flt2_mode (REV MODE: 0=Normal, 1=Bliss Shimmer, 2=Ducked, 3=Gated, 4=Dark, 5=Space!). Keep flt2_on=0 and sub_on=0 in presets (they toggle live Loop A/B recording!).
+- 37 = Leviathan 8 (Modern 8-Voice Advanced Wavemorphing Synthesizer w/ Brushed-Aluminum Cheeks, Burnt-Orange OLEDs & 4-Octave Ribbon Controller! BEST FOR evolving WaveScan wavetable pads & glass pianos, 5-copy WavStack lush cinematic strings & supersaw leads, Hann-windowed OSC Sync screams, time-warped PW-Sqeez / 8-segment PW-Warp / PhazDiff / Harmonic Sweep cyber textures, BitRedux retro-futuristic basses, talking Vowel Formant + Parallel SEM Notch neuro basses, steep 48dB LP 8-Pole & bass-compensated LP Fat24 sub basses, and expressive Polytouch / Ribbon solos!)
+   * Exact APVTS params for Leviathan 8 (OFFICIAL 3-OSC WAVESCAN + 8 MUTANTS + DUAL SERIES/PARALLEL FILTERS ARCHITECTURE!):
+     - OSC 1 & OSC 2 WaveScan + Dual Mutants + BitRedux: osca_wt / oscb_wt (WaveList 0..7: 0=Classic, 1=SpectGlass, 2=VokzForm, 3=Klangor, 4=Scorpio, 5=Horizon, 6=Tronic, 7=Harmon!), osca_wt_pos / oscb_wt_pos (WaveScan 1.0..8.0!), osca_warp_mode / oscb_warp_mode (MUTANT 0..7: 0=FM-Lin, 1=WavStack 5-Copy, 2=OSC Sync Hann, 3=PW-Orig, 4=PW-Sqeez, 5=PW-Warp, 6=Harmonic, 7=PhazDiff!), osca_warp_amt / oscb_warp_amt (Mutant Depth!), osca_blend / oscb_blend (Mutant Dry/Wet & Ratio!), osca_detune (Oscillator BitRedux 0=Off..1=3-bit!), osca_level / oscb_level, osca_width (Stereo Rotate/Alter Width!)
+     - OSC 3, Ring Mod, Noise & Warm Mode: sub_shape (0=Sin, 1=Tri, 2=Saw, 3=Sqr, 4=Pulse!), sub_oct (0/-1/-2), sub_level (OSC 3!), oscb_detune (Ring Mod OSC1xOSC2!), noise_pitch / noise_level (Colored Noise!), sub_direct (1=WARM MODE!), vintage_drift (ANALOG FEEL!)
+     - Dual Series/Parallel Filters: flt_mode (Filter 1: 0=LP Ldr24, 1=LP Fat24 Bass-Comp, 2=LP Ldr12, 3=LP MS20, 4=HP MS20, 5=LP Gate, 6=LP 8Pole 48dB, 7=Vowel Formant!), flt_cutoff, flt_res, flt_drive, flt2_on (enable Filter 2!), flt2_parallel (0=SERIES, 1=PARALLEL!), flt2_mode (Filter 2 SEM 12dB: 0=LP-BP-HP, 1=LP-NOTCH-HP!), flt2_drive (Filter 2 MORPH 0=LP..0.5=BP/Notch..1=HP!), flt2_cutoff, flt2_res!
+     - Mod Routing & FX: mod1_amt (ENV1->F1), mod2_amt (LFO1->F1), mod3_amt (ENV1->F2), mod4_amt (LFO1->F2), mod5_amt (ENV3->WaveScan!), mod6_amt (LFO2->WaveScan/Mutant!), mod7_amt (LFO3->Vibrato!), macro1..4 (M1 Scan, M2 Mutant, M3 Cutoff, M4 FX!), fx_chorus_*, fx_delay_*, fx_reverb_*!
+- 38 = OpBox II (Modern 16-Voice Scandinavian Multi-Machine Digital FM Synthesizer Groovebox w/ Monochrome OLED & 16 Backlit Trig Keys! BEST FOR modern techno/IDM 4-op FM Tone basses & metallic leads, crystalline FM glass keys & chimes, punchy FM Drum wavefolded 808 kicks & kalimba mallets, Wavetone dual phase-distortion ring-mod & hard-sync leads, massive Swarmer 1+6 animated supersaw pads & Reese basses, hollow Comb- & plucked Comb+ physical resonator textures, Bit Reduction / Sample Rate Reduction lo-fi crunch, and Panoramic Chorus / Saturator Delay / Supervoid Reverb!)
+   * Exact APVTS params for OpBox II (OFFICIAL OS 1.12 4-MACHINE + 6-FILTER + BASE-WIDTH + PER-VOICE FX ARCHITECTURE!):
+     - 4 SYN Machines (osca_wt 0..3): 0=FM TONE (4-op C/A/B1/B2, osca_warp_mode=Algo 0..7, osca_wt_pos=bipolar HARM 0.5=Sine, osca_warp_amt=FDBK, osca_blend=X/Y MIX, osca_semi=RatA, oscb_semi=RatB, osca_detune=DTUN, osca_level=LEV A, oscb_level=LEV B!), 1=FM DRUM (osca_detune=Sweep Time STIM, osca_warp_amt=Sweep Depth SDEP, osca_blend=Body Wavefolder FOLD, noise_level/noise_pitch=Transient & Grain Noise!), 2=WAVETONE (Dual Morphing PD Oscs: osca_wt_pos=WAV1, osca_warp_amt=PD1, oscb_wt_pos=WAV2, osca_blend=PD2, osca_warp_mode=0:OFF/1:RING/2:RING-FIX/3:HARD-SYNC, noise_level=Grain Noise!), 3=SWARMER (1 Main Osc sub_oct=0/-1/-2 + 6 Detuned Swarm Oscs: osca_detune=DET, osca_warp_amt=ANIM hidden LFOs, oscb_wt_pos=SWARM WAVE, oscb_level=MIX, noise_level=N.MOD!)
+     - 6 Filter Machines (flt_mode 0..5) + Base-Width Filter: 0=MULTI-MODE (12dB continuous LP->BP->HP via flt2_drive), 1=LOWPASS 4 (24dB Ladder), 2=LEGACY LP/HP, 3=COMB- (hollow tube negative-fb comb), 4=COMB+ (plucked string positive-fb comb), 5=EQUALIZER (parametric peak/cut EQ!). flt_cutoff (FREQ), flt_res (RESO/FDBK/GAIN), flt2_drive (TYPE/DAMP/Q), mod1_amt (bipolar FLTR ENV), flt_keytrack, flt2_cutoff (BASE HPF 20..8000 Hz), flt2_res (WIDTH LPF 0..1)!
+     - Pre/Post Per-Voice FX & Send FX: flt2_parallel (0=PRE-FILTER, 1=POST-FILTER!), flt_drive (OVER Overdrive!), oscb_detune (BR 8->2 bit Reduction!), flt_fat (SRR Sample Rate Reduction!), sub_level (Track Volume), osca_pan (PAN), mod2_amt (LFO1->Freq), mod3_amt (LFO2->SYN HARM/PD/ANIM), mod4_amt (LFO3->Pitch/Pan), fx_chorus_* (Panoramic Chorus), fx_delay_* (Saturator Delay), fx_reverb_* (Supervoid Reverb)!
+DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, OpBox II / OP-16 / Elektron Digitone II / Digitone / FM Tone / FM Drum / Wavetone / Swarmer / Comb- / Comb+ / Supervoid Reverb / Scandinavian FM groovebox, Leviathan 8 / LV-08 / ASM Hydrasynth / Hydrasynth Keyboard / WaveScan / WavStack / PW-Sqeez / PW-ASM / PhazDiff / Mutant wavetable / Polytouch ribbon / LP Fat24 / LP 8-Pole / Vowel filter, Cosmograph / CG-01 / Uranograph / CLANK / u-tonal / microtonal / Maqam Hijaz / Hirajoshi / Pelog / Slendro / West Coast wavefolder / Karplus-Strong delay / Bliss shimmer / Frippertronics looper, Matrix II / MX-II / SYNTRX / SYNTRX II / Erica Synths / 16x16 matrix modular / sharkfin oscillator / looping trapezoid drone / 112dB tape reverb / S&H bitcrush, Velotron D4 / VT-4000 / Mellotron / M4000D / M4000D Micro / Chamberlin / Strawberry Fields flute / 3 Violins / 8 Voice Choir / half-speed tape strings / prog rock choir, Moog Subharmonicon / Subharmonix / polyrhythmic synth / Trautonium / subharmonic chords / Schillinger / Rhythmicon / self-oscillating kick / Bateria / percussive synth, Clavia Nord Lead / Nordic Lead / Nord Rack / Swedish virtual analog / Pitch Stick / Notch+LP / FM Morph / Sync Sweep / Sawbrass / 90s trance lead, KOMA Elektronik Chromaplane / Chroma Plane / Haloplane / Passepartout Duo / electromagnetic synthesizer / pickup coil / elektromanyetik synth / Sighing Delays / PT2399 lo-fi delay drone, EMS VCS 3 / VCS3 / Putney / Synthi AKS / Pink Floyd On The Run / Dark Side of the Moon / Jean-Michel Jarre Oxygene / BBC Radiophonic / pin matrix / trapezoid / ring mod sci-fi modular, Novation Bass Station II / Sub Station II / Swifty Edition / AFX Mode / Osc Filter Mod / UK rave bass / paraphonic bass, Onde Magnetique OM-1 / Magne OM-1 / cassette tape synth / kaset synth / AM/FM radio ghost / Cristal Baschet / Ondes Martenot / experimental tape drone, Arturia PolyBrute 12 / Brute 12 / Metalizer / Steiner-Parker / Brute Factor / Morphee / FullTouch analog morphing synth, Moog Grandmother / Grand M / CP3 mixer / 905 spring reverb / semi-modular Moog, Oberheim OB-X8 / Titan X8 / SEM 12dB / CEM3320 / OB-X8 brass/strings/notch pad, Hohner Clavinet D6 / funk clav / Superstition / auto-wah clavinet / reggae clav / harpsichord clav, DX7/FM piano/bell/slap bass, Synclavier II gong/glass harp, Fairlight CMI breath choir/orchestra hit/ARR1/ORCH5/shakuhachi flute, Roland D-50 Fantasia/Soundtrack/Staccato Heaven/Pizzagogo/LA bell pad, Korg M1 Piano 16'/Organ 2/Universe/Lore/90s house piano/house organ/pan flute workstation, Yamaha VL1 Virtual Acoustic saxophone/clarinet/solo trumpet/violin/flute/french horn/physical modeling wind, Moog System 55 modular/914 fixed filter bank/960 Berlin-School sequence/Wendy Carlos/Keith Emerson/Tangerine Dream/CP3A overdrive, PPG Wave 2.2 hybrid 8-bit wavetable/glass choir/metallic bell/SSM2044 wavetable sweep, Casio CZ-101 / CZ-1000 / CZ-5000 Phase Distortion brass/bell/electric piano/slap bass/DCW/ring-mod digital synth, UDO Super Gemini / Super 6 / Hyper Twin binaural super-wave dual-layer SSI2144 modern hybrid pad/brass/keys/bass, Korg Polysix ensemble strings/pad, ARP Odyssey duophonic/sync/S&H lead, OR human vocal/choir/singing/speaking/beatbox/creature voice - pick the exact matching synth (1..38)!
+)LARUS_P1A5";
 
     p += R"LARUS_P1B(
 === 2. PRO COMMERCIAL SOUND DESIGN CRAFT (WHAT SEPARATES PRO PRESETS FROM AMATEUR ONES) ===
@@ -975,9 +1003,10 @@ DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, s
 - mod1..8_dst: 0=None, 1=OscA_Pos, 2=OscA_Warp, 3=OscA_Pitch, 4=OscA_Lvl, 5=OscA_Detune, 6=OscB_Pos, 7=OscB_Warp, 8=OscB_Pitch, 9=OscB_Lvl, 10=OscB_Detune, 11=Flt_Cut, 12=Flt_Res, 13=Flt_Drv, 14=Sub_Lvl, 15=Noise_Lvl, 16=Master_Pan, 17=Reverb_Mix, 18=Delay_Mix, 19=Flt2_Cut
 - mod1..8_amt (-1..+1): Flt_Cut/Flt2_Cut = cutoff * 2^(amt * 4.5) [+0.22=+1oct, +0.44=+2oct, +0.67=+3oct]; Pitch = freq * 2^(amt) [vibrato=0.015..0.035, 808/pluck snap=0.7..1.0]; all others direct additive 0..1!
 
-[ARP, CHORD & SCALE ENGINE] (ONLY turn on arp_on=1 or chord_mode>0 if user asks for arp/sequence/chord/strum!)
+[ARP, CHORD & SCALE ENGINE] (ONLY turn on arp_on=1 or include root "sequence" when user asks for arp/sequence/bassline/ostinato/chord/strum!)
 - arp_on (0/1) | arp_mode (0=Up, 1=Down, 2=UpDown, 3=Random, 4=Chord, 5=StepSeq) | arp_rate (0=1/4, 1=1/8, 2=1/16, 3=1/8T, 4=1/16T, 5=1/32) | arp_octaves (1..4) | arp_gate (0.1..0.98) | arp_swing (0..0.5)
 - chord_mode (0=Off, 1=Power5th, 2=Minor, 3=Major, 4=Min7, 5=Maj7, 6=Min9, 7=Sus2, 8=SynthwaveOct+5) | chord_strum (0..80 ms) | arp_humanize (0..1) | scale_lock (0..6) | scale_root (0..11)
+- Optional root "sequence": { "arp_mode": 5, "arp_rate": 2, "arp_gate": 0.65, "arp_swing": 0.08, "steps": [ 16 objects {"active":true/false,"semi":-12..12,"vel":0.3..1.0,"accent":true/false,"slide":true/false} ] }
 
 [10-PEDAL STUDIO FX RACK]
 - Chorus (Dual-BBD Juno Ensemble): fx_chorus_on | rate (0.05..5) | depth (0..1) | mix (0..1)
@@ -1268,6 +1297,10 @@ static int parseAiSynthModelValue(const juce::var& v)
         if (low.contains("polybrute") || low.contains("brute12") || low.contains("morphee") || low.contains("metalizer") || low.contains("steinerparker") || low.contains("fulltouch")) return Model_Brute12;
         if (low.contains("magneom1") || low.contains("ondemagnetique") || low == "om1" || low.contains("om1cassette") || low.contains("cassettesynth") || low.contains("kasetsynth")) return Model_MagneOM1;
         if (low.contains("substation") || low.contains("bassstation") || low.contains("novation") || low.contains("swifty") || low.contains("afxstation") || low.contains("afxmode") || low == "bs2" || low == "bsii") return Model_SubStationII;
+        if (low.contains("matrixii") || low.contains("mxii") || low.contains("syntrx") || low.contains("ericasynth") || low.contains("sharkfin") || low.contains("112db") || low.contains("balticmatrix")) return Model_MatrixII;
+        if (low.contains("cosmograph") || low.contains("cg01") || low.contains("uranograph") || low.contains("clank") || low.contains("utonal") || low.contains("frippertronics") || low.contains("karplusdelay")) return Model_Cosmograph;
+        if (low.contains("leviathan") || low.contains("lv08") || low.contains("hydrasynth") || low.contains("ashun") || low.contains("wavescan") || low.contains("wavstack") || low.contains("phazdiff") || low.contains("pwsqeez") || low.contains("pwasm")) return Model_Leviathan8;
+        if (low.contains("opbox") || low.contains("op16") || low.contains("digitone") || (low.contains("elektron") && !low.contains("elektronik")) || low.contains("wavetone") || low.contains("swarmer") || low.contains("fmdrum") || low.contains("supervoid") || low.contains("fmtone")) return Model_OpBoxII;
         if (low.contains("putney") || low.contains("vcs3") || low.contains("synthi") || low.contains("ems") || low.contains("zinovieff") || low.contains("pinmatrix") || low.contains("trapezoid")) return Model_PutneyVCS3;
         if (low.contains("chromaplane") || low.contains("haloplane") || low.contains("komaelektronik") || low.contains("passepartout") || low.contains("electromagnetic") || low.contains("pickupcoil") || low.contains("sighingdelay")) return Model_ChromaPlane;
         if (low.contains("nordiclead") || low.contains("nordlead") || low.contains("clavia") || low.contains("nordrack") || low.contains("swedishva") || low.contains("pitchstick")) return Model_NordicLead;
@@ -1297,6 +1330,22 @@ static int parseAiSynthModelValue(const juce::var& v)
     return -1;
 }
 
+bool GeminiClient::promptRequestsSequence(const juce::String& userPrompt)
+{
+    const juce::String low = normalizeBilingualText(userPrompt);
+    if (low.contains("sequence") || low.contains("sequencer") || low.contains("sequenced")
+        || low.contains("sekans") || low.contains("arpeggio") || low.contains("arpeggiator")
+        || low.contains("arpej") || low.contains("step seq") || low.contains("16-step")
+        || low.contains("16 step") || low.contains("step pattern") || low.contains("ostinato")
+        || low.contains("berlin school") || low.contains("303 pattern") || low.contains("acid line")
+        || low.contains("acid bassline") || low.contains("bassline") || low.contains("melody loop")
+        || low.contains("melodi loop") || low.contains("ritmik pattern") || low.contains("step melody"))
+        return true;
+    if (low == "arp" || low.startsWith("arp ") || low.endsWith(" arp") || low.contains(" arp "))
+        return true;
+    return false;
+}
+
 int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, const juce::var& patchJson)
 {
     const juce::String low = normalizeBilingualText(userPrompt);
@@ -1324,6 +1373,26 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
         || low == "bs2" || low.startsWith("bs2 ") || low.endsWith(" bs2") || low.contains(" bs2 ")
         || low == "bsii" || low.contains(" bsii"))
         return Model_SubStationII;
+    if (compact.contains("matrixii") || low.contains("matrix ii") || compact.contains("mxii") || compact.contains("syntrx")
+        || low.contains("erica synth") || low.contains("sharkfin") || low.contains("112db") || low.contains("baltic matrix")
+        || low.contains("analog patch matrix") || low.contains("analogue patch matrix") || low.contains("bitcrush s&h")
+        || low.contains("input 2 invert"))
+        return Model_MatrixII;
+    if (compact.contains("cosmograph") || compact.contains("cg01") || compact.contains("uranograph") || low.contains("clank")
+        || low.contains("u-tonal") || low.contains("utonal") || low.contains("microtonal") || low.contains("mikrotonal")
+        || low.contains("frippertronics") || low.contains("karplus delay") || low.contains("bliss shimmer")
+        || low.contains("maqam hijaz") || low.contains("hirajoshi") || low.contains("pelog") || low.contains("slendro"))
+        return Model_Cosmograph;
+    if (compact.contains("leviathan") || compact.contains("lv08") || compact.contains("hydrasynth") || low.contains("ashun")
+        || low.contains("wavescan") || low.contains("wavstack") || low.contains("phazdiff") || low.contains("pw-sqeez")
+        || low.contains("pw-asm") || low.contains("polytouch") || low.contains("bitredux") || low.contains("lp fat24")
+        || low.contains("lp 8-pole") || low.contains("mutant wavetable"))
+        return Model_Leviathan8;
+    if (compact.contains("opbox") || compact.contains("op16") || compact.contains("digitone") || (low.contains("elektron") && !low.contains("elektronik") && !low.contains("koma"))
+        || low.contains("wavetone") || low.contains("swarmer") || low.contains("fm drum") || low.contains("fm tone")
+        || low.contains("supervoid") || low.contains("saturator delay") || low.contains("panoramic chorus")
+        || low.contains("comb-") || low.contains("comb+"))
+        return Model_OpBoxII;
     if (compact.contains("vcs3") || low.contains("vcs 3") || low.contains("putney") || compact.contains("synthi")
         || low.contains("ems ") || low.endsWith(" ems") || low == "ems" || low.contains("zinovieff")
         || low.contains("pin matrix") || low.contains("trapezoid") || low.contains("on the run")
@@ -1727,6 +1796,76 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
         && getNum("flt_cutoff", 2000.0) < 95.0 && std::abs(getNum("mod1_amt", 0.0)) < 0.15)
     {
         params->setProperty("flt_cutoff", wantsBass ? 420.0 : 1200.0);
+    }
+
+    // AI Sequence Guarantee: when the user explicitly asked for a sequence/arp/bassline/ostinato,
+    // ensure arp_on=1 AND guarantee a musical 16-step "sequence" object if Gemini omitted steps!
+    if (promptRequestsSequence(userPrompt))
+    {
+        params->setProperty("arp_on", 1);
+        if (!params->hasProperty("arp_mode"))
+            params->setProperty("arp_mode", 5); // 16-Step Sequencer by default!
+
+        bool hasValidSteps = false;
+        auto seqVar = rootObj->getProperty("sequence");
+        if (seqVar.isObject())
+        {
+            auto st = seqVar.getProperty("steps", juce::var());
+            if (st.isArray() && st.size() >= 8) hasValidSteps = true;
+        }
+        else if (rootObj->getProperty("steps").isArray() && rootObj->getProperty("steps").size() >= 8)
+        {
+            hasValidSteps = true;
+        }
+
+        if (!hasValidSteps)
+        {
+            const bool isAcid    = low.contains("acid") || low.contains("303") || bestModel == Model_Acidline303;
+            const bool isBerlin  = low.contains("berlin") || low.contains("tangerine") || low.contains("moog") || low.contains("ambient") || low.contains("cosmic");
+            const bool isOutrun  = low.contains("synthwave") || low.contains("outrun") || low.contains("retrowave") || low.contains("80s") || low.contains("kavinsky");
+            const bool isMelodic = low.contains("trance") || low.contains("melodic") || low.contains("dream") || low.contains("arpeggio") || low.contains("arpej");
+
+            static constexpr bool kAcidAct[16] = { 1,0,1,1, 0,1,1,0, 1,1,0,1, 1,0,1,1 };
+            static constexpr int  kAcidSem[16] = { 0,0,12,0, 0,3,0,0, 7,0,0,10, 12,0,5,3 };
+            static constexpr bool kAcidAcc[16] = { 1,0,0,1, 0,0,1,0, 0,1,0,0, 1,0,0,1 };
+            static constexpr bool kAcidSld[16] = { 0,0,1,0, 0,1,0,0, 0,1,0,0, 1,0,0,0 };
+
+            static constexpr int  kBerlSem[16] = { 0,7,12,7, 3,7,10,7, 0,7,12,10, 7,5,3,-2 };
+            static constexpr int  kOutrSem[16] = { 0,0,12,0, 0,0,10,0, 0,0,12,0, 7,0,10,12 };
+            static constexpr int  kMeloSem[16] = { 0,3,7,12, 7,3,10,12, 0,5,7,12, 10,7,5,3 };
+            static constexpr bool kTechAct[16] = { 1,0,1,1, 0,1,0,1, 1,0,1,0, 1,1,0,1 };
+            static constexpr int  kTechSem[16] = { 0,0,0,3, 0,7,0,0, 0,0,10,0, 7,3,0,-2 };
+            static constexpr bool kTechAcc[16] = { 1,0,0,1, 0,0,0,0, 1,0,1,0, 0,0,0,1 };
+
+            auto* seqObj = new juce::DynamicObject();
+            seqObj->setProperty("arp_mode", 5);
+            seqObj->setProperty("arp_rate", 2); // 1/16
+            seqObj->setProperty("arp_octaves", 1);
+            seqObj->setProperty("arp_gate", isAcid ? 0.58 : (isBerlin ? 0.72 : 0.65));
+            seqObj->setProperty("arp_swing", isAcid ? 0.12 : 0.06);
+
+            juce::Array<juce::var> stepsArr;
+            for (int i = 0; i < 16; ++i)
+            {
+                auto* so = new juce::DynamicObject();
+                bool act = true, acc = (i % 4 == 0), sld = false;
+                int semi = 0;
+                if (isAcid)         { act = kAcidAct[i]; semi = kAcidSem[i]; acc = kAcidAcc[i]; sld = kAcidSld[i]; }
+                else if (isBerlin)  { semi = kBerlSem[i]; acc = (i == 0 || i == 8 || i == 11); sld = (i == 2 || i == 10); }
+                else if (isOutrun)  { semi = kOutrSem[i]; acc = (i % 4 == 0); }
+                else if (isMelodic) { semi = kMeloSem[i]; acc = (i == 0 || i == 8); }
+                else                { act = kTechAct[i]; semi = kTechSem[i]; acc = kTechAcc[i]; sld = (i == 2 || i == 12); }
+
+                so->setProperty("active", act);
+                so->setProperty("semi", semi);
+                so->setProperty("vel", acc ? 0.95 : 0.74);
+                so->setProperty("accent", acc);
+                so->setProperty("slide", sld);
+                stepsArr.add(juce::var(so));
+            }
+            seqObj->setProperty("steps", stepsArr);
+            rootObj->setProperty("sequence", juce::var(seqObj));
+        }
     }
 }
 
@@ -2191,9 +2330,13 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
 
         if (isEvolve)
         {
+            const juce::String evolveSeqHint = promptRequestsSequence(userPrompt)
+                ? "SEQUENCE REQUEST DETECTED: Also set params.arp_on=1, params.arp_mode=5, and include a musical root \"sequence\" object with 16 \"steps\" ({active, semi -12..12, vel 0.3..1.0, accent, slide})!\n"
+                : "";
             fullPrompt = "EVOLVE / REFINE MODE: Modify the user's current " + juce::String(getSynthModelProfile(targetModel).name) + " patch according to their request.\n"
                          "Return JSON with 'soundDesignPlan', 'synth_model': " + juce::String(targetModel) + ", 'name', 'description', optional 'macroNames', and 'params' containing ONLY the parameters you want to add or change (all other parameters are preserved automatically; set any FX module's '_on': 0 if you want to turn it off!).\n"
-                         "USER REQUEST: " + userPrompt + "\n\nCURRENT ACTIVE PATCH JSON:\n" + currentStateJsonOrEmpty;
+                         + evolveSeqHint
+                         + "USER REQUEST: " + userPrompt + "\n\nCURRENT ACTIVE PATCH JSON:\n" + currentStateJsonOrEmpty;
         }
         else if (isSpecialSchema)
         {
@@ -2210,6 +2353,10 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
                 "Focus on record-ready studio polish (clean headroom, purposeful FX only where needed, and expressive performance macros)."
             };
             const char* angle = kCreativeAngles[creativeTicket % 6];
+            const bool wantsSeq = promptRequestsSequence(userPrompt);
+            const juce::String seqDirective = wantsSeq
+                ? "3. SEQUENCE REQUEST DETECTED: The user asked for a sequence/arpeggio! You MUST set params.arp_on=1, params.arp_mode=5 (16-Step Sequencer, or 0..3 for arpeggio), AND include a musical root \"sequence\" object with \"arp_mode\", \"arp_rate\" (2=1/16), \"arp_gate\", \"arp_swing\", and 16 \"steps\" objects ({active, semi -12..12, vel 0.3..1.0, accent, slide}) crafted specifically for this genre and groove!\n4. Return ONLY valid Larus JSON."
+                : "3. Return ONLY valid Larus JSON.";
 
             fullPrompt = "USER SOUND DESIGN REQUEST (any language): " + userPrompt + "\n\n"
                          + antiRep
@@ -2217,7 +2364,7 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
                          "INSTRUCTIONS:\n"
                          "1. Architect a genuinely ORIGINAL, RECORD-READY patch specifically for " + juce::String(getSynthModelProfile(targetModel).name) + " (synth_model=" + juce::String(targetModel) + ") using its exact hardware parameters from the manual specification above.\n"
                          "2. Write a sharp 'soundDesignPlan' FIRST, then output EVERY active oscillator, filter, envelope, modulation, macroNames, and curated FX parameter in exact physical units.\n"
-                         "3. Return ONLY valid Larus JSON.";
+                         + seqDirective;
         }
 
         auto* sysPart = new juce::DynamicObject();
@@ -2851,7 +2998,7 @@ void GeminiClient::generateArpPatternAsync(const juce::String& userPrompt,
         "  \"arp_octaves\": 2, // 1..4\n"
         "  \"arp_gate\": 0.65, // 0.1..0.95\n"
         "  \"arp_swing\": 0.08, // 0..0.4\n"
-        "  \"steps\": [ 16 objects, each {\"active\": true/false, \"semi\": -12..12, \"vel\": 0.3..1.0, \"accent\": true/false} ]\n"
+        "  \"steps\": [ 16 objects, each {\"active\": true/false, \"semi\": -12..12, \"vel\": 0.3..1.0, \"accent\": true/false, \"slide\": true/false} ]\n"
         "}";
     generateSynthPatchAsync(prompt, {}, std::move(onStatusUpdate), std::move(onComplete));
 }

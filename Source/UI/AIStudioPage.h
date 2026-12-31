@@ -228,7 +228,9 @@ public:
         categoryBox.onChange = [this]() { refreshFactoryCategoryList(); };
         addAndMakeVisible(categoryBox);
 
-        factoryBrowserBox.setTextWhenNothingSelected("Browse 465 Iconic Presets (31 Synths)...");
+        factoryBrowserBox.setTextWhenNothingSelected("Browse "
+            + juce::String(static_cast<int>(FactoryPresets::getAll().size()))
+            + " Iconic Presets (" + juce::String(static_cast<int>(Model_Count) - 1) + " Synths)...");
         factoryBrowserBox.onChange = [this]()
         {
             int idx = factoryBrowserBox.getSelectedItemIndex();

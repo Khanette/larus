@@ -286,7 +286,7 @@ public:
         g.drawText("LARUS  v1.4.0", 62, 13, 280, 28, juce::Justification::centredLeft);
         g.setColour(juce::Colour(0xFF38BDF8));
         g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-        g.drawText("35-SYNTH AI STUDIO SUITE  |  510 PRESETS  |  WINDOWS x64", 63, 42, 480, 18, juce::Justification::centredLeft);
+        g.drawText("39-SYNTH AI STUDIO SUITE  |  570 PRESETS  |  WINDOWS x64", 63, 42, 480, 18, juce::Justification::centredLeft);
 
         // Progress Bar Bezel
         if (!progRect.isEmpty())

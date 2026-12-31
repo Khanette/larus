@@ -20,7 +20,7 @@ public:
         : arp(arpRef), onAiArp(std::move(onAiArpCb))
     {
         setOpaque(true);
-        arpOnBtn.setButtonText("ARPEGGIATOR ON");
+        arpOnBtn.setButtonText("ARP / SEQ ON");
         LarusColors::tagAccentRole(arpOnBtn, AccentRole::Primary);
         addAndMakeVisible(arpOnBtn);
         arpOnAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(apvts, ParamID::arpOn, arpOnBtn);
@@ -64,9 +64,15 @@ public:
         presetDreamBtn.onClick  = [this]() { arp.loadPresetDreamArp(); repaint(); };
         presetAcidBtn.setButtonText("ACID SEQ");
         presetAcidBtn.onClick   = [this]() { arp.loadPresetAcidSeq(); repaint(); };
+        presetBerlinBtn.setButtonText("BERLIN 8");
+        presetBerlinBtn.onClick = [this]() { arp.loadPresetBerlin8(); repaint(); };
+        presetTechnoBtn.setButtonText("TECHNO FM");
+        presetTechnoBtn.onClick = [this]() { arp.loadPresetTechnoFm(); repaint(); };
         addAndMakeVisible(presetOutrunBtn);
         addAndMakeVisible(presetDreamBtn);
         addAndMakeVisible(presetAcidBtn);
+        addAndMakeVisible(presetBerlinBtn);
+        addAndMakeVisible(presetTechnoBtn);
 
         // AI Arp Pattern Generator
         aiArpEdit.setTextToShowWhenEmpty("Describe an AI arpeggio / sequence (e.g. 'Kavinsky dark 16th bassline' - any language)...", LarusColors::textDim);
@@ -103,8 +109,8 @@ public:
     void paint(juce::Graphics& g) override
     {
         g.fillAll(LarusColors::bgDeep);
-        SynthwaveLookAndFeel::drawModuleCard(g, topCard.toFloat(), LarusColors::cyan, false, "ARPEGGIATOR & CHORD / SCALE LOCK");
-        SynthwaveLookAndFeel::drawModuleCard(g, seqCard.toFloat(), LarusColors::magenta, false, "16-STEP SEQUENCER  (Top: Toggle Step  |  Drag: Pitch -12..+12)");
+        SynthwaveLookAndFeel::drawModuleCard(g, topCard.toFloat(), LarusColors::cyan, false, "ARPEGGIATOR / 16-STEP SEQUENCER & CHORD / SCALE LOCK");
+        SynthwaveLookAndFeel::drawModuleCard(g, seqCard.toFloat(), LarusColors::magenta, false, "16-STEP SEQUENCER  (Top: Gate  |  A: Accent  |  S: Slide/Tie  |  Drag: Pitch -12..+12)");
 
         // Labels above Chord / Scale combos
         g.setColour(LarusColors::textDim);
@@ -125,8 +131,8 @@ public:
             const auto& st = steps[static_cast<size_t>(i)];
             bool isPlaying = (i == playStep);
 
-            // Top step toggle LED button (24px)
-            auto ledRect = col.removeFromTop(24.0f);
+            // Top step toggle LED button (22px)
+            auto ledRect = col.removeFromTop(22.0f);
             g.setColour(st.active ? (isPlaying ? LarusColors::lime : ((i % 4 == 0) ? LarusColors::cyan : LarusColors::magenta)).withAlpha(0.30f)
                                   : LarusColors::bgInset);
             g.fillRoundedRectangle(ledRect, 5.0f);
@@ -134,10 +140,31 @@ public:
                                   : LarusColors::borderDim);
             g.drawRoundedRectangle(ledRect, 5.0f, isPlaying ? 2.0f : 1.1f);
             g.setColour(st.active ? juce::Colours::white : LarusColors::textDim);
-            g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
+            g.setFont(juce::FontOptions(10.2f, juce::Font::bold));
             g.drawText(juce::String(i + 1), ledRect, juce::Justification::centred);
 
-            col.removeFromTop(5.0f);
+            col.removeFromTop(3.0f);
+
+            // Accent (A) & Slide/Tie (S) toggle row (16px)
+            auto modRow = col.removeFromTop(16.0f);
+            auto accR = modRow.removeFromLeft(modRow.getWidth() * 0.5f).reduced(1.0f, 0.0f);
+            auto sldR = modRow.reduced(1.0f, 0.0f);
+            g.setColour(st.accent ? LarusColors::amber.withAlpha(0.36f) : LarusColors::bgInset);
+            g.fillRoundedRectangle(accR, 3.0f);
+            g.setColour(st.accent ? LarusColors::amber : LarusColors::borderDim);
+            g.drawRoundedRectangle(accR, 3.0f, 0.9f);
+            g.setColour(st.accent ? juce::Colours::white : LarusColors::textDim);
+            g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
+            g.drawText("A", accR, juce::Justification::centred);
+
+            g.setColour(st.slide ? LarusColors::cyan.withAlpha(0.36f) : LarusColors::bgInset);
+            g.fillRoundedRectangle(sldR, 3.0f);
+            g.setColour(st.slide ? LarusColors::cyan : LarusColors::borderDim);
+            g.drawRoundedRectangle(sldR, 3.0f, 0.9f);
+            g.setColour(st.slide ? juce::Colours::white : LarusColors::textDim);
+            g.drawText("S", sldR, juce::Justification::centred);
+
+            col.removeFromTop(4.0f);
 
             // Pitch/Offset bipolar bar (-12 .. +12 semitones)
             g.setColour(LarusColors::bgInset);
@@ -193,11 +220,17 @@ public:
             kSwing->setBounds(knobArea.removeFromLeft(78));
             knobArea.removeFromLeft(12);
 
-            auto preCol = knobArea.withSizeKeepingCentre(knobArea.getWidth(), 28);
-            int pw = std::min(92, preCol.getWidth() / 3);
-            presetOutrunBtn.setBounds(preCol.removeFromLeft(pw).reduced(2, 0));
-            presetDreamBtn.setBounds(preCol.removeFromLeft(pw).reduced(2, 0));
-            presetAcidBtn.setBounds(preCol.removeFromLeft(pw).reduced(2, 0));
+            auto preArea = knobArea.withSizeKeepingCentre(knobArea.getWidth(), 54);
+            auto preRow1 = preArea.removeFromTop(25);
+            preArea.removeFromTop(4);
+            auto preRow2 = preArea;
+            int pw1 = std::min(92, preRow1.getWidth() / 3);
+            presetOutrunBtn.setBounds(preRow1.removeFromLeft(pw1).reduced(2, 0));
+            presetDreamBtn.setBounds(preRow1.removeFromLeft(pw1).reduced(2, 0));
+            presetAcidBtn.setBounds(preRow1.removeFromLeft(pw1).reduced(2, 0));
+            int pw2 = std::min(110, preRow2.getWidth() / 2);
+            presetBerlinBtn.setBounds(preRow2.removeFromLeft(pw2).reduced(2, 0));
+            presetTechnoBtn.setBounds(preRow2.removeFromLeft(pw2).reduced(2, 0));
 
             r.removeFromLeft(14);
             auto rightTop = r.withTrimmedTop(18).removeFromTop(26);
@@ -236,16 +269,24 @@ private:
         auto st = steps[static_cast<size_t>(idx)];
 
         float relY = e.position.y - static_cast<float>(gridBounds.getY());
-        if (isClick && relY < 26.0f)
+        float relXInCol = (e.position.x - static_cast<float>(gridBounds.getX())) - static_cast<float>(idx) * colW;
+        if (isClick && relY < 25.0f)
         {
             st.active = !st.active;
             arp.setStep(idx, st);
             repaint();
         }
-        else if (relY >= 26.0f)
+        else if (isClick && relY >= 25.0f && relY < 45.0f)
         {
-            float barTop = static_cast<float>(gridBounds.getY()) + 29.0f;
-            float barH   = std::max(10.0f, static_cast<float>(gridBounds.getHeight()) - 29.0f);
+            if (relXInCol < colW * 0.5f) st.accent = !st.accent;
+            else                         st.slide  = !st.slide;
+            arp.setStep(idx, st);
+            repaint();
+        }
+        else if (relY >= 45.0f)
+        {
+            float barTop = static_cast<float>(gridBounds.getY()) + 47.0f;
+            float barH   = std::max(10.0f, static_cast<float>(gridBounds.getHeight()) - 47.0f);
             float norm = 1.0f - 2.0f * juce::jlimit(0.0f, 1.0f, (e.position.y - barTop) / barH); // -1..+1
             st.semitoneOffset = juce::jlimit(-12, 12, static_cast<int>(std::round(norm * 12.0f)));
             st.active = true;
@@ -264,7 +305,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> arpOnAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> arpModeAtt, arpRateAtt, chordModeAtt, scaleLockAtt, scaleRootAtt;
     std::unique_ptr<KnobBox> kOct, kGate, kSwing, kStrum, kHuman;
-    juce::TextButton presetOutrunBtn, presetDreamBtn, presetAcidBtn;
+    juce::TextButton presetOutrunBtn, presetDreamBtn, presetAcidBtn, presetBerlinBtn, presetTechnoBtn;
     juce::TextEditor aiArpEdit;
     juce::TextButton aiArpBtn;
 };

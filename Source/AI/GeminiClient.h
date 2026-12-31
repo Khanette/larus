@@ -114,6 +114,7 @@ public:
     static void enforceAcousticGuardrails(juce::var& patchJson, const AudioAnalysisReport& report);
     // RAG-Synth Bilingual (TR/EN) Studio Template Matcher, Smart Synth-Model Auto-Router & Text-Prompt Guardrails!
     static int matchBestFactoryPreset(const juce::String& userPrompt);
+    static bool promptRequestsSequence(const juce::String& userPrompt);
     static int selectBestSynthModelForPrompt(const juce::String& userPrompt, const juce::var& patchJson);
     static int selectBestSynthModelForAudio(const AudioAnalysisReport& report, const juce::String& extraHint, const juce::var& patchJson);
     static juce::var mergePatchOverlay(const juce::var& basePatch, const juce::var& aiOverlay);
