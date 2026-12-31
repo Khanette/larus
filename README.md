@@ -182,7 +182,7 @@ Describe any sound — or any **synth + 16-step sequence** — in **English, Tur
   - Fixed a critical `sysInst` use-after-free double-delete across Gemini API fallback retries that caused HTTP 400 errors and DAW crashes on retry; moved async `ThreadPool` jobs to `std::shared_ptr<SharedState>`, added UI re-entrancy locking, filtered incompatible non-chat models (`transcribe`, `omni`, `argon`, `customtools`, `gemma`, `lyria`), added `thinkingLevel: "LOW"` + self-healing HTTP 400 no-thinking fallback, real Google API error reporting, and 100% pure ASCII prompt sanitization.
   - Hardened MIDI voice lifecycle against duplicate Note-On, velocity-0 Note-Off, CC123, sustain re-strikes & same-block staccato.
   - Upgraded Gemini AI with official-manual DSP blueprints for every synth (`0..38`), authentic per-synth init baselines for `AI DESIGN`, **unified Synth + 16-Step Sequence Design**, and full classic-panel serialization for `EVOLVE`.
-- **Verified by 298 Automated Forensic Tests (`298/298 PASS, 0 failed, 0 compiler warnings`)**:
+- **Verified by 299 Automated Forensic Tests (`299/299 PASS, 0 failed, 0 compiler warnings`)**:
   - All 570 presets pass chord + bend/mod/aftertouch release audit (`0` hard-clips, `0` NaNs, clean silence after release), `0` overlapping / out-of-bounds controls across all **39 hardware UIs**, exact tuning (`< 1.5 cents`), **44.1 / 96 / 192 kHz** sample-rate invariance, Gate 76–81 Gemini HTTP 400, AI Sequencer & new synth verification, and low single-core CPU (`~2.0 MB/track` RAM).
 
 ### Model V — Full CHIMERA Physical-Modeling Vocal Synth
@@ -209,7 +209,7 @@ Describe any sound — or any **synth + 16-step sequence** — in **English, Tur
 $env:RUSTFLAGS = "-C target-feature=+crt-static,+sse4.2,+avx"
 cargo build --manifest-path third_party/chimera_ffi/Cargo.toml --release
 
-# 2. Configure, build & verify all 298 automated forensic tests
+# 2. Configure, build & verify all 299 automated forensic tests
 cmake -S . -B build
 cmake --build build --config Release --target Larus_VST3 Larus_VST Larus_Standalone LarusTests
 .\build\Release\LarusTests.exe

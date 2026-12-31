@@ -684,6 +684,8 @@ void LarusAudioProcessorEditor::syncActiveSynthView(bool forceRefresh)
     if (!forceRefresh && model == displayedSynthModel)
         return;
 
+    // Ensure lazy per-synth DSP pools are prepared even if DAW automation switched synth_model directly!
+    audioProcessor.getEngine().ensureModelResourcesPrepared(model);
     displayedSynthModel = model;
     updatingSynthModelBox = true;
     synthModelBox.setSelectedId(model + 1, juce::dontSendNotification);

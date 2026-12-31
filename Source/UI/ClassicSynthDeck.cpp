@@ -1337,6 +1337,8 @@ void ClassicSynthDeck::setSynthModel(int modelIdx)
 {
     currentModel = juce::jlimit(static_cast<int>(Model_OracleV), static_cast<int>(Model_Count) - 1, modelIdx);
     rebuildControlsForModel();
+    lastCosmoStateKey = lastLv8StateKey = lastOpBoxStateKey = lastMatrixIIStateKey = -1;
+    refreshLiveTelemetry();
     faceCache = {};
     resized();
     repaint();
@@ -11159,7 +11161,7 @@ void ClassicSynthDeck::rebuildFaceplateCache()
         };
         drawCgHeader(0.268f, 0.252f, 0.390f, "CORE PHASE-DISTORTION & WEST COAST WAVEFOLDER");
         drawCgHeader(0.268f, 0.428f, 0.390f, "5TH OSCILLATOR (COMPLEX MODULATOR)");
-        drawCgHeader(0.268f, 0.594f, 0.390f, "DYNAMIC LPG-LIKE MULTIMODE FILTER");
+        drawCgHeader(0.268f, 0.584f, 0.390f, "DYNAMIC LPG-LIKE MULTIMODE FILTER");
         drawCgHeader(0.268f, 0.760f, 0.390f, "COMPLEX LFO");
 
         g.setColour(juce::Colour(0xFFE4ECF8).withAlpha(0.90f));

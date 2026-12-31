@@ -261,6 +261,7 @@ public:
                 activeOutputNotes.clear();
                 heldNotes.clear();
                 pendingStrumNotes.clear();
+                currentStepSlide = false;
                 currentPlayStep.store(-1, std::memory_order_relaxed);
             }
             return;
@@ -298,6 +299,7 @@ public:
                 activeOutputNotes.clear();
                 heldNotes.clear();
                 rawToQuantizedArp.fill(-1);
+                currentStepSlide = false;
                 currentPlayStep.store(-1, std::memory_order_relaxed);
             }
 
@@ -410,6 +412,7 @@ public:
                     for (int n : activeOutputNotes)
                         outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
                     activeOutputNotes.clear();
+                    currentStepSlide = false;
                     currentPlayStep.store(-1, std::memory_order_relaxed);
                 }
             }
@@ -422,6 +425,7 @@ public:
                     outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
                 activeOutputNotes.clear();
                 outMidiScratch.addEvent(msg, meta.samplePosition);
+                currentStepSlide = false;
                 currentPlayStep.store(-1, std::memory_order_relaxed);
             }
             else
@@ -534,6 +538,12 @@ public:
                     for (size_t ni = 0; ni < notesToPlay.size(); ++ni)
                     {
                         int n = notesToPlay[ni];
+                        // If tied via slide onto the EXACT same note, keep it smoothly tied without duplicate NoteOn!
+                        if (prevSlideNotes.contains(n))
+                        {
+                            activeOutputNotes.push_back(n);
+                            continue;
+                        }
                         float vel = juce::jlimit(0.10f, 1.0f, baseVel * (1.0f + randSigned() * humanize * 0.22f));
                         int offset = pos + static_cast<int>(ni) * strumStepSamples;
                         if (offset < numSamples)

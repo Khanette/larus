@@ -15258,6 +15258,60 @@ int main()
             check(detOk && guardSeqOk && appOk && arpEnabled && hasSlide && hasSemiVar
                   && seqFin && seqPk > 0.04f && maxStepSeen >= 3 && stepsMatch,
                   "Gate 81: AI Sequence Design (TR/EN detection, unified JSON apply, 16-step Slide/Accent engine & DAW state round-trip) pass");
+
+            // 81b: Same-note Slide/Tie must NOT emit duplicate NoteOn, non-sequence guardrail forces arp_on=0,
+            //      and closed-loop AI audition prepares OpBox II Comb+ & auditions sequence cleanly!
+            ArpChordEngine tieArp;
+            tieArp.prepare(48000.0);
+            for (int i = 0; i < 16; ++i)
+                tieArp.setStep(i, { true, 0, 0.85f, false, true }); // all 16 steps tied on same root note!
+            if (auto* p = procA->getAPVTS().getParameter(ParamID::arpOn))   p->setValueNotifyingHost(1.0f);
+            if (auto* p = procA->getAPVTS().getParameter(ParamID::arpMode)) p->setValueNotifyingHost(p->convertTo0to1(5.0f));
+            if (auto* p = procA->getAPVTS().getParameter(ParamID::arpRate)) p->setValueNotifyingHost(p->convertTo0to1(2.0f));
+            int tiedNoteOns = 0;
+            for (int k = 0; k < 70; ++k)
+            {
+                juce::MidiBuffer m;
+                if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, 60, 0.85f), 0);
+                tieArp.processMidi(m, 256, procA->getAPVTS(), 120.0);
+                for (const auto meta : m)
+                    if (meta.getMessage().isNoteOn()) ++tiedNoteOns;
+            }
+
+            juce::var padDraft = juce::JSON::parse(
+                "{\"name\":\"Warm Pad\",\"synth_model\":4,\"params\":{\"synth_model\":4,\"arp_on\":1,\"flt_cutoff\":1800}}");
+            GeminiClient::enforceTextPromptGuardrails(padDraft, "warm analog juno pad");
+            const bool noArpBleed = (static_cast<int>(padDraft.getProperty("params", juce::var()).getProperty("arp_on", 1)) == 0);
+
+            auto audRes = GeminiClient::auditionAndCritiquePatch(aiDraft, "acid 303 squelch bass sequence");
+            const bool audSeqOk = (audRes.peak > 0.04f && audRes.peak <= 0.99f);
+
+            // Visual snapshot of upgraded ARP / SEQ tab (A & S step badges + 5 pattern presets)
+            bool arpUiOk = false;
+            {
+                std::unique_ptr<juce::AudioProcessorEditor> ed(procA->createEditor());
+                if (ed)
+                {
+                    ed->setSize(1240, 790);
+                    if (auto* led = dynamic_cast<LarusAudioProcessorEditor*>(ed.get()))
+                        led->selectTab(1);
+                    ed->resized();
+                    auto snap = ed->createComponentSnapshot(ed->getLocalBounds());
+                    arpUiOk = snap.isValid() && snap.getWidth() == 1240 && snap.getHeight() == 790;
+                    juce::File outPng("C:/Users/Pc/.gemini/antigravity/brain/8cdc7871-9959-492f-a76e-cee406da7607/scratch/arp_seq_tab.png");
+                    outPng.getParentDirectory().createDirectory();
+                    if (auto st = std::unique_ptr<juce::FileOutputStream>(outPng.createOutputStream()))
+                    {
+                        st->setPosition(0); st->truncate();
+                        juce::PNGImageFormat fmt;
+                        fmt.writeImageToStream(snap, *st);
+                    }
+                }
+            }
+            std::cout << "[AI SEQUENCER GATE 81b] TiedNoteOns=" << tiedNoteOns << " (expect 1) | NoArpBleed=" << noArpBleed
+                      << " | AuditionPk=" << audRes.peak << " | ArpUi=" << arpUiOk << "\n";
+            check(tiedNoteOns == 1 && noArpBleed && audSeqOk && arpUiOk,
+                  "Gate 81b: Same-note Slide/Tie zero-duplicate NoteOn, non-sequence arp_on guard, AI sequence audition & ARP/SEQ UI pass");
         }
 
     }

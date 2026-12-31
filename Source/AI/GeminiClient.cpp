@@ -664,9 +664,9 @@ Users may write in English, Turkish, or any language. Translate their EXACT arti
 NEVER make lazy, generic, flat 1-oscillator presets ("Analog Saw + static LP + generic Reverb")!
 Every parameter you omit resets to clean neutral defaults (omitted modules are OFF), so ALWAYS explicitly program every oscillator, filter, envelope, LFO, modulation route, and FX pedal that creates your signature sound.
 
-Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..31 BEFORE choosing parameter numbers):
+Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..38 BEFORE choosing parameter numbers):
 {
-  "soundDesignPlan": "2 concise sentences: FIRST explain WHICH of the 31 active Larus Lab synthesizers (0..31, excl. shelved 13) best matches the sound, THEN design a pro multi-layer architecture (Osc A+B, Filter 1+2, ENV/LFO motion, velocity, curated FX).",
+  "soundDesignPlan": "2 concise sentences: FIRST explain WHICH of the 38 active Larus Lab synthesizers (0..38, excl. shelved 13) best matches the sound, THEN design a pro multi-layer architecture (Osc A+B, Filter 1+2, ENV/LFO motion, velocity, curated FX).",
   "synth_model": 0,
   "name": "Evocative boutique preset name (2-4 words)",
   "description": "Short user-facing sound note in the SAME language as the user's prompt",
@@ -685,8 +685,8 @@ Return ONLY valid JSON following this EXACT key order (ALWAYS architect the soun
   "customLfo3": [optional 4-32 floats in 0..1 -> draws bespoke MSEG shape & sets lfo3_shape=8]
 }
 
-=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..31) - LIKE ARTURIA ANALOG LAB! ===
-Larus houses 32 distinct studio instruments! IGNORE whichever synth the user currently has open - ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
+=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..38) - LIKE ARTURIA ANALOG LAB! ===
+Larus houses 39 distinct studio instruments (38 active, excl. shelved 13)! IGNORE whichever synth the user currently has open - ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
 - 0 = Larus Default (Flagship 6-Engine Hybrid: BEST FOR modern Serum EDM, Dubstep, Future Bass, Physical Acoustic Guitar/Harp/Baglama/Kalimba, Additive Organ/Flute, Granular Ambient, Hyperpop, Neuro Cross-FM!)
 - 1 = Oracle V (Sequential Prophet-5 Rev 4 - 5-Voice Circuit-Accurate Analog Poly! BEST FOR Prophet-5 Rev 1/2/3/4 warm poly brass, organic Rev 2 SSM pads, Cars "Let's Go" Hard-Sync leads, Poly-Mod audio-rate metallic bells, 5-voice Unison bass, vintage 70s/80s poly keys!
    * Exact APVTS params for Oracle V (DEDICATED PROPHET-5 REV 1/2/3/4 CIRCUIT ENGINE!):
@@ -970,7 +970,7 @@ DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, s
     p += R"LARUS_P2(
 === 3. COMPLETE PARAMETER ENCYCLOPEDIA (EXACT IDs, RANGES & DSP MATH) ===
 [VOICING & GLOBAL]
-- master_gain (0..1, ~0.75) | synth_model (0..31, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
+- master_gain (0..1, ~0.75) | synth_model (0..38, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
 - vintage_drift (0..1: per-voice Prophet/Diva organic pitch +/-10ct & filter tolerance - 0.18..0.55 adds instant analog realism!)
 - pb_range (0=+/-2st, 1=+/-7st, 2=+/-12st, 3=+/-24st, 4=+/-48st) | mpe_enabled (0/1)
 
@@ -1867,6 +1867,11 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
             rootObj->setProperty("sequence", juce::var(seqObj));
         }
     }
+    else if (bestModel != Model_Colossus55)
+    {
+        // Prevent accidental arp_on bleed on normal non-sequence patches!
+        params->setProperty("arp_on", 0);
+    }
 }
 
 juce::String GeminiClient::summarizePatchSignature(const juce::var& patchJson)
@@ -2105,6 +2110,7 @@ AuditionCritique GeminiClient::auditionAndCritiquePatch(const juce::var& patchJs
     }
 
     const int auditionModel = static_cast<int>(std::round(apvts->getRawParameterValue(ParamID::synthModel)->load()));
+    engine->ensureModelResourcesPrepared(auditionModel);
     if (auditionModel == Model_ModelV)
     {
         engine->getChimeraVocal().ensureInitialized();
@@ -2113,6 +2119,42 @@ AuditionCritique GeminiClient::auditionAndCritiquePatch(const juce::var& patchJs
         if (lyr.isNotEmpty()) engine->getChimeraVocal().setLyrics(lyr, juce::jlimit(0, 3, lg));
         if (patchJson.hasProperty("creature_idx"))
             engine->getChimeraVocal().setCreatureIndex(static_cast<int>(std::round(static_cast<double>(patchJson.getProperty("creature_idx", 0)))));
+    }
+
+    // Load optional AI 16-step sequence into audition engine so sequence patches audition accurately!
+    {
+        juce::var seqVar = patchJson.getProperty("sequence", juce::var());
+        if (!seqVar.isObject()) seqVar = patchJson.getProperty("arp", juce::var());
+        juce::var stepsVar = seqVar.isObject() ? seqVar.getProperty("steps", juce::var()) : patchJson.getProperty("steps", juce::var());
+        if (seqVar.isObject() || (stepsVar.isArray() && stepsVar.size() > 0))
+        {
+            if (auto* p = apvts->getParameter(ParamID::arpOn)) p->setValueNotifyingHost(1.0f);
+            auto setAudSeqP = [&](const char* pid, const char* key)
+            {
+                if (seqVar.isObject() && seqVar.hasProperty(key))
+                    if (auto* p = apvts->getParameter(pid))
+                        p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(static_cast<float>(static_cast<double>(seqVar.getProperty(key, 0.0))))));
+            };
+            setAudSeqP(ParamID::arpMode, "arp_mode");
+            setAudSeqP(ParamID::arpRate, "arp_rate");
+            setAudSeqP(ParamID::arpGate, "arp_gate");
+            setAudSeqP(ParamID::arpSwing, "arp_swing");
+            if (stepsVar.isArray())
+            {
+                for (int i = 0; i < std::min(ArpChordEngine::kNumSteps, stepsVar.size()); ++i)
+                {
+                    auto sv = stepsVar[i];
+                    if (!sv.isObject()) continue;
+                    ArpChordEngine::Step st;
+                    st.active         = static_cast<bool>(sv.getProperty("active", true));
+                    st.semitoneOffset = juce::jlimit(-12, 12, static_cast<int>(sv.getProperty("semi", 0)));
+                    st.velocity       = juce::jlimit(0.15f, 1.0f, static_cast<float>(static_cast<double>(sv.getProperty("vel", 0.85))));
+                    st.accent         = static_cast<bool>(sv.getProperty("accent", false));
+                    st.slide          = static_cast<bool>(sv.getProperty("slide", false));
+                    engine->getArpEngine().setStep(i, st);
+                }
+            }
+        }
     }
 
     // Also load any customLfo1..3 MSEG curves into the audition engine
@@ -2974,11 +3016,11 @@ void GeminiClient::generateVariationsAsync(const juce::String& userPrompt,
 {
     juce::String prompt =
         "Generate 4 DRAMATICALLY DIFFERENT, boutique commercial-grade Larus synth variations for this concept: \"" + userPrompt + "\".\n"
-        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..31) AND contrasting synthesis architecture:\n"
-        "- Variation 1: Classic Vintage Analog Hardware (choose best classic synth: e.g. Putney VCS3 EMS VCS 3 [synth_model=30], Colossus 55 Moog System 55 [synth_model=20], Monolith D, Oracle V, Aurelia 106, Hexa 6 Polysix [synth_model=15], Helios 8, Solstice 80, Nomad II, Acidline 303, Viper 20)\n"
-        "- Variation 2: Digital FM / Phase Distortion / Hybrid Wavetable / PCM Workstation (choose Phase Z1 Casio CZ-101 [22], Cobalt 2.2 PPG Wave 2.2 [21], Clavier II Synclavier [14], Page IIx Fairlight CMI [16], Linear 50 Roland D-50 [17], Meridian M1 Korg M1 [18], OR Larus Default [0]; NEVER use shelved synth_model 13!)\n"
-        "- Variation 3: Modern Flagship Analog/Morphing/Binaural / Deep Cinematic Atmospheric (choose Sub Station II Novation Bass Station II Swifty [synth_model=29], Brute 12 Arturia PolyBrute 12 [synth_model=27], Grand M Moog Grandmother [synth_model=26], Titan X8 Oberheim OB-X8 [synth_model=25], Hyper Twin UDO Super Gemini [synth_model=23], Clavier II / Solstice 80 / Helios 8 / Titan Xa / Model V Vocal [synth_model=11] / Larus Default Granular + FDN Hall + Shimmer)\n"
-        "- Variation 4: Experimental / Physical Modeling / Electro-Mechanical (Chroma Plane KOMA Electromagnetic Synth [synth_model=31] / Magne OM-1 Onde Magnetique Cassette & AM/FM Radio [synth_model=28] / Clav Hohner D6 Funk/Wah [synth_model=24] / Virtuoso VL1 Physical Modeling [synth_model=19] / Nomad II S&H/Sync [synth_model=12] / Patchwerk 2600 / Viper 20 / Model V / Larus Default Physical Pluck)\n"
+        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..38, never shelved 13!) AND contrasting synthesis architecture:\n"
+        "- Variation 1: Classic Vintage Analog Hardware (choose best classic synth: e.g. Nordic Lead [32], Putney VCS3 [30], Colossus 55 [20], Monolith D [6], Oracle V [1], Aurelia 106 [4], Hexa 6 [15], Helios 8 [2], Solstice 80 [3], Nomad II [12], Acidline 303 [9], Viper 20 [8])\n"
+        "- Variation 2: Digital FM / Multi-Machine / Wavemorph / Hybrid Wavetable / PCM (choose OpBox II [38], Leviathan 8 [37], Velotron D4 [34], Phase Z1 [22], Cobalt 2.2 [21], Clavier II [14], Page IIx [16], Linear 50 [17], Meridian M1 [18], OR Larus Default [0]; NEVER use shelved synth_model 13!)\n"
+        "- Variation 3: Modern Flagship Analog / Matrix Modular / Binaural / Percussive (choose Matrix II [35], Subharmonix [33], Sub Station II [29], Brute 12 [27], Grand M [26], Titan X8 [25], Hyper Twin [23], Model V Vocal [11], or Larus Default Granular + FDN Hall + Shimmer)\n"
+        "- Variation 4: Experimental / Microtonal / Physical Modeling / Tape (choose Cosmograph [36], Chroma Plane [31], Magne OM-1 [28], Clav [24], Virtuoso VL1 [19], Patchwerk 2600 [7], or Larus Default Physical Pluck)\n"
         "Return ONLY valid JSON with exact root key \"variations\": [ patchObj1, patchObj2, patchObj3, patchObj4 ], "
         "where each patchObj has {\"soundDesignPlan\", \"synth_model\", \"name\", \"description\", \"macroNames\", \"params\": {\"synth_model\": ..., ...}}!";
     generateSynthPatchAsync(prompt, {}, std::move(onStatusUpdate), std::move(onComplete));
