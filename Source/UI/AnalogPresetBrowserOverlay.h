@@ -20,7 +20,7 @@ public:
     OledPresetDisplayButton()
     {
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
-        setTooltip("Open Larus Analog Patch Vault (495 Iconic Presets across 33 Synthesizers: 5 Bass / 5 Keys / 5 Lead each)");
+        setTooltip("Open Larus Analog Patch Vault (510 Iconic Presets across 34 Synthesizers: 5 Bass / 5 Keys / 5 Lead each)");
     }
 
     std::function<void()> onClick;
@@ -886,11 +886,11 @@ private:
         synthRows.clear();
 
         // Master "All Instruments" row
-        synthRows.push_back({ false, -1, "All Instruments", "33 Synths", countMatchingForSynth(-1) });
+        synthRows.push_back({ false, -1, "All Instruments", "34 Synths", countMatchingForSynth(-1) });
 
         struct GroupDef { const char* title; std::vector<int> models; };
         const std::vector<GroupDef> groups = {
-            { "MODERN SYNTHS (6)", { Model_LarusDefault, Model_HyperTwin, Model_TitanX8, Model_GrandM, Model_Brute12, Model_SubStationII } },
+            { "MODERN SYNTHS (7)", { Model_LarusDefault, Model_HyperTwin, Model_TitanX8, Model_GrandM, Model_Brute12, Model_SubStationII, Model_MelloMicro } },
             { "ICONIC SYNTHS (22)", {
                 Model_OracleV, Model_Helios8, Model_Solstice80, Model_Aurelia106, Model_TitanXa,
                 Model_MonolithD, Model_Patchwerk2600, Model_Viper20, Model_Acidline303, Model_Pulse101,

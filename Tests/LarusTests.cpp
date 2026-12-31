@@ -220,7 +220,7 @@ int main()
         }
 
         // Verify all 213 factory presets across all 32 synthesizers!
-        check(proc->getNumPrograms() == 495, "Factory library contains all 495 iconic presets (33 synths x 15: 5 Bass / 5 Keys / 5 Lead)");
+        check(proc->getNumPrograms() == 510, "Factory library contains all 510 iconic presets (34 synths x 15: 5 Bass / 5 Keys / 5 Lead)");
         bool allPresetsClean = true;
         const auto& allFac = FactoryPresets::getAll();
         for (int p = 0; p < proc->getNumPrograms(); ++p)
@@ -4014,7 +4014,7 @@ int main()
             if (!all95Ok) std::cout << "[GATE 29e FAIL] " << preFails << "\n";
             std::cout << "[GATE 29e] All " << numPresets << " factory presets: minRMS=" << minPreRms
                       << " maxPeak=" << maxPrePk << " maxDC=" << maxPreDc << "\n";
-            check(all95Ok && numPresets == 495, "Gate 29e: All 495 factory presets pass full forensic audio audit (finite, audible, low DC, zero clips)");
+            check(all95Ok && numPresets == 510, "Gate 29e: All 510 factory presets pass full forensic audio audit (finite, audible, low DC, zero clips)");
 
             // 29f. Hardware Authenticity Feature Proof (CS-80 Ring Mod, MS-20 12dB LPF, ARP Duophonic voiceCap=2, Poly caps!)
             bool authOk = true;
@@ -4574,7 +4574,7 @@ int main()
                     "hexa_6.png", "page_iix.png", "linear_50.png", "meridian_m1.png", "virtuoso_vl1.png",
                     "colossus_55.png", "cobalt_22.png", "phase_z1.png", "hyper_twin.png", "clav.png",
                     "titan_x8.png", "grand_m.png", "brute_12.png", "magne_om1.png", "sub_station_ii.png",
-                    "putney_vcs3.png", "chroma_plane.png", "nordic_lead.png", "subharmonix.png"
+                    "putney_vcs3.png", "chroma_plane.png", "nordic_lead.png", "subharmonix.png", "velotron_d4.png"
                 };
                 juce::File docsShotsDir("d:/larus/docs/screenshots");
                 for (int m = 0; m < static_cast<int>(Model_Count); ++m)
@@ -12236,10 +12236,10 @@ int main()
                   "Hyper Twin Gate 66c: All 15 UDO Super Gemini presets, 4-Voice CPU (<6%) & Photo-Faithful 3D UI pass");
         }
 
-        // === GATE 67: 495-PRESET ICONIC 5/5/5 LIBRARY + ANALOG PATCH VAULT BROWSER UI ===
+        // === GATE 67: 510-PRESET ICONIC 5/5/5 LIBRARY + ANALOG PATCH VAULT BROWSER UI ===
         {
             const auto& all = FactoryPresets::getAll();
-            bool exact495 = (static_cast<int>(all.size()) == 495);
+            bool exact510 = (static_cast<int>(all.size()) == 510);
             bool exactPerSynth = true;
             int activeSynthsChecked = 0;
             for (int m = 0; m < static_cast<int>(Model_Count); ++m)
@@ -12270,8 +12270,8 @@ int main()
 
             std::cout << "[GATE 67a] Total=" << all.size() << " ActiveSynths=" << activeSynthsChecked
                       << " PerSynth5/5/5=" << exactPerSynth << " NoVektor7=" << noVektor7 << "\n";
-            check(exact495 && activeSynthsChecked == 33 && exactPerSynth && noVektor7,
-                  "Gate 67a: Exact 495 iconic presets (33 synths x 15: 5 Bass + 5 Keys + 5 Lead each) organized under synth names");
+            check(exact510 && activeSynthsChecked == 34 && exactPerSynth && noVektor7,
+                  "Gate 67a: Exact 510 iconic presets (34 synths x 15: 5 Bass + 5 Keys + 5 Lead each) organized under synth names");
 
             // 67b: Interactive Analog Patch Vault Browser UI (Open, Synth Filter, Bass/Keys/Lead Filter, Search, Audition & 1240x790 Snapshot!)
             auto proc = std::make_unique<LarusAudioProcessor>();
@@ -12320,8 +12320,8 @@ int main()
                         std::cout << "[GATE 67b] Vault active=" << activeSynthCount << " all=" << allCount
                                   << " bass=" << bassCount << " keys=" << keysCount << " lead=" << leadCount
                                   << " search='Superstition'=" << searchCount << " closed=" << closedOk << "\n";
-                        vaultOk = (activeSynthCount == 15) && (allCount == 495)
-                               && (bassCount == 165) && (keysCount == 165) && (leadCount == 165)
+                        vaultOk = (activeSynthCount == 15) && (allCount == 510)
+                               && (bassCount == 170) && (keysCount == 170) && (leadCount == 170)
                                && (searchCount >= 1) && snapOk && closedOk;
                     }
                 }
@@ -13782,6 +13782,309 @@ int main()
                       << " | AI=" << shAiOk << " | 4-Voice CPU=" << shCpuPct << "% | 3D Moog UI=" << shUiOk << "\n";
             check(shCnt == 15 && shPreOk && shStOk && shAiOk && shCpuPct < 5.0 && shUiOk,
                   "Subharmonix Gate 74c: All 15 Subharmonix presets, DAW state, AI routing, CPU (<5%) & 3D Moog UI pass");
+        }
+
+        // === GATE 75: MELLOTRON M4000D MICRO (MELLO MICRO) OFFICIAL SPEC & SOUND CARD 01 FORENSIC SUITE ===
+        {
+            auto proc = std::make_unique<LarusAudioProcessor>();
+            proc->prepareToPlay(48000.0, 256);
+            auto setMm = [&](const juce::String& id, float raw)
+            {
+                if (auto* p = proc->getAPVTS().getParameter(id))
+                    p->setValueNotifyingHost(p->convertTo0to1(raw));
+            };
+            auto disableFx = [&]()
+            {
+                setMm(ParamID::fxChorusOn, 0.0f); setMm(ParamID::fxDistOn, 0.0f);
+                setMm(ParamID::fxPhaserOn, 0.0f); setMm(ParamID::fxDelayOn, 0.0f);
+                setMm(ParamID::fxReverbOn, 0.0f); setMm(ParamID::fxEqOn, 0.0f);
+                setMm(ParamID::fxVhsOn, 0.0f);    setMm(ParamID::fxOttOn, 0.0f);
+                setMm(ParamID::fxShimmerOn, 0.0f); setMm(ParamID::fxPumpOn, 0.0f);
+            };
+            struct MmSt { float rms = 0.0f, peak = 0.0f, hf = 0.0f, zcr = 0.0f; bool finite = true; };
+            auto renderMm = [&](int note, int blocks, int atVal127 = 0) -> MmSt
+            {
+                proc->getEngine().reset();
+                juce::AudioBuffer<float> buf(2, 256);
+                juce::MidiBuffer onM, emp;
+                if (atVal127 > 0) onM.addEvent(juce::MidiMessage::channelPressureChange(1, atVal127), 0);
+                onM.addEvent(juce::MidiMessage::noteOn(1, note, 0.88f), 0);
+                MmSt st;
+                double sq = 0.0, sqD = 0.0;
+                float prevM = 0.0f;
+                int zc = 0;
+                for (int b = 0; b < blocks; ++b)
+                {
+                    buf.clear();
+                    proc->processBlock(buf, b == 0 ? onM : emp);
+                    const float* L = buf.getReadPointer(0);
+                    const float* R = buf.getReadPointer(1);
+                    for (int i = 0; i < 256; ++i)
+                    {
+                        if (!std::isfinite(L[i]) || !std::isfinite(R[i])) st.finite = false;
+                        st.peak = std::max(st.peak, std::max(std::abs(L[i]), std::abs(R[i])));
+                        const float m = 0.5f * (L[i] + R[i]);
+                        if ((prevM < 0.0f && m >= 0.0f) || (prevM >= 0.0f && m < 0.0f)) ++zc;
+                        sq += static_cast<double>(m) * m;
+                        const float d = m - prevM; prevM = m; sqD += static_cast<double>(d) * d;
+                    }
+                }
+                const int N = std::max(1, blocks * 256);
+                st.rms = static_cast<float>(std::sqrt(sq / N));
+                st.hf  = (st.rms > 1e-6f) ? static_cast<float>(std::sqrt(sqD / N) / st.rms) : 0.0f;
+                st.zcr = static_cast<float>(zc) / static_cast<float>(N);
+                return st;
+            };
+
+            // 75a. All 16 Sound Card 01 Master Tapes, A/B Mix Crossfade, Half-Speed/Quarter-Speed Varispeed & +/-7st PITCH!
+            bool all16TapesOk = true;
+            for (int t = 0; t < 16; ++t)
+            {
+                proc->selectSynthModel(Model_MelloMicro, true); disableFx();
+                setMm(ParamID::oscAWtPos, static_cast<float>(t) / 15.0f);
+                setMm(ParamID::oscABlend, 0.0f);
+                auto st = renderMm(60, 16);
+                if (!st.finite || st.rms < 0.01f || st.peak >= 0.99f) all16TapesOk = false;
+            }
+            proc->selectSynthModel(Model_MelloMicro, true); disableFx();
+            setMm(ParamID::oscAWtPos, 0.0f); // MkII Flute
+            setMm(ParamID::oscABlend, 0.0f);
+            setMm(ParamID::fltMode, 0.0f); // 1x Normal
+            auto spd1x = renderMm(69, 20);
+            setMm(ParamID::fltMode, 1.0f); // 1/2x Half-Speed
+            auto spdHalf = renderMm(69, 20);
+            setMm(ParamID::fltMode, 2.0f); // 1/4x Quarter-Speed
+            auto spdQtr = renderMm(69, 20);
+
+            std::cout << "[MELLO MICRO GATE 75a] All16Tapes=" << all16TapesOk
+                      << " | Speed ZCR(1x=" << spd1x.zcr << " 1/2x=" << spdHalf.zcr << " 1/4x=" << spdQtr.zcr << ")\n";
+            check(all16TapesOk && spd1x.zcr > spdHalf.zcr * 1.55f && spdHalf.zcr > spdQtr.zcr * 1.50f,
+                  "Mello Micro Gate 75a: All 16 Sound Card 01 Master Tapes & 1x/1/2x/1/4x Varispeed playback pass");
+
+            // 75b. Passive Analog TONE, Mono Aftertouch +6 dB Swell & Authentic 8-Second Non-Looping Tape End!
+            proc->selectSynthModel(Model_MelloMicro, true); disableFx();
+            setMm(ParamID::oscAWtPos, 1.0f / 15.0f); setMm(ParamID::oscABlend, 0.0f); // M400 3 Violins
+            setMm(ParamID::fltCutoff, 900.0f);
+            auto toneDark   = renderMm(60, 16);
+            setMm(ParamID::fltCutoff, 9800.0f);
+            auto toneBright = renderMm(60, 16);
+
+            proc->selectSynthModel(Model_MelloMicro, true); disableFx();
+            auto atLo = renderMm(60, 16, 0);
+            auto atHi = renderMm(60, 16, 127);
+
+            // Authentic 8-second physical tape strip stop (LOOP=OFF drops quiet after 8.1s vs LOOP=ON stays loud!)
+            auto measureTailAt8p5s = [&](bool loopOn) -> float
+            {
+                proc->selectSynthModel(Model_MelloMicro, true); disableFx();
+                setMm(ParamID::subDirect, loopOn ? 1.0f : 0.0f);
+                setMm(ParamID::fltFat, 0.0f); // Zero hiss floor so physical tape stop is crystal clear
+                proc->getEngine().reset();
+                juce::AudioBuffer<float> buf(2, 256);
+                juce::MidiBuffer onM, emp;
+                onM.addEvent(juce::MidiMessage::noteOn(1, 60, 0.88f), 0);
+                double sq = 0.0; int cnt = 0;
+                const int totalBlks = 1600; // 1600 * 256 / 48000 = 8.533 seconds!
+                for (int b = 0; b < totalBlks; ++b)
+                {
+                    buf.clear();
+                    proc->processBlock(buf, b == 0 ? onM : emp);
+                    if (b >= totalBlks - 16)
+                    {
+                        const float* L = buf.getReadPointer(0);
+                        for (int i = 0; i < 256; ++i) { sq += static_cast<double>(L[i]) * L[i]; ++cnt; }
+                    }
+                }
+                return static_cast<float>(std::sqrt(sq / std::max(1, cnt)));
+            };
+            const float tail8sOff = measureTailAt8p5s(false);
+            const float tail8sOn  = measureTailAt8p5s(true);
+
+            std::cout << "[MELLO MICRO GATE 75b] Tone HF=" << toneDark.hf << "->" << toneBright.hf
+                      << " | AT +6dB RMS=" << atLo.rms << "->" << atHi.rms
+                      << " | 8s TapeEnd(OFF=" << tail8sOff << " LOOP=" << tail8sOn << ")\n";
+            check(toneBright.hf > toneDark.hf * 1.45f && atHi.rms > atLo.rms * 1.35f
+                  && tail8sOff < 0.004f && tail8sOn > 0.04f,
+                  "Mello Micro Gate 75b: Passive Analog Tone, +6dB Mono Aftertouch Swell & 8-Second Tape End pass");
+
+            // 75c. All 15 Mello Micro Presets + DAW State Round-Trip + Gemini AI Routing + 4-Voice CPU (<5%) + 1240x790 3D UI!
+            int mmCnt = 0; bool mmPreOk = true;
+            const auto& allP = FactoryPresets::getAll();
+            for (int pi = 0; pi < static_cast<int>(allP.size()); ++pi)
+            {
+                if (allP[static_cast<size_t>(pi)].synthModel != Model_MelloMicro) continue;
+                ++mmCnt;
+                proc->loadFactoryPreset(pi);
+                auto st = renderMm(60, 20);
+                if (!st.finite || st.rms < 0.008f || st.peak >= 0.99f) mmPreOk = false;
+            }
+            bool mmStOk = false;
+            {
+                auto pA = std::make_unique<LarusAudioProcessor>();
+                pA->prepareToPlay(48000.0, 256);
+                pA->selectSynthModel(Model_MelloMicro, true);
+                setRawP(*pA, ParamID::fltMode, 1.0f); setRawP(*pA, ParamID::oscAWarpMode, 2.0f);
+                juce::MemoryBlock mb; pA->getStateInformation(mb);
+                auto pB = std::make_unique<LarusAudioProcessor>();
+                pB->prepareToPlay(48000.0, 256);
+                pB->setStateInformation(mb.getData(), static_cast<int>(mb.getSize()));
+                mmStOk = (pB->getActiveSynthModel() == Model_MelloMicro)
+                      && (static_cast<int>(std::round(pB->getAPVTS().getRawParameterValue(ParamID::fltMode)->load())) == 1)
+                      && (static_cast<int>(std::round(pB->getAPVTS().getRawParameterValue(ParamID::oscAWarpMode)->load())) == 2);
+            }
+            const bool mmAiOk = (GeminiClient::selectBestSynthModelForPrompt("Mellotron M4000D Micro Strawberry Fields flute", juce::var()) == Model_MelloMicro)
+                             && (GeminiClient::selectBestSynthModelForPrompt("Chamberlin 3 violins half-speed tape choir", juce::var()) == Model_MelloMicro);
+
+            // 4-Voice CPU Benchmark (< 5.0% of real-time)
+            proc->loadFactoryPreset(findPresetIdx(Model_MelloMicro, 7)); // Rev Organ & M300 Strings (official Micro photo preset!)
+            proc->prepareToPlay(48000.0, 128);
+            juce::AudioBuffer<float> cbuf(2, 128);
+            auto t0 = std::chrono::steady_clock::now();
+            juce::MidiBuffer chM, empM;
+            for (int n : { 48, 55, 60, 64 }) chM.addEvent(juce::MidiMessage::noteOn(1, n, 0.85f), 0);
+            for (int b = 0; b < 375; ++b) { cbuf.clear(); proc->processBlock(cbuf, b == 0 ? chM : empM); }
+            const double mmCpuPct = (std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 1.0) * 100.0;
+
+            bool mmUiOk = false;
+            {
+                proc->loadFactoryPreset(findPresetIdx(Model_MelloMicro, 7)); // Rev Organ & M300 Strings (official photo!)
+                proc->getEngine().reset();
+                juce::AudioBuffer<float> zbuf(2, 256); zbuf.clear(); juce::MidiBuffer zmidi;
+                proc->processBlock(zbuf, zmidi); // Clear live keybed mask for crisp unpressed ivory/ebony doc screenshot
+                std::unique_ptr<juce::AudioProcessorEditor> ed(proc->createEditor());
+                if (ed)
+                {
+                    ed->setSize(1240, 790);
+                    if (auto* led = dynamic_cast<LarusAudioProcessorEditor*>(ed.get()))
+                        led->syncActiveSynthView(true);
+                    ed->resized();
+                    auto snap = ed->createComponentSnapshot(ed->getLocalBounds());
+                    mmUiOk = snap.isValid() && snap.getWidth() == 1240 && snap.getHeight() == 790;
+                    juce::File outPng("d:/larus/docs/screenshots/velotron_d4.png");
+                    if (auto st = std::unique_ptr<juce::FileOutputStream>(outPng.createOutputStream()))
+                    {
+                        st->setPosition(0); st->truncate();
+                        juce::PNGImageFormat fmt;
+                        fmt.writeImageToStream(snap, *st);
+                    }
+                }
+            }
+            std::cout << "[MELLO MICRO GATE 75c] Presets=" << mmCnt << " ok=" << mmPreOk << " | State=" << mmStOk
+                      << " | AI=" << mmAiOk << " | 4-Voice CPU=" << mmCpuPct << "% | 3D Micro UI=" << mmUiOk << "\n";
+            check(mmCnt == 15 && mmPreOk && mmStOk && mmAiOk && mmCpuPct < 5.0 && mmUiOk,
+                  "Mello Micro Gate 75c: All 15 Mello Micro presets, DAW state, AI routing, CPU (<5%) & 3D Micro UI pass");
+        }
+
+        // === GATE 76: GEMINI API HTTP 400 & RETRY USE-AFTER-FREE CRASH FORENSIC REGRESSION ===
+        {
+            // 76a. Multi-Attempt sysInstVar Retention (prevents Ableton 0xC0000005 __RTDynamicCast crash on attempt >= 1!)
+            auto* sp = new juce::DynamicObject();
+            sp->setProperty("text", GeminiClient::buildFocusedSystemPrompt(Model_MelloMicro, false));
+            juce::Array<juce::var> sps; sps.add(juce::var(sp));
+            auto* si = new juce::DynamicObject();
+            si->setProperty("parts", sps);
+            const juce::var sysInstVar(si);
+
+            auto* up = new juce::DynamicObject();
+            up->setProperty("text", "Warm Mellotron 3 violins half-speed tape pad");
+            juce::Array<juce::var> ups; ups.add(juce::var(up));
+            auto* co = new juce::DynamicObject();
+            co->setProperty("role", "user");
+            co->setProperty("parts", ups);
+            juce::Array<juce::var> contentsArr; contentsArr.add(juce::var(co));
+
+            const std::vector<juce::String> testModels = {
+                "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest",
+                "gemini-3-flash-preview", "gemini-4-helium", "gemini-2.5-flash-lite"
+            };
+            bool allRetriesValid = true;
+            for (int r = 0; r < 12; ++r)
+            {
+                const auto& m = testModels[static_cast<size_t>(r) % testModels.size()];
+                const bool wantThink = (r % 2 == 0);
+                juce::String payload = GeminiClient::buildGenerateRequestJson(sysInstVar, contentsArr, m, 0.68, 0.94, wantThink);
+                juce::var parsed = juce::JSON::parse(payload);
+                if (!parsed.isObject()) { allRetriesValid = false; break; }
+                auto sys = parsed.getProperty("system_instruction", juce::var());
+                auto parts = sys.getProperty("parts", juce::var());
+                if (!parts.isArray() || parts.size() != 1 || parts[0].getProperty("text", "").toString().length() < 100)
+                {
+                    allRetriesValid = false;
+                    break;
+                }
+                auto gc = parsed.getProperty("generationConfig", juce::var());
+                const bool hasThink = gc.isObject() && gc.getDynamicObject()->hasProperty("thinkingConfig");
+                const bool expectThink = wantThink && !m.endsWith("-latest") && !m.contains("2.5");
+                if (hasThink != expectThink)
+                {
+                    allRetriesValid = false;
+                    break;
+                }
+            }
+
+            // 76b. Incompatible Model Filtering (transcribe/omni/argon/customtools/gemma/lyria/antigravity) + HTTP 400 Handling
+            const juce::String liveCatalogMock = R"({
+              "models": [
+                { "name": "models/gemini-3.5-flash-lite", "displayName": "3.5 FL", "supportedGenerationMethods": ["generateContent"] },
+                { "name": "models/gemini-3.1-flash-lite", "displayName": "3.1 FL", "supportedGenerationMethods": ["generateContent"] },
+                { "name": "models/gemini-3.5-transcribe", "displayName": "Transcribe", "supportedGenerationMethods": ["generateContent"] },
+                { "name": "models/gemini-transcribe-1", "displayName": "Transcribe 1", "supportedGenerationMethods": ["generateContent"] },
+                { "name": "models/gemini-omni-1.2-flash", "displayName": "Omni", "supportedGenerationMethods": ["generateContent"] },
+                { "name": "models/gemini-4-argon", "displayName": "Argon", "supportedGenerationMethods": ["generateContent"] },
+                { "name": "models/gemini-3.1-pro-preview-customtools", "displayName": "CustomTools", "supportedGenerationMethods": ["generateContent"] },
+                { "name": "models/gemma-4-31b-it", "displayName": "Gemma", "supportedGenerationMethods": ["generateContent"] },
+                { "name": "models/lyria-4", "displayName": "Lyria", "supportedGenerationMethods": ["generateContent"] },
+                { "name": "models/antigravity-preview-latest", "displayName": "AG", "supportedGenerationMethods": ["generateContent"] }
+              ]
+            })";
+            auto filtered = GeminiClient::parseAndRankModels(liveCatalogMock);
+            const bool filterOk = (filtered.size() == 2)
+                               && (filtered[0].id == "gemini-3.5-flash-lite")
+                               && (filtered[1].id == "gemini-3.1-flash-lite")
+                               && GeminiClient::isExcludedModelId("gemini-3.5-transcribe")
+                               && GeminiClient::isExcludedModelId("gemini-omni-1.2-flash")
+                               && GeminiClient::isExcludedModelId("gemini-4-argon");
+
+            const juce::String err400Model = R"({"error":{"code":400,"message":"Developer instruction is not enabled for this model","status":"INVALID_ARGUMENT"}})";
+            const juce::String err400Key   = R"({"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}})";
+            const bool errLogicOk = GeminiClient::isOverloadOrFallbackError(400, err400Model, "")
+                                 && !GeminiClient::isOverloadOrFallbackError(400, err400Key, "")
+                                 && GeminiClient::extractApiErrorMessage(err400Model).contains("Developer instruction is not enabled");
+
+            // 76c. Zero Non-ASCII / C1-Control Mojibake across buildSystemPrompt() & all 35 buildFocusedSystemPrompt() models!
+            auto hasControlOrMojibake = [](const juce::String& s) -> bool
+            {
+                for (auto ptr = s.getCharPointer(); !ptr.isEmpty(); ++ptr)
+                {
+                    const juce::juce_wchar ch = *ptr;
+                    if (ch >= 0x80 && ch <= 0x9F) return true;
+                }
+                return false;
+            };
+            bool promptsClean = !hasControlOrMojibake(GeminiClient::buildSystemPrompt());
+            for (int sm = 0; sm < static_cast<int>(Model_Count); ++sm)
+            {
+                if (hasControlOrMojibake(GeminiClient::buildFocusedSystemPrompt(sm, false)))
+                {
+                    promptsClean = false;
+                    break;
+                }
+            }
+
+            // 76d. Rapid GeminiClient create/destroy lifecycle safety (0 use-after-free crashes)
+            bool lifecycleOk = true;
+            for (int i = 0; i < 5; ++i)
+            {
+                auto cli = std::make_unique<GeminiClient>();
+                cli->setSelectedModel("gemini-3.5-flash-lite");
+                if (cli->getSelectedModel() != "gemini-3.5-flash-lite") lifecycleOk = false;
+            }
+
+            std::cout << "[GEMINI GATE 76] Retries12=" << allRetriesValid << " | Filter=" << filterOk
+                      << " | Err400=" << errLogicOk << " | PromptsClean=" << promptsClean
+                      << " | Lifecycle=" << lifecycleOk << "\n";
+            check(allRetriesValid && filterOk && errLogicOk && promptsClean && lifecycleOk,
+                  "Gemini Gate 76: Multi-attempt sysInstVar safety, incompatible model filtering, HTTP 400 fallback & clean UTF-8 pass");
         }
 
     }

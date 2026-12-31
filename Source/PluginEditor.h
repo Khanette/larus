@@ -117,6 +117,7 @@ private:
     void handleAiArpGenerate(const juce::String& prompt);
     void refreshModelDropdown(const std::vector<GeminiModelInfo>& models, const juce::String& activeModel);
     void setAiStatus(const juce::String& msg, juce::Colour col);
+    void setAiBusy(bool busy);
 
     LarusAudioProcessor& audioProcessor;
     SynthwaveLookAndFeel lookAndFeel;
@@ -170,6 +171,7 @@ private:
     juce::String activeModelId;
     bool updatingModelBox = false;
     bool updatingSynthModelBox = false;
+    bool aiRequestInFlight = false;
     int displayedSynthModel = -1;
     LarusThemeId userSelectedTheme = LarusThemeId::ObsidianDark;
 

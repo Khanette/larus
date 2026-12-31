@@ -1461,6 +1461,149 @@ inline void appendPart4(std::vector<PresetData>& list)
             {"sub_direct", 0.0f}, {"flt2_on", 0.0f}, {"flt2_mode", 5.0f},
             {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.24f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.22f}
         });
+
+    // =========================================================================
+    // 34. MELLO MICRO (Mellotron M4000D Micro — Dual-Bank Master-Tape Keyboard!)
+    //     Official Sound Card 01 (16 Iconic Mellotron MkI/MkII/M300/M400 & Chamberlin Tapes!)
+    //     5 Bass + 5 Keys + 5 Lead
+    // =========================================================================
+    // --- BASS (5) ---
+    pushPreset(list, Model_MelloMicro, "Bass", "M400 Deep Cello Bass",
+        "Deep woody M400 Cello blended with M300 Strings B Low (-1 oct LOW) through warm 1963 MkII tube preamp!",
+        { "TONE", "A/B MIX", "FLUTTER", "AGE" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 3.0f / 15.0f}, {"oscb_wt_pos", 4.0f / 15.0f}, {"osca_blend", 0.35f},
+            {"osca_oct", -1.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.88f}, {"flt_cutoff", 3200.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 1.0f}, {"flt_drive", 0.26f}, {"flt_fat", 0.30f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.018f}, {"env1_decay", 0.50f}, {"env1_sustain", 0.96f}, {"env1_release", 0.24f}
+        });
+    pushPreset(list, Model_MelloMicro, "Bass", "Half-Speed Strings Sub",
+        "Haunting M4000D Half-Speed (1/2x varispeed!) M300 Strings B Low + M400 Cello cinematic dark tape sub-bass!",
+        { "TONE", "SPEED", "FLUTTER", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 4.0f / 15.0f}, {"oscb_wt_pos", 3.0f / 15.0f}, {"osca_blend", 0.40f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.90f}, {"flt_cutoff", 2600.0f},
+            {"flt_mode", 1.0f}, {"osca_warp_mode", 1.0f}, {"flt_drive", 0.36f}, {"flt_fat", 0.42f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.025f}, {"env1_decay", 0.55f}, {"env1_sustain", 0.96f}, {"env1_release", 0.28f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.18f}
+        });
+    pushPreset(list, Model_MelloMicro, "Bass", "Chamberlin Bowed Bass",
+        "Dusty 1950s Harry Chamberlin M-Series Cello + M400 2 Brass through lo-fi Chamberlin magnetic tape head!",
+        { "TONE", "A/B MIX", "AGE", "FLUTTER" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 15.0f / 15.0f}, {"oscb_wt_pos", 9.0f / 15.0f}, {"osca_blend", 0.28f},
+            {"osca_oct", -1.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.88f}, {"flt_cutoff", 2900.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 2.0f}, {"flt_drive", 0.38f}, {"flt_fat", 0.52f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.016f}, {"env1_decay", 0.50f}, {"env1_sustain", 0.95f}, {"env1_release", 0.22f}
+        });
+    pushPreset(list, Model_MelloMicro, "Bass", "Cathedral Pedal Organ",
+        "Monumental M400 Pipe Organ + M400 Cello in LOW octave delivering rich 16-foot church pedal tape bass!",
+        { "TONE", "A/B MIX", "AGE", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 11.0f / 15.0f}, {"oscb_wt_pos", 3.0f / 15.0f}, {"osca_blend", 0.32f},
+            {"osca_oct", -1.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.86f}, {"flt_cutoff", 4200.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 0.0f}, {"flt_drive", 0.18f}, {"flt_fat", 0.24f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.015f}, {"env1_decay", 0.45f}, {"env1_sustain", 0.96f}, {"env1_release", 0.28f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.24f}
+        });
+    pushPreset(list, Model_MelloMicro, "Bass", "MkII Half-Speed Brass",
+        "Brooding Half-Speed (1/2x) 1963 MkII Brass + M400 2 Brass tape horn bass with warm vintage grit!",
+        { "TONE", "A/B MIX", "FLUTTER", "AGE" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 8.0f / 15.0f}, {"oscb_wt_pos", 9.0f / 15.0f}, {"osca_blend", 0.45f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.86f}, {"flt_cutoff", 3100.0f},
+            {"flt_mode", 1.0f}, {"osca_warp_mode", 1.0f}, {"flt_drive", 0.32f}, {"flt_fat", 0.38f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.012f}, {"env1_decay", 0.48f}, {"env1_sustain", 0.95f}, {"env1_release", 0.22f}
+        });
+
+    // --- KEYS (5) ---
+    pushPreset(list, Model_MelloMicro, "Keys", "M400 3 Violins Classic",
+        "THE legendary prog-rock Mellotron sound: M400 3 Violins blended with M400 16 Violins & silky hall reverb!",
+        { "A/B MIX", "TONE", "FLUTTER", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 1.0f / 15.0f}, {"oscb_wt_pos", 5.0f / 15.0f}, {"osca_blend", 0.30f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.86f}, {"flt_cutoff", 6400.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 0.0f}, {"flt_drive", 0.28f}, {"flt_fat", 0.26f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.032f}, {"env1_decay", 0.55f}, {"env1_sustain", 0.96f}, {"env1_release", 0.34f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.28f}
+        });
+    pushPreset(list, Model_MelloMicro, "Keys", "8 Voice Prog Choir",
+        "Iconic M400 8 Voice Choir layered with M400 4V Female Choir for haunting 1970s symphonic tape vocals!",
+        { "A/B MIX", "TONE", "FLUTTER", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 2.0f / 15.0f}, {"oscb_wt_pos", 6.0f / 15.0f}, {"osca_blend", 0.36f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.86f}, {"flt_cutoff", 5600.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 0.0f}, {"flt_drive", 0.30f}, {"flt_fat", 0.28f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.045f}, {"env1_decay", 0.60f}, {"env1_sustain", 0.96f}, {"env1_release", 0.38f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.32f}
+        });
+    pushPreset(list, Model_MelloMicro, "Keys", "Rev Organ & M300 Strings",
+        "Official M4000D Micro signature dual-TFT pairing: Bank A MkI Rev Organ Loop + Bank B M300 Strings B Low!",
+        { "A/B MIX", "TONE", "FLUTTER", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 10.0f / 15.0f}, {"oscb_wt_pos", 4.0f / 15.0f}, {"osca_blend", 0.50f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.86f}, {"flt_cutoff", 5800.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 1.0f}, {"flt_drive", 0.24f}, {"flt_fat", 0.28f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.016f}, {"env1_decay", 0.50f}, {"env1_sustain", 0.96f}, {"env1_release", 0.30f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.26f}
+        });
+    pushPreset(list, Model_MelloMicro, "Keys", "M400 '66 Celeste & Boys",
+        "Magical music-box nostalgia pairing delicate M400 '66 Celeste chime with ethereal M400 Boys Choir!",
+        { "A/B MIX", "TONE", "DELAY", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 12.0f / 15.0f}, {"oscb_wt_pos", 7.0f / 15.0f}, {"osca_blend", 0.44f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.88f}, {"flt_cutoff", 7600.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 0.0f}, {"flt_drive", 0.22f}, {"flt_fat", 0.22f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.006f}, {"env1_decay", 0.70f}, {"env1_sustain", 0.85f}, {"env1_release", 0.36f},
+            {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.20f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.30f}
+        });
+    pushPreset(list, Model_MelloMicro, "Keys", "Half-Speed Ghost Choir",
+        "Dreamy Radiohead/Boards-of-Canada Half-Speed (1/2x) 8 Voice Choir + 3 Violins w/ rich capstan flutter & age!",
+        { "FLUTTER", "AGE", "TONE", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 2.0f / 15.0f}, {"oscb_wt_pos", 1.0f / 15.0f}, {"osca_blend", 0.42f},
+            {"osca_oct", 1.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.88f}, {"flt_cutoff", 4200.0f},
+            {"flt_mode", 1.0f}, {"osca_warp_mode", 2.0f}, {"flt_drive", 0.56f}, {"flt_fat", 0.54f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.065f}, {"env1_decay", 0.65f}, {"env1_sustain", 0.96f}, {"env1_release", 0.42f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.20f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.34f}
+        });
+
+    // --- LEAD (5) ---
+    pushPreset(list, Model_MelloMicro, "Lead", "Strawberry MkII Flute",
+        "The immortal 1967 MkII Flute lead with breathy chiff attack, 5.3 Hz tape vibrato & warm British tube preamp!",
+        { "TONE", "FLUTTER", "PITCH", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 0.0f}, {"oscb_wt_pos", 14.0f / 15.0f}, {"osca_blend", 0.14f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.88f}, {"flt_cutoff", 6200.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 1.0f}, {"flt_drive", 0.32f}, {"flt_fat", 0.30f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.012f}, {"env1_decay", 0.48f}, {"env1_sustain", 0.96f}, {"env1_release", 0.24f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.24f}
+        });
+    pushPreset(list, Model_MelloMicro, "Lead", "Chamberlin 500 Solo Flute",
+        "Intimate 1950s Harry Chamberlin Music Master 500 wooden flute soaked in lo-fi magnetic tape warmth & hiss!",
+        { "TONE", "AGE", "FLUTTER", "DELAY" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 14.0f / 15.0f}, {"oscb_wt_pos", 0.0f}, {"osca_blend", 0.12f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.88f}, {"flt_cutoff", 4800.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 2.0f}, {"flt_drive", 0.44f}, {"flt_fat", 0.56f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.014f}, {"env1_decay", 0.50f}, {"env1_sustain", 0.95f}, {"env1_release", 0.26f},
+            {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.22f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.24f}
+        });
+    pushPreset(list, Model_MelloMicro, "Lead", "MkII Big-Band Brass Lead",
+        "Punchy 1963 British MkII Brass + M400 2 Brass tape horn lead with raw analog tape saturation!",
+        { "TONE", "A/B MIX", "AGE", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 8.0f / 15.0f}, {"oscb_wt_pos", 9.0f / 15.0f}, {"osca_blend", 0.25f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.86f}, {"flt_cutoff", 6800.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 1.0f}, {"flt_drive", 0.24f}, {"flt_fat", 0.34f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.010f}, {"env1_decay", 0.46f}, {"env1_sustain", 0.95f}, {"env1_release", 0.22f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.22f}
+        });
+    pushPreset(list, Model_MelloMicro, "Lead", "M400 Motor Vibes Solo",
+        "Warm M400 Vibraphone with authentic 5.7 Hz motor tremolo gently kissed by MkII Flute air shimmer!",
+        { "A/B MIX", "TONE", "DELAY", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 13.0f / 15.0f}, {"oscb_wt_pos", 0.0f}, {"osca_blend", 0.22f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.88f}, {"flt_cutoff", 6500.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 0.0f}, {"flt_drive", 0.22f}, {"flt_fat", 0.24f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.005f}, {"env1_decay", 0.75f}, {"env1_sustain", 0.86f}, {"env1_release", 0.32f},
+            {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.22f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.26f}
+        });
+    pushPreset(list, Model_MelloMicro, "Lead", "Crimson Cello & Flute",
+        "Iconic 1970s progressive rock lead crossfading MkII Flute (Bank A) with gritty M400 Cello (Bank B)!",
+        { "A/B MIX", "TONE", "FLUTTER", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt_pos", 0.0f}, {"oscb_wt_pos", 3.0f / 15.0f}, {"osca_blend", 0.46f},
+            {"osca_oct", 0.0f}, {"mod1_amt", 0.0f}, {"sub_level", 0.86f}, {"flt_cutoff", 5400.0f},
+            {"flt_mode", 0.0f}, {"osca_warp_mode", 1.0f}, {"flt_drive", 0.34f}, {"flt_fat", 0.34f}, {"sub_direct", 1.0f},
+            {"env1_attack", 0.018f}, {"env1_decay", 0.52f}, {"env1_sustain", 0.96f}, {"env1_release", 0.30f},
+            {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.18f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.28f}
+        });
 }
 
 } // namespace larus::preset_bank

@@ -26,7 +26,7 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
         {
             if (i == Model_Vektor7) continue; // Yamaha DX7 DSP temporarily shelved for full ground-up rewrite (UI preserved intact!)
             const int itemId = i + 1; // 1-based JUCE ComboBox ID = SynthModelId + 1
-            if (i == Model_LarusDefault || i == Model_HyperTwin || i == Model_TitanX8 || i == Model_GrandM || i == Model_Brute12 || i == Model_SubStationII)
+            if (i == Model_LarusDefault || i == Model_HyperTwin || i == Model_TitanX8 || i == Model_GrandM || i == Model_Brute12 || i == Model_SubStationII || i == Model_MelloMicro)
                 modernMenu.addItem(itemId, names[i]);
             else if (i == Model_ModelV)
                 vocalMenu.addItem(itemId, names[i]);
@@ -47,7 +47,7 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
         rootMenu->addSubMenu("Experimental Synths",      experimentalMenu);
         rootMenu->addSubMenu("Percussive Synths",        percussiveMenu);
     }
-    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 34 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental / Percussive - or let Gemini AI auto-pick!)");
+    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 35 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental / Percussive - or let Gemini AI auto-pick!)");
     synthModelBox.onChange = [this]()
     {
         if (updatingSynthModelBox) return;
@@ -778,8 +778,25 @@ void LarusAudioProcessorEditor::handleApiKeyConnect(const juce::String& newKey)
     });
 }
 
+void LarusAudioProcessorEditor::setAiBusy(bool busy)
+{
+    aiRequestInFlight = busy;
+    quickGenBtn.setEnabled(!busy);
+    quickEvolveBtn.setEnabled(!busy);
+    for (auto& chip : polishChipBtns)
+        chip.setEnabled(!busy);
+    if (aiPage)
+        aiPage->setBusy(busy);
+}
+
 void LarusAudioProcessorEditor::handleAiGenerate(const juce::String& prompt, bool evolveMode)
 {
+    if (aiRequestInFlight)
+    {
+        setAiStatus("AI request already in progress - please wait...", LarusColors::amber);
+        return;
+    }
+
     auto& client = audioProcessor.getGeminiClient();
     if (client.getApiKey().isEmpty())
     {
@@ -789,9 +806,8 @@ void LarusAudioProcessorEditor::handleAiGenerate(const juce::String& prompt, boo
     }
 
     quickPromptEdit.setText(prompt, false);
-    quickGenBtn.setEnabled(false);
-    quickEvolveBtn.setEnabled(false);
-    if (aiPage) { aiPage->setBusy(true); aiPage->appendLog((evolveMode ? "[EVOLVE] " : "[DESIGN] ") + prompt); }
+    setAiBusy(true);
+    if (aiPage) aiPage->appendLog((evolveMode ? "[EVOLVE] " : "[DESIGN] ") + prompt);
 
     juce::String currentState = evolveMode ? audioProcessor.exportCurrentPatchJson() : juce::String();
     juce::Component::SafePointer<LarusAudioProcessorEditor> safeThis(this);
@@ -809,9 +825,7 @@ void LarusAudioProcessorEditor::handleAiGenerate(const juce::String& prompt, boo
         [safeThis, evolveMode](const GeminiGenerateResult& res)
         {
             if (!safeThis) return;
-            safeThis->quickGenBtn.setEnabled(true);
-            safeThis->quickEvolveBtn.setEnabled(true);
-            if (safeThis->aiPage) safeThis->aiPage->setBusy(false);
+            safeThis->setAiBusy(false);
 
             auto latestModels = safeThis->audioProcessor.getGeminiClient().getAvailableModels();
             if (!latestModels.empty())
@@ -854,9 +868,15 @@ void LarusAudioProcessorEditor::handleAiGenerate(const juce::String& prompt, boo
 
 void LarusAudioProcessorEditor::handleAi4Variations(const juce::String& prompt)
 {
+    if (aiRequestInFlight)
+    {
+        setAiStatus("AI request already in progress - please wait...", LarusColors::amber);
+        return;
+    }
     auto& client = audioProcessor.getGeminiClient();
     if (client.getApiKey().isEmpty()) { setAiStatus("Please enter your Gemini API key first.", LarusColors::amber); return; }
-    if (aiPage) { aiPage->setBusy(true); aiPage->appendLog("[4x VARIATIONS] " + prompt); }
+    setAiBusy(true);
+    if (aiPage) aiPage->appendLog("[4x VARIATIONS] " + prompt);
 
     juce::Component::SafePointer<LarusAudioProcessorEditor> safeThis(this);
     client.generateVariationsAsync(
@@ -865,7 +885,7 @@ void LarusAudioProcessorEditor::handleAi4Variations(const juce::String& prompt)
         [safeThis, prompt](const GeminiGenerateResult& res)
         {
             if (!safeThis) return;
-            if (safeThis->aiPage) safeThis->aiPage->setBusy(false);
+            safeThis->setAiBusy(false);
             if (res.success && res.parsedJson.isObject())
             {
                 auto varsArr = res.parsedJson.getProperty("variations", juce::var());
@@ -908,6 +928,11 @@ void LarusAudioProcessorEditor::handleAi4Variations(const juce::String& prompt)
 
 void LarusAudioProcessorEditor::handleAudioToSynth(const juce::File& audioFile, const juce::String& hint)
 {
+    if (aiRequestInFlight)
+    {
+        setAiStatus("AI request already in progress - please wait...", LarusColors::amber);
+        return;
+    }
     auto& client = audioProcessor.getGeminiClient();
     if (client.getApiKey().isEmpty())
     {
@@ -917,10 +942,10 @@ void LarusAudioProcessorEditor::handleAudioToSynth(const juce::File& audioFile, 
         return;
     }
     setAiStatus("Analyzing dropped audio: " + audioFile.getFileName() + "...", LarusColors::amber);
+    setAiBusy(true);
     if (aiPage)
     {
         aiPage->setLastDroppedAudioName(audioFile.getFileName());
-        aiPage->setBusy(true);
         aiPage->appendLog("[AUDIO-TO-SYNTH] " + audioFile.getFileName());
     }
 
@@ -936,7 +961,7 @@ void LarusAudioProcessorEditor::handleAudioToSynth(const juce::File& audioFile, 
         [safeThis](const GeminiGenerateResult& res)
         {
             if (!safeThis) return;
-            if (safeThis->aiPage) safeThis->aiPage->setBusy(false);
+            safeThis->setAiBusy(false);
             if (res.success)
             {
                 juce::String nm, ds;
@@ -961,8 +986,14 @@ void LarusAudioProcessorEditor::handleAudioToSynth(const juce::File& audioFile, 
 
 void LarusAudioProcessorEditor::handleAiArpGenerate(const juce::String& prompt)
 {
+    if (aiRequestInFlight)
+    {
+        setAiStatus("AI request already in progress - please wait...", LarusColors::amber);
+        return;
+    }
     auto& client = audioProcessor.getGeminiClient();
     if (client.getApiKey().isEmpty()) { setAiStatus("Please enter your Gemini API key first.", LarusColors::amber); return; }
+    setAiBusy(true);
     setAiStatus("Generating AI 16-step arpeggio...", LarusColors::cyan);
 
     juce::Component::SafePointer<LarusAudioProcessorEditor> safeThis(this);
@@ -972,6 +1003,7 @@ void LarusAudioProcessorEditor::handleAiArpGenerate(const juce::String& prompt)
         [safeThis](const GeminiGenerateResult& res)
         {
             if (!safeThis) return;
+            safeThis->setAiBusy(false);
             if (res.success)
             {
                 juce::String patName;

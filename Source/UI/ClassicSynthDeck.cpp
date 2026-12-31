@@ -7095,6 +7095,89 @@ void ClassicSynthDeck::rebuildControlsForModel()
             break;
         }
 
+        case Model_MelloMicro: // Velotron D4 (VT-4000 Micro — Full-Width White & Brushed Silver Dual-TFT Master-Tape Module!)
+        {
+            const juce::Colour mmBlk(0xFF1A1C20);
+            const juce::Colour mmDarkBtn(0xFF282C34);
+            const juce::Colour mmCyan(0xFF38B6F0);
+            const juce::Colour mmAmb(0xFFFFB830);
+            const juce::Colour mmWht(0xFFF4F6FA);
+
+            auto addMmKnob = [&](const juce::String& pid, const char* lbl, float rx, float ry, float rw, float rh,
+                                 St knobSt)
+            {
+                addCtrl(pid, lbl, knobSt, mmBlk, rx, ry, rw, rh);
+                if (!controls.empty()) controls.back().ctrl->setLabelColour(mmBlk);
+            };
+            auto addMmBtn = [&](const char* lbl, juce::Colour ledCol, float rx, float ry, float rw, float rh,
+                                std::function<bool()> getSt, std::function<void()> onTap)
+            {
+                addSwitch(lbl, Sw::ProphetButton, mmDarkBtn, ledCol, rx, ry, rw, rh, std::move(getSt), std::move(onTap));
+                if (!switches.empty()) switches.back().sw->setLabelColour(mmBlk);
+            };
+
+            // =========================================================================
+            // TOP WHITE BEZEL STUDIO SPACE FX BUTTONS (RIGHT CORNER)
+            // =========================================================================
+            addMmBtn("CHR", mmAmb, 0.818f, 0.032f, 0.048f, 0.076f,
+                [this]() { return getParamRaw(ParamID::fxChorusOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxChorusOn, getParamRaw(ParamID::fxChorusOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addMmBtn("DLY", mmAmb, 0.872f, 0.032f, 0.048f, 0.076f,
+                [this]() { return getParamRaw(ParamID::fxDelayOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxDelayOn, getParamRaw(ParamID::fxDelayOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+            addMmBtn("REV", mmAmb, 0.926f, 0.032f, 0.048f, 0.076f,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+
+            // =========================================================================
+            // LEFT-CENTER MAIN CONTROL DECK (DUAL TFT + SELECT A/B + LOW/HIGH + VOL/TONE/MIX/PITCH)
+            // =========================================================================
+            addMmKnob(ParamID::oscAWtPos, "SELECT A", 0.068f, 0.480f, 0.115f, 0.195f, St::KnobProphetBlack);
+            addSwitch("LOW/HIGH", Sw::ToggleMetal, mmWht, mmCyan, 0.312f, 0.548f, 0.086f, 0.112f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAOct))) >= 0; },
+                [this]() {
+                    const int cur = static_cast<int>(std::round(getParamRaw(ParamID::oscAOct)));
+                    const int nxt = (cur < 0) ? 0 : ((cur == 0) ? 1 : -1);
+                    setParamRaw(ParamID::oscAOct, static_cast<float>(nxt));
+                    repaint();
+                });
+            if (!switches.empty()) switches.back().sw->setLabelColour(mmBlk);
+            addMmKnob(ParamID::oscBWtPos, "SELECT B", 0.525f, 0.480f, 0.115f, 0.195f, St::KnobProphetBlack);
+
+            // Bottom Performance Row: VOLUME | TONE | A/MIX/B | PITCH (- | +)
+            addMmKnob(ParamID::subLevel,  "VOLUME", 0.055f, 0.742f, 0.118f, 0.195f, St::KnobProphetBlack);
+            addMmKnob(ParamID::fltCutoff, "TONE",   0.215f, 0.742f, 0.118f, 0.195f, St::KnobProphetBlack);
+            addMmKnob(ParamID::oscABlend, "MIX",    0.375f, 0.742f, 0.118f, 0.195f, St::KnobKorgPointed);
+            addMmKnob(ParamID::modAmt(1), "PITCH",  0.542f, 0.742f, 0.118f, 0.195f, St::KnobProphetBlack);
+
+            // =========================================================================
+            // RIGHT TAPE TRANSPORT & CHARACTER BAY (NO REDUNDANT KEYBED!)
+            // =========================================================================
+            addMmBtn("SPD:1x", mmCyan, 0.716f, 0.320f, 0.074f, 0.098f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) > 0; },
+                [this]() {
+                    const int n = (static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) + 1) % 3;
+                    setParamRaw(ParamID::fltMode, static_cast<float>(n));
+                    repaint();
+                });
+            addMmBtn("M400", mmAmb, 0.796f, 0.320f, 0.074f, 0.098f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) > 0; },
+                [this]() {
+                    const int n = (static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))) + 1) % 3;
+                    setParamRaw(ParamID::oscAWarpMode, static_cast<float>(n));
+                    repaint();
+                });
+            addMmBtn("LOOP", mmCyan, 0.876f, 0.320f, 0.074f, 0.098f,
+                [this]() { return getParamRaw(ParamID::subDirect) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::subDirect, getParamRaw(ParamID::subDirect) < 0.5f ? 1.0f : 0.0f); repaint(); });
+
+            addMmKnob(ParamID::fltDrive,     "FLUTTER",  0.722f, 0.480f, 0.105f, 0.195f, St::KnobProphetBlack);
+            addMmKnob(ParamID::fltFat,       "TAPE AGE", 0.840f, 0.480f, 0.105f, 0.195f, St::KnobProphetBlack);
+            addMmKnob(ParamID::envAttack(1), "ATTACK",   0.722f, 0.742f, 0.105f, 0.195f, St::KnobProphetBlack);
+            addMmKnob(ParamID::envRelease(1),"RELEASE",  0.840f, 0.742f, 0.105f, 0.195f, St::KnobProphetBlack);
+            break;
+        }
+
     }
 }
 
@@ -10022,6 +10105,124 @@ void ClassicSynthDeck::rebuildFaceplateCache()
         return;
     }
 
+    // === DEDICATED VELOTRON D4 (VT-4000 MICRO) FULL-WIDTH WHITE & BRUSHED-SILVER MODULE (Model_MelloMicro) ===
+    if (currentModel == Model_MelloMicro)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+
+        // 1. Matte Satin White Swedish Sheet-Metal Housing
+        juce::ColourGradient bodyG(juce::Colour(0xFFF6F6F2), 0.0f, 0.0f,
+                                   juce::Colour(0xFFE5E5DF), 0.0f, fh, false);
+        g.setGradientFill(bodyG);
+        g.fillAll();
+
+        // 2. Full-Width Raised/Beveled White Rear Top Bezel (Authentic Desktop Module Top Lip!)
+        auto topBezel = juce::Rectangle<float>(0.012f * fw, 0.014f * fh, 0.976f * fw, 0.114f * fh);
+        juce::ColourGradient bezG(juce::Colour(0xFFFCFCF8), topBezel.getTopLeft(),
+                                  juce::Colour(0xFFECECE6), topBezel.getBottomLeft(), false);
+        g.setGradientFill(bezG);
+        g.fillRoundedRectangle(topBezel, 4.0f);
+        g.setColour(juce::Colours::white.withAlpha(0.88f));
+        g.drawHorizontalLine(static_cast<int>(topBezel.getY() + 1.0f), topBezel.getX() + 4.0f, topBezel.getRight() - 4.0f);
+        g.setColour(juce::Colour(0xFF8C9098).withAlpha(0.42f));
+        g.drawRoundedRectangle(topBezel, 4.0f, 1.0f);
+        juce::ColourGradient bezSh(juce::Colours::black.withAlpha(0.24f), 0.0f, topBezel.getBottom(),
+                                   juce::Colours::transparentBlack, 0.0f, topBezel.getBottom() + 12.0f, false);
+        g.setGradientFill(bezSh);
+        g.fillRect(0.012f * fw, topBezel.getBottom(), 0.976f * fw, 12.0f);
+
+        // Top Bezel Swedish Branding ("Velotron" | "VT-4000 MICRO  |  DUAL-BANK 24-BIT MASTER TAPE REPLAY")
+        g.setColour(juce::Colour(0xFF1A1D22));
+        g.setFont(juce::FontOptions(21.0f, juce::Font::bold));
+        g.drawText("Velotron", juce::Rectangle<float>(0.032f * fw, 0.026f * fh, 0.145f * fw, 0.082f * fh), juce::Justification::centredLeft, false);
+        g.setColour(juce::Colour(0xFF4C525C));
+        g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+        g.drawText("VT-4000 MICRO   |   DUAL-BANK 24-BIT MASTER TAPE REPLAY", juce::Rectangle<float>(0.185f * fw, 0.042f * fh, 0.560f * fw, 0.052f * fh), juce::Justification::centredLeft, false);
+
+        // Subtle recessed dock for top-right FX switches
+        auto fxDock = juce::Rectangle<float>(0.810f * fw, 0.022f * fh, 0.170f * fw, 0.096f * fh);
+        g.setColour(juce::Colour(0xFFDDE0E5));
+        g.fillRoundedRectangle(fxDock, 3.5f);
+        g.setColour(juce::Colour(0xFF9EA4AE).withAlpha(0.50f));
+        g.drawRoundedRectangle(fxDock, 3.5f, 1.0f);
+
+        // 3. Full-Width Brushed Silver Anodized Aluminum Control Plate (NO redundant keys!)
+        auto plateR = juce::Rectangle<float>(0.020f * fw, 0.146f * fh, 0.960f * fw, 0.824f * fh);
+        g.setColour(juce::Colours::black.withAlpha(0.22f));
+        g.fillRoundedRectangle(plateR.translated(1.5f, 2.5f), 4.0f);
+        renderPhotorealisticMetal(faceCache, plateR.toNearestInt(), juce::Colour(0xFFE2E5EA), juce::Colour(0xFFC2C6CE), true, 0.018f, 4000u);
+        g.setColour(juce::Colour(0xFF8C929C));
+        g.drawRoundedRectangle(plateR, 3.5f, 1.2f);
+        g.setColour(juce::Colours::white.withAlpha(0.68f));
+        g.drawHorizontalLine(static_cast<int>(plateR.getY() + 1.0f), plateR.getX() + 4.0f, plateR.getRight() - 4.0f);
+
+        // 4 Silver Phillips Corner Screws on the Full-Width Brushed Aluminum Faceplate!
+        auto drawSilverScrew = [&](float sx, float sy)
+        {
+            const float sr = 5.0f;
+            g.setColour(juce::Colour(0xFF686E78)); g.fillEllipse(sx - sr - 0.6f, sy - sr - 0.6f, (sr + 0.6f) * 2.0f, (sr + 0.6f) * 2.0f);
+            juce::ColourGradient sg(juce::Colour(0xFFF6F8FA), sx - sr, sy - sr, juce::Colour(0xFF98A0AA), sx + sr, sy + sr, false);
+            g.setGradientFill(sg); g.fillEllipse(sx - sr, sy - sr, sr * 2.0f, sr * 2.0f);
+            g.setColour(juce::Colour(0xFF42464E));
+            g.drawLine(sx - 2.8f, sy, sx + 2.8f, sy, 1.15f);
+            g.drawLine(sx, sy - 2.8f, sx, sy + 2.8f, 1.15f);
+        };
+        drawSilverScrew(plateR.getX() + 12.0f, plateR.getY() + 12.0f);
+        drawSilverScrew(plateR.getRight() - 12.0f, plateR.getY() + 12.0f);
+        drawSilverScrew(plateR.getX() + 12.0f, plateR.getBottom() - 12.0f);
+        drawSilverScrew(plateR.getRight() - 12.0f, plateR.getBottom() - 12.0f);
+
+        // 4. Crisp Silkscreen Divider & Authentic Swedish Control Legends!
+        g.setColour(juce::Colour(0xFF282C34).withAlpha(0.22f));
+        g.drawVerticalLine(static_cast<int>(0.694f * fw), 0.175f * fh, 0.942f * fh);
+
+        // Center Brand Emblem above Chrome LOW/HIGH Toggle ("Velotron" / "BY LARUS")
+        g.setColour(juce::Colour(0xFF14161A));
+        g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
+        g.drawText("Velotron", juce::Rectangle<float>(0.245f * fw, 0.464f * fh, 0.220f * fw, 0.052f * fh), juce::Justification::centred, false);
+        g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
+        g.drawText("BY  LARUS  AUDIO", juce::Rectangle<float>(0.245f * fw, 0.514f * fh, 0.220f * fw, 0.028f * fh), juce::Justification::centred, false);
+
+        // Curved A / MIX / B Arc Scale to the right of MIX knob!
+        {
+            const float cx = 0.434f * fw, cy = 0.822f * fh, arcR = 0.062f * fw;
+            juce::Path arc;
+            arc.addCentredArc(cx, cy, arcR, arcR * 0.78f, 0.0f, 0.92f, 2.22f, true);
+            g.setColour(juce::Colour(0xFF1E2228));
+            g.strokePath(arc, juce::PathStrokeType(1.4f));
+            g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+            g.drawText("A",   juce::Rectangle<float>(0.495f * fw, 0.758f * fh, 0.036f * fw, 0.030f * fh), juce::Justification::centredLeft, false);
+            g.drawText("MIX", juce::Rectangle<float>(0.502f * fw, 0.812f * fh, 0.038f * fw, 0.030f * fh), juce::Justification::centredLeft, false);
+            g.drawText("B",   juce::Rectangle<float>(0.495f * fw, 0.866f * fh, 0.036f * fw, 0.030f * fh), juce::Justification::centredLeft, false);
+        }
+
+        // Authentic Vertical "-  |  +" Pitch Arc Scale to the right of PITCH knob!
+        {
+            const float px = 0.664f * fw, py0 = 0.772f * fh, py1 = 0.888f * fh;
+            g.setColour(juce::Colour(0xFF1E2228));
+            g.drawLine(px, py0, px, py1, 1.3f);
+            g.drawLine(px - 3.5f, 0.5f * (py0 + py1), px + 6.0f, 0.5f * (py0 + py1), 1.4f);
+            g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+            g.drawText("-", juce::Rectangle<float>(px + 4.0f, py0 - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+            g.drawText("+", juce::Rectangle<float>(px + 4.0f, py1 - 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
+        }
+
+        // Right Tape Transport & Character Bay Header Badge ("VT-4000 Micro" + Subtitle!)
+        auto rBay = juce::Rectangle<float>(0.708f * fw, 0.175f * fh, 0.248f * fw, 0.118f * fh);
+        g.setColour(juce::Colour(0xFF16181C).withAlpha(0.08f));
+        g.fillRoundedRectangle(rBay, 4.0f);
+        g.setColour(juce::Colour(0xFF16181C).withAlpha(0.24f));
+        g.drawRoundedRectangle(rBay, 4.0f, 1.0f);
+        g.setColour(juce::Colour(0xFF16181C));
+        g.setFont(juce::FontOptions(22.0f, juce::Font::bold));
+        g.drawText("VT-4000 Micro", rBay.withHeight(rBay.getHeight() * 0.62f).translated(0.0f, 4.0f), juce::Justification::centred, false);
+        g.setColour(juce::Colour(0xFF424852));
+        g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
+        g.drawText("TAPE TRANSPORT  &  CHARACTER", rBay.withTop(rBay.getY() + rBay.getHeight() * 0.60f), juce::Justification::centred, false);
+        return;
+    }
+
     // === DEDICATED SEQUENTIAL PROPHET-5 (Rev 4) 3D PHOTOREALISTIC HARDWARE CABINET (Model_OracleV) ===
     if (currentModel == Model_OracleV)
     {
@@ -12928,6 +13129,84 @@ void ClassicSynthDeck::paint(juce::Graphics& g)
             }
         }
     }
+    else if (currentModel == Model_MelloMicro)
+    {
+        const float fw = static_cast<float>(getWidth());
+        const float fh = static_cast<float>(getHeight());
+
+        // Live Dual High-Resolution Color TFT Displays (Bank A & Bank B — Generous Full-Module Size!)
+        const int tapeA = juce::jlimit(0, 15, static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscAWtPos)) * 15.0f)));
+        const int tapeB = juce::jlimit(0, 15, static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscBWtPos)) * 15.0f)));
+        const float mtrA = engine.getMelloMeterA();
+        const float mtrB = engine.getMelloMeterB();
+        const bool loopOn = getParamRaw(ParamID::subDirect) >= 0.5f;
+        const int spd = juce::jlimit(0, 2, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+
+        auto drawVelotronTft = [&](juce::Rectangle<float> r, const MelloTapeInfo& info, float meter01, const char* footerTxt, bool isBankA)
+        {
+            g.setColour(juce::Colour(0xFF0A0C10));
+            g.fillRoundedRectangle(r, 4.0f);
+            g.setColour(juce::Colour(0xFF565E6A));
+            g.drawRoundedRectangle(r, 4.0f, 1.3f);
+            auto scr = r.reduced(4.0f, 4.0f);
+            juce::ColourGradient bg(juce::Colour(0xFF071728), scr.getTopLeft(),
+                                    juce::Colour(0xFF040A12), scr.getBottomLeft(), false);
+            g.setGradientFill(bg);
+            g.fillRoundedRectangle(scr, 2.5f);
+
+            // Top Royal-Blue/Teal Header Bar ("Velotron" left | Tape-Frame Era Badge right!)
+            auto hdr = scr.withHeight(scr.getHeight() * 0.20f);
+            g.setColour(juce::Colour(0xFF0F3E68));
+            g.fillRect(hdr);
+            g.setColour(juce::Colour(0xFFEAF4FF));
+            g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+            g.drawText("Velotron", hdr.reduced(7.0f, 0.0f), juce::Justification::centredLeft, false);
+            g.setColour(juce::Colour(0xFF88D8FF));
+            g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
+            g.drawText(info.modelBadge, hdr.reduced(7.0f, 0.0f), juce::Justification::centredRight, false);
+
+            // Left Vertical Glowing Green Audio Level Meter
+            auto mBar = juce::Rectangle<float>(scr.getX() + 7.0f, hdr.getBottom() + 8.0f, 8.0f, scr.getHeight() * 0.48f);
+            g.setColour(juce::Colour(0xFF10241A)); g.fillRect(mBar);
+            const float litH = mBar.getHeight() * juce::jlimit(0.14f, 1.0f, 0.16f + meter01 * 0.84f);
+            g.setColour(juce::Colour(0xFF32E868));
+            g.fillRect(mBar.getX(), mBar.getBottom() - litH, mBar.getWidth(), litH);
+
+            // Miniature Vintage Tape-Frame Cabinet Illustration in Center!
+            auto cab = juce::Rectangle<float>(scr.getCentreX() - 36.0f, hdr.getBottom() + 8.0f, 72.0f, scr.getHeight() * 0.30f);
+            g.setColour(juce::Colour(info.cabAccent));
+            g.fillRoundedRectangle(cab, 2.5f);
+            g.setColour(juce::Colour(0xFF161A20));
+            g.fillRect(cab.getX() + 5.0f, cab.getCentreY(), cab.getWidth() - 10.0f, cab.getHeight() * 0.38f);
+            g.setColour(juce::Colour(0xFFF6F6F2));
+            g.fillRect(cab.getX() + 7.0f, cab.getCentreY() + 2.0f, cab.getWidth() - 14.0f, cab.getHeight() * 0.24f);
+
+            // Status pill (LOOP / 1/2x / 1/4x / C-01)
+            g.setColour(juce::Colour(0xFFFFD048));
+            g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
+            g.drawText(spd == 2 ? "1/4x" : (spd == 1 ? "1/2x" : (loopOn ? (isBankA ? "LOOP" : "C-01") : "8s TAPE")),
+                       juce::Rectangle<float>(cab.getRight() + 6.0f, cab.getY() + 2.0f, scr.getRight() - cab.getRight() - 10.0f, 16.0f),
+                       juce::Justification::centredLeft, false);
+
+            // Category & Crisp Bold White Active Master-Tape Sound Title!
+            g.setColour(juce::Colour(0xFF9AB4CC));
+            g.setFont(juce::FontOptions(9.8f, juce::Font::plain));
+            g.drawText(info.category, juce::Rectangle<float>(scr.getX() + 18.0f, cab.getBottom() + 4.0f, scr.getWidth() - 24.0f, 15.0f),
+                       juce::Justification::centred, false);
+            g.setColour(juce::Colour(0xFFFFFFFF));
+            g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
+            g.drawText(info.name, juce::Rectangle<float>(scr.getX() + 10.0f, cab.getBottom() + 19.0f, scr.getWidth() - 20.0f, 22.0f),
+                       juce::Justification::centred, false);
+
+            // Bottom Cyan Soft-Key Legend (<KEYB POS> / <MODE CHANGE>)
+            g.setColour(juce::Colour(0xFF38C8F4));
+            g.setFont(juce::FontOptions(8.6f, juce::Font::bold));
+            g.drawText(footerTxt, scr.withTop(scr.getBottom() - 16.0f), juce::Justification::centred, false);
+        };
+
+        drawVelotronTft({ 0.044f * fw, 0.175f * fh, 0.302f * fw, 0.270f * fh }, getMelloMicroTapeInfo(tapeA), mtrA, "<KEYB POS>", true);
+        drawVelotronTft({ 0.366f * fw, 0.175f * fh, 0.302f * fw, 0.270f * fh }, getMelloMicroTapeInfo(tapeB), mtrB, "<MODE CHANGE>", false);
+    }
 }
 
 void ClassicSynthDeck::resized()
@@ -13671,6 +13950,47 @@ void ClassicSynthDeck::refreshLiveTelemetry()
         else if (s1 != lastSubhSeq1 || s2 != lastSubhSeq2 || std::abs(tr - lastSubhTrig) > 0.15f)
         {
             lastSubhSeq1 = s1; lastSubhSeq2 = s2; lastSubhTrig = tr;
+            repaint();
+        }
+        return;
+    }
+    if (currentModel == Model_MelloMicro)
+    {
+        const int tA  = juce::jlimit(0, 15, static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscAWtPos)) * 15.0f)));
+        const int tB  = juce::jlimit(0, 15, static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscBWtPos)) * 15.0f)));
+        const int spd = juce::jlimit(0, 2, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+        const int chr = juce::jlimit(0, 2, static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))));
+        const int lp  = getParamRaw(ParamID::subDirect) >= 0.5f ? 1 : 0;
+        const int oct = juce::jlimit(-1, 1, static_cast<int>(std::round(getParamRaw(ParamID::oscAOct)))) + 1;
+        const float mA = engine.getMelloMeterA();
+        const float mB = engine.getMelloMeterB();
+        const uint32_t km = engine.getMelloKeyMask();
+        const int key = (tA << 12) ^ (tB << 8) ^ (spd << 5) ^ (chr << 3) ^ (lp << 2) ^ oct;
+        if (key != lastMelloStateKey)
+        {
+            lastMelloStateKey = key;
+            static const char* kSpd[3] = { "SPD:1x", "SPD:1/2", "SPD:1/4" };
+            static const char* kChr[3] = { "M400", "MkII", "CHMB" };
+            static const char* kOct[3] = { "LOW", "MID", "HIGH" };
+            for (auto& sw : switches)
+            {
+                const float rx = sw.relBounds.getX(), ry = sw.relBounds.getY();
+                if (std::abs(ry - 0.320f) < 0.008f)
+                {
+                    if (std::abs(rx - 0.716f) < 0.008f)      sw.sw->setLabelText(kSpd[spd]);
+                    else if (std::abs(rx - 0.796f) < 0.008f) sw.sw->setLabelText(kChr[chr]);
+                    else if (std::abs(rx - 0.876f) < 0.008f) sw.sw->setLabelText(lp ? "LOOP" : "8s TAPE");
+                }
+                else if (std::abs(rx - 0.312f) < 0.008f)
+                {
+                    sw.sw->setLabelText(kOct[oct]);
+                }
+            }
+            repaint();
+        }
+        else if (km != lastMelloKeyMask || std::abs(mA - lastMelloMeterA) > 0.06f || std::abs(mB - lastMelloMeterB) > 0.06f)
+        {
+            lastMelloKeyMask = km; lastMelloMeterA = mA; lastMelloMeterB = mB;
             repaint();
         }
         return;

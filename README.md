@@ -1,6 +1,6 @@
-# LARUS — 34-Synth AI Studio Suite (495 Presets · VST3 / VSTi / Standalone)
+# LARUS — 35-Synth AI Studio Suite (510 Presets · VST3 / VSTi / Standalone)
 
-**Larus** is an open-source C++20 / JUCE 8 multi-instrument synthesizer suite housing **34 studio synthesizers** (**33 active instruments + Vektor 7 UI preserved while its DX7 DSP undergoes a ground-up rewrite**) organized across **6 categories** (**Iconic Synths**, **Modern Synths**, **Vocal Synths**, **Physical Modeling Synths**, **Experimental Synths**, and **Percussive Synths**) with **495 curated studio factory presets** (`33 active synths × 15: 5 Bass / 5 Keys / 5 Lead each`) inside an **Analog Patch Vault** browser.
+**Larus** is an open-source C++20 / JUCE 8 multi-instrument synthesizer suite housing **35 studio synthesizers** (**34 active instruments + Vektor 7 UI preserved while its DX7 DSP undergoes a ground-up rewrite**) organized across **6 categories** (**Iconic Synths**, **Modern Synths**, **Vocal Synths**, **Physical Modeling Synths**, **Experimental Synths**, and **Percussive Synths**) with **510 curated studio factory presets** (`34 active synths × 15: 5 Bass / 5 Keys / 5 Lead each`) inside an **Analog Patch Vault** browser.
 
 Every synthesizer features **photorealistic 3D desktop hardware UIs** combining **Blender 4.3 Cycles (OptiX GPU) ray-traced 3D hardware sprites** (**56 ray-traced 3D buttons**, **11 rotary knob families × 31-frame 270° filmstrips**, **9 sculpted concave faders**, **8 chrome-bezel jewel dome LEDs**, **3D Phillips chassis screws**, and **Switchcraft / Eurorack patchbay jacks**) with **photogrammetry PBR hardwood, brushed aluminum, powder-coat steel & pebbled Tolex textures** at **0% idle UI CPU**. Every instrument's DSP is verified against its **official hardware owner's / service manual** and natively integrated with **Google Gemini AI** (automatic instrument selection, authentic per-synth init baselines, closed-loop acoustic auditioning & DAW drag-and-drop **Audio-to-Synth**).
 
@@ -16,17 +16,17 @@ Grab the latest one-click Windows installer from [**GitHub Releases**](../../rel
 
 ---
 
-## Analog Patch Vault — 495 Iconic Presets (5 Bass / 5 Keys / 5 Lead per Synth)
+## Analog Patch Vault — 510 Iconic Presets (5 Bass / 5 Keys / 5 Lead per Synth)
 
-Click the top **OLED Patch Display** to open the **Analog Patch Vault** — browse all **495 iconic presets** grouped by instrument rack & category, filter by **Bass / Keys / Lead**, or search instantly across all 33 active synthesizers:
+Click the top **OLED Patch Display** to open the **Analog Patch Vault** — browse all **510 iconic presets** grouped by instrument rack & category, filter by **Bass / Keys / Lead**, or search instantly across all 34 active synthesizers:
 
 ![Larus Analog Patch Vault Browser](docs/screenshots/patch_vault_browser.png)
 
 ---
 
-## 34 Synthesizers Across 6 Categories
+## 35 Synthesizers Across 6 Categories
 
-Describe any sound in **English, Turkish, or any language** and Gemini AI automatically picks the single best-matching synthesizer from the library (`0..33`), applies its exact official-manual parameter map, and transforms both the DSP engine and photorealistic 3D desktop hardware UI in real time:
+Describe any sound in **English, Turkish, or any language** and Gemini AI automatically picks the single best-matching synthesizer from the library (`0..34`), applies its exact official-manual parameter map, and transforms both the DSP engine and photorealistic 3D desktop hardware UI in real time:
 
 | # | Instrument | Category | Dedicated Official-Manual DSP & 3D Hardware Architecture |
 |:-:|:---|:---|:---|
@@ -64,100 +64,107 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 | 31 | **Chroma Plane** | Experimental Synths | KOMA Elektronik × Passepartout Duo Chromaplane: 10 Electromagnetic Coil Fields, Eddy-Current Pickup Physics, Dual 3D Pickups, +25dB Preamp, Env Follower, 4-Pole LPF, PT2399 Lo-Fi Delay & RFI EXT |
 | 32 | **Nordic Lead** | Iconic Synths | 1995/1996 Clavia Nord Lead (OS v2.x): Dual Band-Limited VA Oscs + Noise w/ Colour, Deep Linear FM, Hard Sync, 5-Mode ZDF VCF (`LP12/LP24/HP24/BP24/NOTCH+LP12`), Bipolar Mod Env, Auto-Stereo Unison & Crimson Steel + Mahogany UI |
 | 33 | **Subharmonix** | Percussive Synths | 2020 Moog Subharmonicon: 2 VCOs + 4 Mixtur-Trautonium Subharmonics (`/1..16`), Audio-Rate `SUB 1→PWM`, Dual 4-Step Quantized Sequencers (`OFF/12-ET/8-ET/12-JI/8-JI`), 4 Polyrhythm Generators (`OR/XOR`), 2×-OS ZDF Self-Osc 24dB Ladder, Dual Non-Interruptible AD EGs & 32-Point Patchbay |
+| 34 | **Velotron D4** | Iconic Synths | Compact White & Brushed Silver Swedish Dual-Bank Master-Tape Replay Module (Mellotron M4000D Micro inspired): 16 Classic Master Tapes (MkII Flute, 3 Violins, 8 Voice Choir, M400 Cello, M300 Strings, Chamberlin), A/B Mix, Varispeed & Half/Quarter-Speed, Analog Tone, 3 Preamp Characters & Dual 3D OLEDs |
 
 ---
 
-### 3D Hardware UI Gallery (All 34 Instruments)
+### 3D Hardware UI Gallery (All 35 Instruments)
 
-| Subharmonix (Moog Subharmonicon Polyrhythmic) | Nordic Lead (1996 Clavia Crimson Steel VA) |
+| Velotron D4 (Dual-Bank Master-Tape Module) | Subharmonix (Moog Subharmonicon Polyrhythmic) |
 |---|---|
-| ![Subharmonix](docs/screenshots/subharmonix.png) | ![Nordic Lead](docs/screenshots/nordic_lead.png) |
+| ![Velotron D4](docs/screenshots/velotron_d4.png) | ![Subharmonix](docs/screenshots/subharmonix.png) |
 
-| Chroma Plane (Electromagnetic 10-Coil Field) | Putney VCS3 (1969 EMS Pin Matrix Modular) |
+| Nordic Lead (1996 Clavia Crimson Steel VA) | Chroma Plane (Electromagnetic 10-Coil Field) |
 |---|---|
-| ![Chroma Plane](docs/screenshots/chroma_plane.png) | ![Putney VCS3](docs/screenshots/putney_vcs3.png) |
+| ![Nordic Lead](docs/screenshots/nordic_lead.png) | ![Chroma Plane](docs/screenshots/chroma_plane.png) |
 
-| Sub Station II (Swifty Edition v4.14 Mono/Para) | Magne OM-1 (Aluminum Cassette & AM/FM Radio) |
+| Putney VCS3 (1969 EMS Pin Matrix Modular) | Sub Station II (Swifty Edition v4.14 Mono/Para) |
 |---|---|
-| ![Sub Station II](docs/screenshots/sub_station_ii.png) | ![Magne OM-1](docs/screenshots/magne_om1.png) |
+| ![Putney VCS3](docs/screenshots/putney_vcs3.png) | ![Sub Station II](docs/screenshots/sub_station_ii.png) |
 
-| Brute 12 (12-Voice Analog Morph + 3D Morphée) | Grand M (Bauhaus Semi-Modular + 905 Spring) |
+| Magne OM-1 (Aluminum Cassette & AM/FM Radio) | Brute 12 (12-Voice Analog Morph + 3D Morphée) |
 |---|---|
-| ![Brute 12](docs/screenshots/brute_12.png) | ![Grand M](docs/screenshots/grand_m.png) |
+| ![Magne OM-1](docs/screenshots/magne_om1.png) | ![Brute 12](docs/screenshots/brute_12.png) |
 
-| Titan X8 (OB-X8 OS v2.0 SEM + CEM3320) | Clav (Hohner Clavinet D6 + Mu-Tron III) |
+| Grand M (Bauhaus Semi-Modular + 905 Spring) | Titan X8 (OB-X8 OS v2.0 SEM + CEM3320) |
 |---|---|
-| ![Titan X8](docs/screenshots/titan_x8.png) | ![Clav](docs/screenshots/clav.png) |
+| ![Grand M](docs/screenshots/grand_m.png) | ![Titan X8](docs/screenshots/titan_x8.png) |
 
-| Hyper Twin (20-Voice Binaural Super-Wave) | Phase Z1 (1984 Phase Distortion Digital) |
+| Clav (Hohner Clavinet D6 + Mu-Tron III) | Hyper Twin (20-Voice Binaural Super-Wave) |
 |---|---|
-| ![Hyper Twin](docs/screenshots/hyper_twin.png) | ![Phase Z1](docs/screenshots/phase_z1.png) |
+| ![Clav](docs/screenshots/clav.png) | ![Hyper Twin](docs/screenshots/hyper_twin.png) |
 
-| Colossus 55 (Modular System 55) | Cobalt 2.2 (PPG Hybrid 8-Bit Wavetable) |
+| Phase Z1 (1984 Phase Distortion Digital) | Colossus 55 (Modular System 55) |
 |---|---|
-| ![Colossus 55](docs/screenshots/colossus_55.png) | ![Cobalt 2.2](docs/screenshots/cobalt_22.png) |
+| ![Phase Z1](docs/screenshots/phase_z1.png) | ![Colossus 55](docs/screenshots/colossus_55.png) |
 
-| Meridian M1 (16-Bit PCM Workstation) | Virtuoso VL1 (Virtual Acoustic Waveguide) |
+| Cobalt 2.2 (PPG Hybrid 8-Bit Wavetable) | Meridian M1 (16-Bit PCM Workstation) |
 |---|---|
-| ![Meridian M1](docs/screenshots/meridian_m1.png) | ![Virtuoso VL1](docs/screenshots/virtuoso_vl1.png) |
+| ![Cobalt 2.2](docs/screenshots/cobalt_22.png) | ![Meridian M1](docs/screenshots/meridian_m1.png) |
 
-| Oracle V (5-Voice Analog Poly) | Helios 8 (8-Voice Japanese Poly) |
+| Virtuoso VL1 (Virtual Acoustic Waveguide) | Oracle V (5-Voice Analog Poly) |
 |---|---|
-| ![Oracle V](docs/screenshots/oracle_v.png) | ![Helios 8](docs/screenshots/helios_8.png) |
+| ![Virtuoso VL1](docs/screenshots/virtuoso_vl1.png) | ![Oracle V](docs/screenshots/oracle_v.png) |
 
-| Solstice 80 (Expressive Ribbon Poly) | Acidline 303 (Silver Acid Bassline) |
+| Helios 8 (8-Voice Japanese Poly) | Solstice 80 (Expressive Ribbon Poly) |
 |---|---|
-| ![Solstice 80](docs/screenshots/solstice_80.png) | ![Acidline 303](docs/screenshots/acidline_303.png) |
+| ![Helios 8](docs/screenshots/helios_8.png) | ![Solstice 80](docs/screenshots/solstice_80.png) |
 
-| Viper 20 (Dual-Peak Semi-Modular) | Patchwerk 2600 (Tolex Semi-Modular) |
+| Acidline 303 (Silver Acid Bassline) | Viper 20 (Dual-Peak Semi-Modular) |
 |---|---|
-| ![Viper 20](docs/screenshots/viper_20.png) | ![Patchwerk 2600](docs/screenshots/patchwerk_2600.png) |
+| ![Acidline 303](docs/screenshots/acidline_303.png) | ![Viper 20](docs/screenshots/viper_20.png) |
 
-| Clavier II (Mahogany ORK + CNC Wheel) | Hexa 6 (Prussian Navy SSM2044 Poly) |
+| Patchwerk 2600 (Tolex Semi-Modular) | Clavier II (Mahogany ORK + CNC Wheel) |
 |---|---|
-| ![Clavier II](docs/screenshots/clavier_ii.png) | ![Hexa 6](docs/screenshots/hexa_6.png) |
+| ![Patchwerk 2600](docs/screenshots/patchwerk_2600.png) | ![Clavier II](docs/screenshots/clavier_ii.png) |
 
-| Vektor 7 (6-Op Digital FM UI + 32-Alg Chart) | Linear 50 (LA Synthesis + XY Joystick) |
+| Hexa 6 (Prussian Navy SSM2044 Poly) | Vektor 7 (6-Op Digital FM UI + 32-Alg Chart) |
 |---|---|
-| ![Vektor 7](docs/screenshots/vektor_7.png) | ![Linear 50](docs/screenshots/linear_50.png) |
+| ![Hexa 6](docs/screenshots/hexa_6.png) | ![Vektor 7](docs/screenshots/vektor_7.png) |
 
-| Aurelia 106 (DCO + Dual-BBD Chorus) | Titan Xa (Wide-Pan Brass Poly) |
+| Linear 50 (LA Synthesis + XY Joystick) | Aurelia 106 (DCO + Dual-BBD Chorus) |
 |---|---|
-| ![Aurelia 106](docs/screenshots/aurelia_106.png) | ![Titan Xa](docs/screenshots/titan_xa.png) |
+| ![Linear 50](docs/screenshots/linear_50.png) | ![Aurelia 106](docs/screenshots/aurelia_106.png) |
 
-| Monolith D (Walnut 24dB Ladder Mono) | Pulse 101 (Battleship-Grey Mono) |
+| Titan Xa (Wide-Pan Brass Poly) | Monolith D (Walnut 24dB Ladder Mono) |
 |---|---|
-| ![Monolith D](docs/screenshots/monolith_d.png) | ![Pulse 101](docs/screenshots/pulse_101.png) |
+| ![Titan Xa](docs/screenshots/titan_xa.png) | ![Monolith D](docs/screenshots/monolith_d.png) |
 
-| Nomad II (Black & Orange Duophonic) | Page IIx (3D Green CRT & Light Pen) |
+| Pulse 101 (Battleship-Grey Mono) | Nomad II (Black & Orange Duophonic) |
 |---|---|
-| ![Nomad II](docs/screenshots/nomad_ii.png) | ![Page IIx](docs/screenshots/page_iix.png) |
+| ![Pulse 101](docs/screenshots/pulse_101.png) | ![Nomad II](docs/screenshots/nomad_ii.png) |
 
-| Model V (CHIMERA Vocal V + Studio Lips) | Larus Default (Obsidian Dark 6-Engine) |
+| Page IIx (3D Green CRT & Light Pen) | Model V (CHIMERA Vocal V + Studio Lips) |
 |---|---|
-| ![Model V](docs/screenshots/model_v.png) | ![Larus Default](docs/screenshots/larus_default.png) |
+| ![Page IIx](docs/screenshots/page_iix.png) | ![Model V](docs/screenshots/model_v.png) |
+
+| Larus Default (Obsidian Dark 6-Engine) |
+|---|
+| ![Larus Default](docs/screenshots/larus_default.png) |
 
 ---
 
 ## Key Features
 
-### What's New in `v1.4.0` (34-Synth Major Expansion · 495 Presets · Official-Manual DSP Overhaul)
-- **New `Percussive Synths` Category + 4 Brand-New Dedicated Synthesizers**:
+### What's New in `v1.4.0` (35-Synth Major Expansion · 510 Presets · Official-Manual DSP Overhaul · Gemini AI Hotfix)
+- **New `Percussive Synths` Category + 5 Brand-New Dedicated Synthesizers**:
+  - **`Velotron D4`** *(Iconic Synths)* — Compact white & brushed silver Swedish dual-bank master-tape replay module (Mellotron M4000D Micro inspired): 16 authentic master tapes (`MkII Flute`, `3 Violins`, `8 Voice Choir`, `M400 Cello`, `M300 Strings B Low`, `16 Violins`, `Boys Choir`, `Chamberlin MM500`), A/B mix crossfade, varispeed & `1/2x` / `1/4x` tape speed, passive analog Tone, 3 preamp characters (`M400`, `MkII Tube`, `Chamberlin`) & dual 3D OLED tape displays.
   - **`Subharmonix`** *(Percussive Synths)* — **2020 Moog Subharmonicon**: 2 Analog VCOs + 4 Mixtur-Trautonium `/1..16` Subharmonics, audio-rate `SUB 1 → VCO PWM` (middle switch), dual 4-step quantized sequencers (`OFF / 12-ET / 8-ET / 12-JI / 8-JI`, `±1 / ±2 / ±5 Oct`), 4 Schillinger/Rhythmicon polyrhythm generators with `OR / XOR` logic, 2×-OS ZDF self-oscillating 4-pole Moog Ladder filter (`Bateria` kicks), dual non-interruptible-attack AD envelopes, and interactive 32-point 3.5mm Eurorack patchbay with 8 live braided cable routings.
   - **`Nordic Lead`** *(Iconic Synths)* — **1995/1996 Clavia Nord Lead (OS v2.x)**: Dual band-limited VA oscillators + Noise w/ Colour, Deep Linear FM (`OSC 2 → OSC 1`), sub-sample Hard Sync, 5-mode 2×-OS ZDF filter (`LP12 / LP24 / HP24 / BP24 / NOTCH+LP12`), bipolar AD Mod Env, Auto-Stereo Unison, Velocity/Wheel Morph & iconic crimson steel + mahogany + wooden Pitch Stick UI.
   - **`Chroma Plane`** *(Experimental Synths)* — **KOMA Elektronik × Passepartout Duo Chromaplane**: 10 continuously-running electromagnetic square-wave coil fields, eddy-current aluminum & inductive pickup physics, interactive dual 3D handheld pickups, +25dB preamp, 250ms envelope follower, 4-pole self-modulating LPF, PT2399 lo-fi VC delay (`Sighing Delays`) & RFI/EXT feedback.
   - **`Putney VCS3`** *(Iconic Synths)* — **1969 EMS VCS 3 "The Putney"**: 3 classic EMS VCOs (Audio / LFO Osc 3), 4-quadrant Ring Mod, colored noise, 18/24dB diode-ladder filter/oscillator, cyclic Trapezoid envelope shaper, 16×16 pin matrix, interactive 2-axis joystick & VC spring reverb.
-- **Analog Patch Vault & Complete 495-Preset Library**:
-  - Rebuilt the entire factory library from scratch: **495 iconic presets** (`33 active synths × 15: 5 Bass / 5 Keys / 5 Lead each`) organized by synthesizer inside a dedicated, enlarged **Analog Patch Vault** browser overlay with instant Bass/Keys/Lead filtering & search.
+- **Analog Patch Vault & Complete 510-Preset Library**:
+  - Rebuilt the entire factory library from scratch: **510 iconic presets** (`34 active synths × 15: 5 Bass / 5 Keys / 5 Lead each`) organized by synthesizer inside a dedicated, enlarged **Analog Patch Vault** browser overlay with instant Bass/Keys/Lead filtering & search.
 - **Official Hardware Manual & Service Manual DSP Overhaul Across the Entire Suite**:
   - Re-engineered and verified every vintage & modern synth against its official hardware manual (`Prophet-5`, `Jupiter-8`, `CS-80`, `Juno-60`, `OB-Xa`, `Minimoog Model D`, `ARP 2600`, `MS-20`, `TB-303`, `SH-101`, `ARP Odyssey`, `Synclavier II`, `Polysix`, `Fairlight CMI IIx`, `Roland D-50`, `Korg M1`, `Yamaha VL1`, `Moog System 55`, `PPG Wave 2.2`, `Casio CZ-101`, `UDO Super Gemini`, `OB-X8 OS v2.0`, `Moog Grandmother v2`, `PolyBrute 12 v3.1.0`, `Bass Station II v4.14`).
 - **Photogrammetry PBR Wood & Metal Materials + 3D Button Upgrades**:
   - Upgraded wood cheeks and metal chassis across all instruments with high-resolution photogrammetry PBR scans (`walnut`, `birch/beech`, `brushed aluminum`, `powder-coat steel`, `vintage pebbled Tolex`) and converted flat buttons on `Patchwerk 2600` & `Nomad II` to ray-traced 3D sprites.
-- **Gemini AI 10× Precision Upgrade + Stuck-Note MIDI Immunity**:
+- **Gemini AI Reliability & DAW Crash Hotfix + Stuck-Note MIDI Immunity**:
+  - Fixed a critical `sysInst` use-after-free double-delete across Gemini API fallback retries that caused HTTP 400 errors and DAW crashes on retry; moved async `ThreadPool` jobs to `std::shared_ptr<SharedState>`, added UI re-entrancy locking, filtered incompatible non-chat models (`transcribe`, `omni`, `argon`, `customtools`, `gemma`, `lyria`), added `thinkingLevel: "LOW"` + self-healing HTTP 400 no-thinking fallback, real Google API error reporting, and 100% pure ASCII prompt sanitization.
   - Hardened MIDI voice lifecycle against duplicate Note-On, velocity-0 Note-Off, CC123, sustain re-strikes & same-block staccato.
-  - Upgraded Gemini AI with official-manual DSP blueprints for every synth (`0..33`), authentic per-synth init baselines for `AI DESIGN`, and full classic-panel serialization for `EVOLVE`.
-- **Verified by 281 Automated Forensic Tests (`281/281 PASS, 0 failed, 0 compiler warnings`)**:
-  - All 495 presets pass chord + bend/mod/aftertouch release audit (`0` hard-clips, `0` NaNs, clean silence after release), `0` overlapping / out-of-bounds controls across all **34 hardware UIs**, exact tuning (`~1.4 cents`), **44.1 / 96 / 192 kHz** sample-rate invariance, and low single-core CPU.
+  - Upgraded Gemini AI with official-manual DSP blueprints for every synth (`0..34`), authentic per-synth init baselines for `AI DESIGN`, and full classic-panel serialization for `EVOLVE`.
+- **Verified by 285 Automated Forensic Tests (`285/285 PASS, 0 failed, 0 compiler warnings`)**:
+  - All 510 presets pass chord + bend/mod/aftertouch release audit (`0` hard-clips, `0` NaNs, clean silence after release), `0` overlapping / out-of-bounds controls across all **35 hardware UIs**, exact tuning (`~1.4 cents`), **44.1 / 96 / 192 kHz** sample-rate invariance, Gate 76 Gemini HTTP 400 & retry memory-safety verification, and low single-core CPU.
 
 ### Model V — Full CHIMERA Physical-Modeling Vocal Synth
 - **5 Complete CHIMERA Modes**: `PLAY` (vowel/tract anatomy), `SING` (TR/EN/ES/FI lyrics), `SPEAK` (multi-language TTS), `BEATBOX` (10 mouth-drum pads + 7 presets), and `CREATURES` (`Songbird, Seal, Alligator, Elephant, Cat, Sperm Whale`).
@@ -166,7 +173,7 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 ### Pro Studio DSP & 9 MIT / BSD-3 Open-Source Libraries
 - **Custom C++20 Synth Engines**: All dedicated synthesizer DSP engines are hand-crafted in C++20 inside `Source/DSP/`.
 - **9 Integrated MIT / BSD-3 Libraries**: `Signalsmith DSP & Stretch` (FFT & Shimmer), `Airwindows` (`PurestDrive` & `ToTape6`), `RTNeural` (12AX7 triode tube), `Voxengo r8brain-free-src` (24-bit resampler), `Cycfi Q` (BACF pitch detector), `CHIMERA Vocal Synth` (Rust FDTD airway engine), `Sudara melatonin_blur` & `FigBug Gin` (CPU-accelerated UI depth with `JUCE_DIRECT2D=0`).
-- **Studio Specs**: **495 studio factory presets** across **33 active synthesizers**, full **MPE**, Mod Wheel expression, 16-step Arp/Chord/Strum/Scale Lock, 10-pedal FX rack, 24-bit WAV Resampler, Undo/Redo, A/B Compare, XY Morph & MIDI Learn.
+- **Studio Specs**: **510 studio factory presets** across **34 active synthesizers**, full **MPE**, Mod Wheel expression, 16-step Arp/Chord/Strum/Scale Lock, 10-pedal FX rack, 24-bit WAV Resampler, Undo/Redo, A/B Compare, XY Morph & MIDI Learn.
 
 ---
 
@@ -183,7 +190,7 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 $env:RUSTFLAGS = "-C target-feature=+crt-static,+sse4.2,+avx"
 cargo build --manifest-path third_party/chimera_ffi/Cargo.toml --release
 
-# 2. Configure, build & verify all 281 automated forensic tests
+# 2. Configure, build & verify all 285 automated forensic tests
 cmake -S . -B build
 cmake --build build --config Release --target Larus_VST3 Larus_VST Larus_Standalone LarusTests
 .\build\Release\LarusTests.exe

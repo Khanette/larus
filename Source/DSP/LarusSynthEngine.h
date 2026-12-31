@@ -195,6 +195,10 @@ public:
     void  requestSubhReset()        noexcept { subhPendingReset.store(true, std::memory_order_release); }
     void  requestSubhNext()         noexcept { subhPendingNext.store(true, std::memory_order_release); }
     void  requestSubhTrigger()      noexcept { subhPendingTrig.store(true, std::memory_order_release); }
+    // Real-time Dual-TFT level meters & 25-key Fatar live keybed telemetry for Mello Micro (Mellotron M4000D Micro)!
+    float    getMelloMeterA()   const noexcept { return melloMeterA.load(std::memory_order_relaxed); }
+    float    getMelloMeterB()   const noexcept { return melloMeterB.load(std::memory_order_relaxed); }
+    uint32_t getMelloKeyMask()  const noexcept { return melloKeyMask.load(std::memory_order_relaxed); }
     // Real-time interactive 3D Pickup Coils & Electromagnetic Tuner telemetry for Chroma Plane!
     void ensureChromaPlanePrepared() { chromaPlane.prepare(); }
     void ensureJuno60Prepared()      { juno60Bbd.prepare(); }
@@ -1799,6 +1803,10 @@ private:
     std::atomic<bool>  subhPendingReset { false };
     std::atomic<bool>  subhPendingNext  { false };
     std::atomic<bool>  subhPendingTrig  { false };
+    // Lock-free Mello Micro (Mellotron M4000D Micro) Dual-TFT level meters & live 25-key Fatar active mask
+    std::atomic<float>    melloMeterA  { 0.0f };
+    std::atomic<float>    melloMeterB  { 0.0f };
+    std::atomic<uint32_t> melloKeyMask { 0u };
 };
 
 } // namespace larus

@@ -5,6 +5,7 @@
 #include <vector>
 #include <functional>
 #include <atomic>
+#include <memory>
 
 namespace larus
 {
@@ -120,6 +121,18 @@ public:
     static void enhanceProfessionalPatchQuality(juce::var& patchJson, const juce::String& userPrompt);
     static AuditionCritique auditionAndCritiquePatch(const juce::var& patchJson, const juce::String& userPrompt);
     static juce::String summarizePatchSignature(const juce::var& patchJson);
+    static bool isExcludedModelId(const juce::String& lowerId);
+    static juce::var buildGenerationConfig(const juce::String& modelId,
+                                           double temperature,
+                                           double topP,
+                                           bool includeThinking = true);
+    static juce::String buildGenerateRequestJson(const juce::var& sysInstVar,
+                                                 const juce::Array<juce::var>& contentsArr,
+                                                 const juce::String& modelId,
+                                                 double temperature,
+                                                 double topP,
+                                                 bool includeThinking = true);
+    static juce::String extractApiErrorMessage(const juce::String& responseBody);
     static bool isOverloadOrFallbackError(int httpStatus, const juce::String& responseBody, const juce::String& networkError);
     static juce::String extractJsonFromText(const juce::String& text);
     static juce::String extractTextFromGeminiResponse(const juce::String& responseBody);
@@ -127,6 +140,17 @@ public:
     static juce::String buildFocusedSystemPrompt(int targetModel, bool isEvolve = false);
 
 private:
+    struct SharedState
+    {
+        mutable juce::CriticalSection lock;
+        juce::String apiKey;
+        juce::String selectedModel;
+        std::vector<GeminiModelInfo> models;
+        std::vector<juce::String> recentDesigns;
+        uint32_t designCounter = 0;
+        std::atomic<bool> alive { true };
+    };
+
     static HttpResponse httpRequest(const juce::String& method,
                                     const juce::String& host,
                                     const juce::String& path,
@@ -135,18 +159,12 @@ private:
                                     int timeoutMs);
 
     static juce::File getConfigFile();
-    void recordRecentDesign(const juce::var& patchJson);
-    juce::String buildAntiRepetitionHint() const;
+    static void saveConfigValues(const juce::String& key, const juce::String& modelId);
+    static void recordRecentDesignInState(SharedState& st, const juce::var& patchJson);
+    static juce::String buildAntiRepetitionHintFromState(const SharedState& st);
 
-    mutable juce::CriticalSection lock;
-    juce::String apiKey;
-    juce::String selectedModel;
-    std::vector<GeminiModelInfo> models;
-    std::vector<juce::String> recentDesigns;
-    uint32_t designCounter = 0;
-
+    std::shared_ptr<SharedState> state = std::make_shared<SharedState>();
     juce::ThreadPool threadPool { 2 };
-    std::atomic<bool> alive { true };
 };
 
 } // namespace larus

@@ -340,6 +340,13 @@ inline const SynthModelProfile& getSynthModelProfile(int modelIndex) noexcept
             4, 0.14f, 0.18f, 0.22f, 0.14f, 0.10f, 0.0f, -0.05f,
             0xFF1F2024u, 0xFF121316u, 0xFF1A1B1Fu, 0xFF5A371Eu, 0xFF28160Au,
             0xFFE53935u, 0xFFE4E7ECu, 0xFFF2F4F8u, 0xFF8C929Cu, false, false
+        },
+        // 34: Velotron D4 (Compact White & Brushed Silver Dual-TFT Master-Tape Replay Module!)
+        {
+            Model_MelloMicro, "Velotron D4", "VT-4000", "DUAL-BANK MASTER-TAPE SYNTH (16 CLASSIC TAPE VOICES + A/B MIX + HALF-SPEED + ANALOG TONE + DUAL TFT)",
+            10, 0.10f, 0.06f, 0.10f, 0.08f, 0.25f, 0.0f, -0.04f,
+            0xFFF2F2EEu, 0xFFDADAD4u, 0xFFD4D7DCu, 0xFFE8E8E2u, 0xFFC2C4C0u,
+            0xFF2088C8u, 0xFF1A1D22u, 0xFF181A1Eu, 0xFF565B64u, true, true
         }
     }};
 
@@ -1325,6 +1332,28 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
             };
             break;
 
+        case Model_MelloMicro: // Mellotron M4000D Micro — Iconic MkII Flute + M400 3 Violins Dual-Bank Init!
+            p = {
+                {"synth_model", 34.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.0f}, {"vintage_drift", 0.14f},
+                {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"oscb_on", 1.0f}, {"oscb_engine", 0.0f},
+                // Bank A (SELECT A: 0..1 -> 0..15) & Bank B (SELECT B: 0..1 -> 0..15)
+                {"osca_wt_pos", 0.0f},         // Bank A = 0: MkII Flute ("Strawberry Fields")
+                {"oscb_wt_pos", 1.0f / 15.0f}, // Bank B = 1: M400 3 Violins
+                {"osca_blend", 0.35f},         // A / MIX / B crossfade (0=A, 0.5=MIX, 1=B)
+                {"osca_oct", 0.0f},            // LOW / HIGH range toggle (-1=LOW, 0=MID, +1=HIGH)
+                {"mod1_amt", 0.0f},            // PITCH Varispeed (-1..+1 -> -7..+7 semitones!)
+                {"sub_level", 0.86f},          // VOLUME
+                {"flt_on", 1.0f}, {"flt_cutoff", 6200.0f}, // Passive Analog TONE (650 Hz .. 11 kHz)
+                {"flt_mode", 0.0f},            // SPEED: 0=1x Normal, 1=1/2x Half-Speed (-1 Oct), 2=1/4x Quarter-Speed (-2 Oct)
+                {"osca_warp_mode", 0.0f},      // CHAR: 0=M400, 1=MkII Tube, 2=Chamberlin
+                {"flt_drive", 0.28f},          // FLUTTER: Capstan Wow/Flutter & Pinch-Roller Scoop
+                {"flt_fat", 0.26f},            // TAPE AGE: 3/8" Oxide Hiss, Warmth & Mechanical Key Click
+                {"sub_direct", 1.0f},          // LOOP: 0=Authentic 8s Tape End, 1=Looped Sustain (Card 05/Optical)
+                {"env1_attack", 0.014f}, {"env1_decay", 0.45f}, {"env1_sustain", 0.96f}, {"env1_release", 0.22f},
+                {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.22f}
+            };
+            break;
+
         case Model_LarusDefault:
         default:
             p = {
@@ -1653,6 +1682,41 @@ inline void getChromaPlaneTuningHz(int bankIdx, std::array<float, 10>& outHz) no
     const int b = juce::jlimit(0, 7, bankIdx);
     for (int i = 0; i < 10; ++i)
         outHz[static_cast<size_t>(i)] = kTunings[b][i];
+}
+
+// =========================================================================
+// SHARED MELLOTRON M4000D MICRO (SOUND CARD 01) 16 ICONIC MASTER TAPE BANK
+// Single source of truth shared by ClassicSynthDeck Dual TFTs & DSP Engine!
+// =========================================================================
+struct MelloTapeInfo
+{
+    const char* modelBadge; // "MkI", "MkII", "M300", "M400", "CHMB"
+    const char* category;   // "Woodwind", "Strings Bowed", "Choir", "Brass", "Organ", "Keys", "Percussion", "Chamberlin"
+    const char* name;       // Exact Sound Card 01 master tape name!
+    uint32_t    cabAccent;  // Miniature vintage Mellotron/Chamberlin cabinet illustration accent colour
+};
+
+inline const MelloTapeInfo& getMelloMicroTapeInfo(int idx) noexcept
+{
+    static constexpr MelloTapeInfo kTapes[16] = {
+        { "MkII", "Woodwind",      "MkII Flute",        0xFFC88C48u }, // 0: Iconic Strawberry Fields Flute
+        { "M400", "Strings Bowed", "3 Violins",         0xFFE6E4DCu }, // 1: Definitive Prog-Rock 3 Violins
+        { "M400", "Choir",         "8 Voice Choir",     0xFFE6E4DCu }, // 2: Classic 8-Voice SATB Tape Choir
+        { "M400", "Strings Bowed", "M400 Cello",        0xFFE6E4DCu }, // 3: Deep Woody Rosin Cello
+        { "M300", "Strings Bowed", "Strings B Low",     0xFFC68446u }, // 4: Rare 1968 M300 Dark Strings (on Micro photo!)
+        { "M400", "Strings Bowed", "16 Violins",        0xFFE6E4DCu }, // 5: Sweeping Orchestral 16 Violins
+        { "M400", "Choir",         "4V Female Choir",   0xFFE6E4DCu }, // 6: Ethereal Female Choir
+        { "M400", "Choir",         "Boys Choir",        0xFFE6E4DCu }, // 7: Cathedral Boys Choir
+        { "MkII", "Brass",         "MkII Brass",        0xFFC88C48u }, // 8: 1963 British Big-Band Brass
+        { "M400", "Brass",         "M400 2 Brass",      0xFFE6E4DCu }, // 9: Warm Dual Brass & Horn
+        { "MkI",  "Organ",         "Rev Organ Loop",    0xFF9C5E32u }, // 10: 1963 MkI Reverb Organ (on Micro photo!)
+        { "M400", "Organ",         "Pipe Organ",        0xFFE6E4DCu }, // 11: Majestic Church Pipe Organ
+        { "M400", "Keys",          "'66 Celeste",       0xFFE6E4DCu }, // 12: Delicate Steel-Bar Celesta
+        { "M400", "Percussion",    "Vibes w/ Vib",      0xFFE6E4DCu }, // 13: Motor-Tremolo Vibraphone
+        { "CHMB", "Chamberlin",    "MM500 Flute",       0xFFB47840u }, // 14: 1950s Chamberlin Music Master Flute
+        { "CHMB", "Chamberlin",    "M-Series Cello",    0xFFB47840u }  // 15: Dusty 1950s Chamberlin Solo Cello
+    };
+    return kTapes[juce::jlimit(0, 15, idx)];
 }
 
 } // namespace larus

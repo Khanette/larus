@@ -13,7 +13,7 @@ const std::vector<PresetData>& FactoryPresets::getAll()
     static const std::vector<PresetData> presets = []()
     {
         std::vector<PresetData> list;
-        list.reserve(495);
+        list.reserve(510);
         preset_bank::appendPart1(list);
         preset_bank::appendPart2(list);
         preset_bank::appendPart3(list);
@@ -277,6 +277,7 @@ static int parseSynthModelFuzzy(const juce::String& s)
     if (low.contains("chromaplane") || low.contains("haloplane") || low.contains("komaelektronik") || low.contains("passepartout") || low.contains("electromagnetic") || low.contains("pickupcoil") || low.contains("sighingdelay")) return Model_ChromaPlane;
     if (low.contains("nordiclead") || low.contains("nordlead") || low.contains("clavia") || low.contains("nordrack") || low.contains("swedishva") || low.contains("pitchstick")) return Model_NordicLead;
     if (low.contains("subharmonix") || low.contains("subharmonicon") || low.contains("trautonium") || low.contains("schillinger") || low.contains("rhythmicon") || low.contains("polyrhythm") || low.contains("subharmonic")) return Model_Subharmonix;
+    if (low.contains("velotron") || low.contains("vt4000") || low.contains("mellomicro") || low.contains("m4000d") || low.contains("mellotron") || low.contains("chamberlin") || low.contains("strawberryfields") || low.contains("3violins") || low.contains("8voicechoir")) return Model_MelloMicro;
     if (low.contains("colossus") || low.contains("system55") || low.contains("moogmodular") || low.contains("modular55") || low.contains("914ffb") || low.contains("960seq")) return Model_Colossus55;
     if (low.contains("monolith") || low.contains("minimoog") || low.contains("moog") || low.contains("modeld")) return Model_MonolithD;
     if (low.contains("patchwerk") || low.contains("2600") || low.contains("arp2600")) return Model_Patchwerk2600;
@@ -573,7 +574,7 @@ bool FactoryPresets::applyFromJson(const juce::var& json,
         setParamDirect(ParamID::oscBOn, 1.0f);
     if (!rockerEqModel && !wasExplicitlyOff(ParamID::subOn) && hasPositive(ParamID::subLevel, 0.05f))
         setParamDirect(ParamID::subOn, 1.0f);
-    if (activeSmForAuto != Model_Subharmonix && activeSmForAuto != Model_NordicLead && activeSmForAuto != Model_MagneOM1 && activeSmForAuto != Model_SubStationII && activeSmForAuto != Model_OracleV && activeSmForAuto != Model_Helios8 && activeSmForAuto != Model_Solstice80 && activeSmForAuto != Model_Aurelia106 && activeSmForAuto != Model_TitanXa && activeSmForAuto != Model_MonolithD && activeSmForAuto != Model_Patchwerk2600 && activeSmForAuto != Model_Viper20 && activeSmForAuto != Model_Pulse101 && activeSmForAuto != Model_NomadII && activeSmForAuto != Model_Vektor7 && activeSmForAuto != Model_ClavierII && activeSmForAuto != Model_Hexa6 && activeSmForAuto != Model_MeridianM1 && activeSmForAuto != Model_VirtuosoVL1 && activeSmForAuto != Model_Colossus55 && activeSmForAuto != Model_Cobalt22 && activeSmForAuto != Model_HyperTwin && activeSmForAuto != Model_PhaseZ1 && activeSmForAuto != Model_Clav && activeSmForAuto != Model_TitanX8 && activeSmForAuto != Model_GrandM && activeSmForAuto != Model_Brute12 && activeSmForAuto != Model_PutneyVCS3 && activeSmForAuto != Model_ChromaPlane
+    if (activeSmForAuto != Model_MelloMicro && activeSmForAuto != Model_Subharmonix && activeSmForAuto != Model_NordicLead && activeSmForAuto != Model_MagneOM1 && activeSmForAuto != Model_SubStationII && activeSmForAuto != Model_OracleV && activeSmForAuto != Model_Helios8 && activeSmForAuto != Model_Solstice80 && activeSmForAuto != Model_Aurelia106 && activeSmForAuto != Model_TitanXa && activeSmForAuto != Model_MonolithD && activeSmForAuto != Model_Patchwerk2600 && activeSmForAuto != Model_Viper20 && activeSmForAuto != Model_Pulse101 && activeSmForAuto != Model_NomadII && activeSmForAuto != Model_Vektor7 && activeSmForAuto != Model_ClavierII && activeSmForAuto != Model_Hexa6 && activeSmForAuto != Model_MeridianM1 && activeSmForAuto != Model_VirtuosoVL1 && activeSmForAuto != Model_Colossus55 && activeSmForAuto != Model_Cobalt22 && activeSmForAuto != Model_HyperTwin && activeSmForAuto != Model_PhaseZ1 && activeSmForAuto != Model_Clav && activeSmForAuto != Model_TitanX8 && activeSmForAuto != Model_GrandM && activeSmForAuto != Model_Brute12 && activeSmForAuto != Model_PutneyVCS3 && activeSmForAuto != Model_ChromaPlane
         && !wasExplicitlyOff(ParamID::flt2On) && (hasAnyKey(ParamID::flt2Cutoff) || hasAnyKey(ParamID::flt2Mode)))
         setParamDirect(ParamID::flt2On, 1.0f);
     if (!wasExplicitlyOff(ParamID::fxChorusOn) && hasPositive(ParamID::fxChorusMix))

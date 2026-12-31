@@ -791,6 +791,10 @@ private:
     int   lastSubhSeq1 = -1;
     int   lastSubhSeq2 = -1;
     float lastSubhTrig = -1.0f;
+    int      lastMelloStateKey = -1;
+    float    lastMelloMeterA   = -1.0f;
+    float    lastMelloMeterB   = -1.0f;
+    uint32_t lastMelloKeyMask  = 0u;
     int   lastClavStateKey = -1;
     float lastClavStrEnv = -1.0f;
     float lastClavWahNorm = -1.0f;

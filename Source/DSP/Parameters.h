@@ -219,6 +219,7 @@ enum SynthModelId
     Model_ChromaPlane,      // Experimental Analog Electromagnetic Synthesizer: 10 Continuously-Running Square-Wave Electromagnetic Coil Fields + Aluminum Eddy-Current & Inductive Pickup Physics + Dual 3D Handheld Pickups + +25dB Preamp + 250ms Envelope Follower + 2x-OS ZDF 4-Pole Self-Modulating LPF + PT2399 Lo-Fi VC Delay + Feedback/RFI EXT Field (KOMA Elektronik & Passepartout Duo Chromaplane inspired)
     Model_NordicLead,       // 1995/1996 Iconic Swedish Virtual Analog Synthesizer (Software v2.x): Dual Band-Limited VA Oscillators (Tri/Saw/Var-PW Pulse + Noise w/ Colour) + Deep Linear FM (Osc2->Osc1) + Hard Sync + 5-Mode ZDF Filter (LP12/LP24/HP24/BP24/Notch+LP12) + Bipolar AD Mod Env + Dual LFO/Arp/Echo + Auto-Stereo Unison + Velocity/Wheel Morph + Wooden Pitch Stick (Clavia Nord Lead 1996 inspired)
     Model_Subharmonix,      // 2020 Semi-Modular Analog Polyrhythmic Synthesizer (Moog Subharmonicon inspired): 2 Analog VCOs + 4 Mixtur-Trautonium Subharmonic Oscillators (/1..16) + Audio-Rate Sub1->PWM + CP3 Mixer + 24dB Self-Oscillating Moog Ladder Filter + Dual Non-Interruptible-Attack AD EGs + Dual 4-Step Quantized Sequencers (OFF/12-ET/8-ET/12-JI/8-JI, +/-1/2/5 Oct) + 4 Schillinger/Rhythmicon Polyrhythm Generators (OR/XOR) + 32-Point Patchbay
+    Model_MelloMicro,       // Modern Swedish Compact Digital Master-Tape Keyboard (Mellotron M4000D Micro inspired): Dual-Bank A/B 24-Bit First-Generation Mellotron (MkI/MkII/M300/M400) & Chamberlin Tape Engine (16 Iconic Tape Voices), Seamless A/MIX/B Crossfade, +/-7st Varispeed Pitch, 1x / 1/2x / 1/4x Half-Speed Playback, M400/MkII/Chamberlin Character, Passive Analog Tone, Capstan Flutter, 8-Second Non-Looping Tape Strip & Dual Color TFT Displays
     Model_Count
 };
 
@@ -258,7 +259,8 @@ inline juce::StringArray getSynthModelNames()
         "Putney VCS3",
         "Chroma Plane",
         "Nordic Lead",
-        "Subharmonix"
+        "Subharmonix",
+        "Velotron D4"
     };
 }
 

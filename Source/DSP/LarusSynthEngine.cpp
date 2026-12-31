@@ -1628,6 +1628,27 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
             subhSeq2Step.store(0, std::memory_order_relaxed);
             subhTrigLed.store(1.0f, std::memory_order_relaxed);
         }
+        if (s.synthModel == Model_MelloMicro)
+        {
+            // Clean Mellotron M4000D Micro Dual-Bank Master-Tape Voice Init!
+            const float seed = static_cast<float>((note * 53) & 255) * (1.0f / 256.0f);
+            v.dx7Phase    = { seed, std::fmod(seed + 0.33f, 1.0f), std::fmod(seed + 0.67f, 1.0f),
+                              std::fmod(seed + 0.17f, 1.0f), std::fmod(seed + 0.51f, 1.0f), std::fmod(seed + 0.83f, 1.0f) };
+            v.laPcmAge    = 0.0f; // Elapsed physical 3/8" tape strip seconds (hits mechanical stop at 8.0s when LOOP=OFF!)
+            v.vlStepPhase = seed; // Capstan wow/flutter LFO phase
+            v.vlPrevSample = 0.0f; // Bank A formant 1 lp/bp states
+            v.vlCurrSample = 0.0f;
+            v.vlApPrev    = 0.0f;  // Bank A formant 2 states
+            v.vlApState   = 0.0f;
+            v.vlAirLpHi   = 0.0f;  // Passive analog Tone LPF state
+            v.dx7Fb1      = 0.0f;  // Tape hiss color LP state
+            v.dx7Fb2      = 0.0f;  // Tape preamp HPF prev
+            v.ssm2044     = { 0.0f, 0.0f, 0.0f, 0.0f }; // Bank B formant 1 & 2 states
+            v.ssm2044R    = { 0.0f, 0.0f, 0.0f, 0.0f }; // Mid-presence & stereo chorus/head states
+            v.laRingPrevL = 0.0f; v.laRingPrevR = 0.0f;
+            v.laRingDcL   = 0.0f; v.laRingDcR   = 0.0f;
+            v.smoothCtrlA = -1.0f; v.smoothCtrlB = -1.0f;
+        }
         if (s.synthModel == Model_TitanXa)
         {
             // Clean 1981 Oberheim OB-Xa Dual-CEM3340 + Dual-CEM3320 Voice Card Init!
@@ -2319,6 +2340,12 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     s.fx.junoBbdMode      = (s.synthModel == Model_Aurelia106);
     s.fx.springReverbMode = (s.synthModel == Model_Patchwerk2600);
     s.fx.highShelfAir     = (s.synthModel <= Model_Pulse101) ? getSynthModelProfile(s.synthModel).highShelfAir : 0.0f;
+    if (s.synthModel == Model_MelloMicro)
+    {
+        melloKeyMask.store(0u, std::memory_order_relaxed);
+        melloMeterA.store(melloMeterA.load(std::memory_order_relaxed) * 0.72f, std::memory_order_relaxed);
+        melloMeterB.store(melloMeterB.load(std::memory_order_relaxed) * 0.72f, std::memory_order_relaxed);
+    }
 
     float* outL = buffer.getWritePointer(0);
     float* outR = buffer.getWritePointer(1);
@@ -9941,6 +9968,291 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                     std::fill(bypassR, bypassR + activeLen, 0.0f);
                 }
             }
+            // === DEDICATED MELLOTRON M4000D MICRO DUAL-BANK MASTER-TAPE ENGINE (Model_MelloMicro) ===
+            // Official Mellotron M4000D Micro Specs & Sound Card 01 (16 Iconic Mellotron MkI/MkII/M300/M400 & Chamberlin Tapes):
+            //   1) Dual Simultaneous Master-Tape Banks (Bank A + Bank B) with seamless A / MIX / B crossfade!
+            //   2) True Varispeed PITCH (+/-700 cents) & SPEED (1x / 1/2x / 1/4x): slows pitch, formants, vibrato & bandwidth together!
+            //   3) Authentic 8-Second Non-Looping Tape Strip (LOOP=OFF hits tape end at 8s/16s/32s; LOOP=ON sustains infinitely)!
+            //   4) Pinch-Roller Engagement Scoop, Dual-Sine Capstan Wow/Flutter, Felt Key Clack & 3/8" Magnetic Oxide Tape Hiss!
+            //   5) 3 Hardware Character Preamps (0=M400 Solid-State CMC-10, 1=MkII 1963 British Tube, 2=1950s Chamberlin Lo-Fi Head)!
+            //   6) Authentic Passive Analog TONE Knob (650 Hz .. 11 kHz) + Mono Aftertouch +6 dB Analog Volume Swell!
+            else if (s.synthModel == Model_MelloMicro)
+            {
+                const auto& trig  = FastTrigLUT::get();
+                const float invSr = 1.0f / std::max(8000.0f, sr);
+                const float atVal = juce::jlimit(0.0f, 1.0f, std::max(aftertouch, v.mpePressureSmooth));
+
+                auto fastTanh = [](float x) noexcept -> float
+                {
+                    x = juce::jlimit(-2.95f, 2.95f, x);
+                    const float x2 = x * x;
+                    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+                };
+
+                // Front-panel controls
+                const int   tapeA     = juce::jlimit(0, 15, static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, s.oscAWtPos) * 15.0f)));
+                const int   tapeB     = juce::jlimit(0, 15, static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, s.oscBWtPos) * 15.0f)));
+                const float mixAB     = juce::jlimit(0.0f, 1.0f, s.oscABlend); // 0=A, 0.5=MIX, 1=B
+                const float gainA     = std::cos(mixAB * 1.5707963f);
+                const float gainB     = std::sin(mixAB * 1.5707963f);
+                const int   speedMode = juce::jlimit(0, 2, s.fltMode);         // 0=1x, 1=1/2x (-1 oct), 2=1/4x (-2 oct)
+                const float speedRat  = (speedMode == 0) ? 1.0f : ((speedMode == 1) ? 0.5f : 0.25f);
+                const int   charMode  = juce::jlimit(0, 2, s.oscAWarpMode);    // 0=M400, 1=MkII, 2=CHMB
+                const float flutter   = juce::jlimit(0.0f, 1.0f, s.fltDrive);
+                const float tapeAge   = juce::jlimit(0.0f, 1.0f, s.fltFat);
+                const bool  loopMode  = s.subDirect;                           // 0=8s physical tape stop, 1=looped sustain
+                const float octMul    = std::pow(2.0f, static_cast<float>(juce::jlimit(-1, 1, s.oscAOct))); // LOW/MID/HIGH switch
+                const float pitchSemi = juce::jlimit(-1.0f, 1.0f, s.modAmt[0]) * 7.0f; // +/-700 cents varispeed PITCH!
+                const float varispeed = speedRat * std::pow(2.0f, pitchSemi / 12.0f);
+                const float atSwell   = 1.0f + atVal * 0.85f; // Official M4000D Micro Mono Aftertouch +6 dB volume swell!
+                const float outVol    = juce::jlimit(0.05f, 1.25f, s.subLevel) * atSwell * 1.12f;
+
+                // Acoustic voice recipe for all 16 authentic Sound Card 01 Mellotron & Chamberlin Master Tapes!
+                struct TapeVoiceSpec
+                {
+                    float f1Hz, q1, g1;       // Primary acoustic body / vocal formant
+                    float f2Hz, q2, g2;       // Secondary brilliance / vocal formant
+                    float detCents;           // Natural multi-player tape ensemble detune
+                    float vibHz, vibDepth;    // Baked-on-tape player vibrato (slowed by varispeed!)
+                    float breathAmt;          // Chiff / bow-rosin / wind-chest air noise
+                    float chiffDur;           // Attack transient breath/mallet burst duration (sec)
+                    float waveType;           // 0=Flute/Hollow, 1=Bowed Strings, 2=Choir, 3=Brass, 4=Organ, 5=Celeste/Vibes
+                    float decaySec;           // 0=sustained tape, >0=struck bar decay (Celeste/Vibes)
+                    float tremHz, tremDepth;  // Motor tremolo (Vibes w/ Vib!)
+                };
+                static constexpr TapeVoiceSpec kSpec[16] = {
+                    // 0: MkII Flute ("Strawberry Fields")
+                    {  520.0f, 1.4f, 0.72f, 1750.0f, 2.0f, 0.45f,  2.5f, 5.3f, 0.14f, 0.34f, 0.065f, 0.0f, 0.0f, 0.0f, 0.0f },
+                    // 1: M400 3 Violins
+                    {  440.0f, 1.5f, 0.68f, 2350.0f, 2.4f, 0.58f,  7.2f, 5.1f, 0.16f, 0.16f, 0.090f, 1.0f, 0.0f, 0.0f, 0.0f },
+                    // 2: M400 8 Voice Choir
+                    {  620.0f, 2.8f, 0.88f, 1180.0f, 3.2f, 0.76f, 10.5f, 4.7f, 0.12f, 0.22f, 0.110f, 2.0f, 0.0f, 0.0f, 0.0f },
+                    // 3: M400 Cello
+                    {  210.0f, 1.6f, 0.78f, 1150.0f, 2.1f, 0.52f,  4.8f, 4.5f, 0.13f, 0.18f, 0.100f, 1.0f, 0.0f, 0.0f, 0.0f },
+                    // 4: M300 Strings B Low
+                    {  260.0f, 1.5f, 0.74f,  980.0f, 1.9f, 0.48f,  8.5f, 4.6f, 0.14f, 0.14f, 0.095f, 1.0f, 0.0f, 0.0f, 0.0f },
+                    // 5: M400 16 Violins
+                    {  500.0f, 1.4f, 0.65f, 2800.0f, 2.2f, 0.64f, 12.5f, 5.4f, 0.18f, 0.15f, 0.110f, 1.0f, 0.0f, 0.0f, 0.0f },
+                    // 6: M400 4V Female Choir
+                    {  780.0f, 3.0f, 0.85f, 1520.0f, 3.4f, 0.78f,  9.0f, 5.0f, 0.14f, 0.24f, 0.100f, 2.0f, 0.0f, 0.0f, 0.0f },
+                    // 7: M400 Boys Choir
+                    {  680.0f, 2.9f, 0.84f, 2150.0f, 3.6f, 0.74f,  6.5f, 4.2f, 0.07f, 0.26f, 0.085f, 2.0f, 0.0f, 0.0f, 0.0f },
+                    // 8: MkII Brass
+                    {  540.0f, 1.8f, 0.70f, 1850.0f, 2.5f, 0.72f,  6.0f, 5.6f, 0.09f, 0.12f, 0.045f, 3.0f, 0.0f, 0.0f, 0.0f },
+                    // 9: M400 2 Brass
+                    {  380.0f, 1.6f, 0.74f, 1220.0f, 2.0f, 0.56f,  5.2f, 4.9f, 0.08f, 0.10f, 0.055f, 3.0f, 0.0f, 0.0f, 0.0f },
+                    // 10: MkI Rev Organ Loop
+                    {  420.0f, 1.3f, 0.62f, 1650.0f, 1.8f, 0.54f,  3.2f, 6.0f, 0.06f, 0.06f, 0.025f, 4.0f, 0.0f, 0.0f, 0.0f },
+                    // 11: M400 Pipe Organ
+                    {  340.0f, 1.4f, 0.68f, 2200.0f, 1.9f, 0.60f,  4.0f, 0.0f, 0.00f, 0.14f, 0.040f, 4.0f, 0.0f, 0.0f, 0.0f },
+                    // 12: M400 '66 Celeste
+                    {  920.0f, 1.5f, 0.58f, 3100.0f, 2.2f, 0.66f,  1.8f, 0.0f, 0.00f, 0.16f, 0.020f, 5.0f, 2.1f, 0.0f, 0.0f },
+                    // 13: M400 Vibes w/ Vib
+                    {  580.0f, 1.4f, 0.64f, 1950.0f, 1.8f, 0.42f,  1.5f, 0.0f, 0.00f, 0.10f, 0.018f, 5.0f, 2.8f, 5.7f, 0.48f },
+                    // 14: Chmb 500 Flute
+                    {  460.0f, 1.5f, 0.76f, 1480.0f, 2.1f, 0.42f,  3.8f, 5.1f, 0.16f, 0.40f, 0.075f, 0.0f, 0.0f, 0.0f, 0.0f },
+                    // 15: Chmb M-Series Cello
+                    {  195.0f, 1.7f, 0.80f, 1040.0f, 2.2f, 0.48f,  5.5f, 4.3f, 0.15f, 0.24f, 0.110f, 1.0f, 0.0f, 0.0f, 0.0f }
+                };
+                const auto& spA = kSpec[tapeA];
+                const auto& spB = kSpec[tapeB];
+
+                // Passive Analog Tone (2-Pole -12 dB/oct RC/LC Mellotron roll-off) + Character Preamp Bandwidth!
+                const float charBwHz  = (charMode == 0) ? 9800.0f : ((charMode == 1) ? 7200.0f : 5200.0f);
+                const float charDrive = (charMode == 0) ? 1.08f   : ((charMode == 1) ? 1.38f   : 1.62f);
+                const float toneHz    = juce::jlimit(340.0f, charBwHz, s.fltCutoff * (0.45f + 0.55f * speedRat));
+                const float toneAlpha = 1.0f - std::exp(-6.2831853f * toneHz * invSr);
+                const float hissAlpha = 1.0f - std::exp(-6.2831853f * (2600.0f * (0.5f + 0.5f * speedRat)) * invSr);
+                const float dcAlpha   = std::exp(-6.2831853f * (charMode == 2 ? 95.0f : (charMode == 1 ? 68.0f : 48.0f)) * invSr);
+
+                // Precompute 2-formant SVF coefficients for Bank A & Bank B (scaled by varispeed!)
+                const float gA1 = std::min(0.82f, std::tan(3.14159265f * juce::jlimit(80.0f, 0.38f * sr, spA.f1Hz * varispeed) * invSr));
+                const float gA2 = std::min(0.82f, std::tan(3.14159265f * juce::jlimit(120.0f, 0.38f * sr, spA.f2Hz * varispeed) * invSr));
+                const float rA1 = 1.0f / spA.q1, rA2 = 1.0f / spA.q2;
+                const float gB1 = std::min(0.82f, std::tan(3.14159265f * juce::jlimit(80.0f, 0.38f * sr, spB.f1Hz * varispeed) * invSr));
+                const float gB2 = std::min(0.82f, std::tan(3.14159265f * juce::jlimit(120.0f, 0.38f * sr, spB.f2Hz * varispeed) * invSr));
+                const float rB1 = 1.0f / spB.q1, rB2 = 1.0f / spB.q2;
+
+                // Tape speed & pitch-bend base Hz
+                const float rootHz = juce::jlimit(18.0f, 0.38f * sr, baseFreq * octMul * varispeed * mpeBendRatio);
+
+                auto synthBankRaw = [&](const TapeVoiceSpec& sp, float p0, float p1, float p2, float wn, float ageSec) noexcept -> float
+                {
+                    const float s0 = trig.sin01(p0);
+                    const float s1 = trig.sin01(p1);
+                    const float s2 = trig.sin01(p2);
+                    float y = 0.0f;
+                    if (sp.waveType < 0.5f) // Flute: hollow odd-heavy fundamental + 2nd/3rd harmonics + woody chiff
+                    {
+                        const float h2 = trig.sin01(p0 * 2.0f) * 0.24f;
+                        const float h3 = trig.sin01(p0 * 3.0f) * 0.14f;
+                        y = (s0 * 0.78f + s1 * 0.22f + h2 + h3);
+                    }
+                    else if (sp.waveType < 1.5f) // Bowed Strings: 3-player slightly detuned warm saw/tri rosin ensemble
+                    {
+                        const float saw0 = (2.0f * p0 - 1.0f) * 0.65f + s0 * 0.35f;
+                        const float saw1 = (2.0f * p1 - 1.0f) * 0.65f + s1 * 0.35f;
+                        const float saw2 = (2.0f * p2 - 1.0f) * 0.65f + s2 * 0.35f;
+                        y = (saw0 + saw1 * 0.88f + saw2 * 0.82f) * 0.42f;
+                    }
+                    else if (sp.waveType < 2.5f) // Choir: multi-voice rich glottal pulse/saw choir cluster
+                    {
+                        const float gl0 = ((p0 < 0.38f) ? 1.0f : -0.62f) * 0.55f + (2.0f * p0 - 1.0f) * 0.45f;
+                        const float gl1 = ((p1 < 0.42f) ? 1.0f : -0.68f) * 0.55f + (2.0f * p1 - 1.0f) * 0.45f;
+                        const float gl2 = s2 * 0.65f + (2.0f * p2 - 1.0f) * 0.35f;
+                        y = (gl0 + gl1 * 0.90f + gl2 * 0.78f) * 0.40f;
+                    }
+                    else if (sp.waveType < 3.5f) // Brass: bold bright saw + 2nd/3rd brass harmonics + lip bite
+                    {
+                        const float br0 = (2.0f * p0 - 1.0f);
+                        const float br1 = (2.0f * p1 - 1.0f);
+                        const float br2 = trig.sin01(p0 * 2.0f) * 0.35f + trig.sin01(p0 * 3.0f) * 0.22f;
+                        y = (br0 * 0.55f + br1 * 0.45f + br2) * 0.65f;
+                    }
+                    else if (sp.waveType < 4.5f) // Organ: vintage drawbar 16'+8'+4'+2-2/3'+2' pipes
+                    {
+                        y = s0 * 0.52f + trig.sin01(p0 * 2.0f) * 0.36f + trig.sin01(p1 * 3.0f) * 0.22f
+                          + trig.sin01(p2 * 4.0f) * 0.18f + trig.sin01(p0 * 0.5f) * 0.28f;
+                        y *= 0.68f;
+                    }
+                    else // Celeste / Vibes: pure resonant bar + inharmonic metallic shimmer + natural bar decay!
+                    {
+                        const float barEnv = std::exp(-ageSec / std::max(0.25f, sp.decaySec));
+                        const float bellEnv = std::exp(-ageSec * 4.2f);
+                        const float trem = (sp.tremDepth > 0.01f) ? (1.0f - sp.tremDepth * (0.5f - 0.5f * trig.sin01(ageSec * sp.tremHz))) : 1.0f;
+                        y = (s0 * 0.82f + trig.sin01(p1 * 2.756f) * 0.30f * bellEnv + trig.sin01(p2 * 5.404f) * 0.14f * bellEnv) * barEnv * trem;
+                    }
+                    // Authentic tape-recorded chiff / bow rosin / mallet attack transient!
+                    const float chiffEnv = std::exp(-ageSec / std::max(0.012f, sp.chiffDur));
+                    const float air = wn * sp.breathAmt * (0.16f + 0.84f * chiffEnv);
+                    return y + air;
+                };
+
+                float pA0 = v.dx7Phase[0], pA1 = v.dx7Phase[1], pA2 = v.dx7Phase[2];
+                float pB0 = v.dx7Phase[3], pB1 = v.dx7Phase[4], pB2 = v.dx7Phase[5];
+                float ageSec = v.laPcmAge;
+                float wowPh  = v.vlStepPhase;
+                float fA1_lp = v.vlPrevSample, fA1_bp = v.vlCurrSample;
+                float fA2_lp = v.vlApPrev,     fA2_bp = v.vlApState;
+                float fB1_lp = v.ssm2044[0],   fB1_bp = v.ssm2044[1];
+                float fB2_lp = v.ssm2044[2],   fB2_bp = v.ssm2044[3];
+                float toneLp1 = v.vlAirLpHi,   toneLp2 = v.dx7Fb2;
+                float hissLp = v.dx7Fb1;
+                float dcXL   = v.laRingPrevL, dcYL = v.laRingDcL;
+                float dcXR   = v.laRingPrevR, dcYR = v.laRingDcR;
+                uint32_t rng = v.rngState;
+                float pkA = 0.0f, pkB = 0.0f;
+
+                const float detRatA1 = std::pow(2.0f,  spA.detCents / 1200.0f);
+                const float detRatA2 = std::pow(2.0f, -spA.detCents * 0.85f / 1200.0f);
+                const float detRatB1 = std::pow(2.0f,  spB.detCents / 1200.0f);
+                const float detRatB2 = std::pow(2.0f, -spB.detCents * 0.85f / 1200.0f);
+                const float charScoop = (charMode == 0) ? 14.0f : ((charMode == 1) ? 28.0f : 38.0f);
+
+                for (int i = 0; i < activeLen; ++i)
+                {
+                    ageSec += varispeed * invSr; // Real physical tape strip position in seconds!
+
+                    // 1. Authentic 8-Second Non-Looping Physical Tape Stop (when LOOP == OFF!)
+                    float tapeStripEnv = 1.0f;
+                    if (!loopMode && ageSec > 7.85f)
+                        tapeStripEnv = juce::jlimit(0.0f, 1.0f, 1.0f - (ageSec - 7.85f) / 0.18f);
+
+                    // 2. Capstan Flywheel Wow/Flutter + Pinch-Roller Attack Pitch Scoop
+                    wowPh += (0.42f * varispeed) * invSr;
+                    if (wowPh >= 1.0f) wowPh -= 1.0f;
+                    const float wowCents = (trig.sin01(wowPh) * 14.0f + trig.sin01(wowPh * 13.7f) * 6.5f) * (0.14f + 0.86f * flutter);
+                    const float scoopCents = -charScoop * (0.25f + 0.75f * flutter) * std::exp(-ageSec * 28.0f);
+
+                    // Baked-on-tape instrument vibrato (slowed down naturally by varispeed!)
+                    const float vibA = (spA.vibDepth > 0.0f) ? (trig.sin01(ageSec * spA.vibHz) * spA.vibDepth * 100.0f * std::min(1.0f, ageSec * 3.0f)) : 0.0f;
+                    const float vibB = (spB.vibDepth > 0.0f) ? (trig.sin01(ageSec * spB.vibHz + 0.25f) * spB.vibDepth * 100.0f * std::min(1.0f, ageSec * 3.0f)) : 0.0f;
+
+                    const float dtA0 = juce::jlimit(1e-5f, 0.44f, rootHz * std::pow(2.0f, (wowCents + scoopCents + vibA) / 1200.0f) * invSr);
+                    const float dtB0 = juce::jlimit(1e-5f, 0.44f, rootHz * std::pow(2.0f, (wowCents + scoopCents + vibB) / 1200.0f) * invSr);
+
+                    pA0 += dtA0;            if (pA0 >= 1.0f) pA0 -= 1.0f;
+                    pA1 += dtA0 * detRatA1; if (pA1 >= 1.0f) pA1 -= 1.0f;
+                    pA2 += dtA0 * detRatA2; if (pA2 >= 1.0f) pA2 -= 1.0f;
+                    pB0 += dtB0;            if (pB0 >= 1.0f) pB0 -= 1.0f;
+                    pB1 += dtB0 * detRatB1; if (pB1 >= 1.0f) pB1 -= 1.0f;
+                    pB2 += dtB0 * detRatB2; if (pB2 >= 1.0f) pB2 -= 1.0f;
+
+                    rng = rng * 1664525u + 1013904223u;
+                    const float wn = (static_cast<float>(rng >> 8) * (1.0f / 8388608.0f)) - 1.0f;
+                    hissLp += hissAlpha * (wn - hissLp);
+
+                    // 3. Bank A & Bank B Acoustic Tape Synthesis + Dual Formant Body Resonators!
+                    float sigA = 0.0f;
+                    if (gainA > 0.002f)
+                    {
+                        const float rawA = synthBankRaw(spA, pA0, pA1, pA2, hissLp, ageSec);
+                        const float hpA1 = rawA - fA1_lp - rA1 * fA1_bp; fA1_bp += gA1 * hpA1; fA1_lp += gA1 * fA1_bp;
+                        const float hpA2 = rawA - fA2_lp - rA2 * fA2_bp; fA2_bp += gA2 * hpA2; fA2_lp += gA2 * fA2_bp;
+                        sigA = (rawA * 0.28f + fA1_bp * spA.g1 + fA2_bp * spA.g2) * gainA;
+                        pkA  = std::max(pkA, std::abs(sigA));
+                    }
+                    float sigB = 0.0f;
+                    if (gainB > 0.002f)
+                    {
+                        const float rawB = synthBankRaw(spB, pB0, pB1, pB2, hissLp, ageSec);
+                        const float hpB1 = rawB - fB1_lp - rB1 * fB1_bp; fB1_bp += gB1 * hpB1; fB1_lp += gB1 * fB1_bp;
+                        const float hpB2 = rawB - fB2_lp - rB2 * fB2_bp; fB2_bp += gB2 * hpB2; fB2_lp += gB2 * fB2_bp;
+                        sigB = (rawB * 0.28f + fB1_bp * spB.g1 + fB2_bp * spB.g2) * gainB;
+                        pkB  = std::max(pkB, std::abs(sigB));
+                    }
+
+                    // 4. Mechanical Felt Key-Click + 3/8" Magnetic Tape Oxide Hiss + Preamp Character Saturation + Passive Tone!
+                    const float keyClick = wn * tapeAge * 0.14f * std::exp(-ageSec * 220.0f);
+                    const float tapeHiss = hissLp * (0.004f + 0.022f * tapeAge) * (charMode == 2 ? 1.65f : 1.0f);
+                    const float preTape  = ((sigA + sigB) * tapeStripEnv + keyClick + tapeHiss);
+                    const float satTape  = fastTanh(preTape * (charDrive + tapeAge * 0.45f)) / (0.88f + 0.25f * charDrive);
+                    toneLp1 += toneAlpha * (satTape - toneLp1);
+                    toneLp2 += toneAlpha * (toneLp1 - toneLp2);
+
+                    // Subtle organic stereo image (Bank A slightly left, Bank B slightly right when blended!)
+                    const float bankDiff = (sigA - sigB) * 0.14f * tapeStripEnv;
+                    const float sigL = (toneLp2 + bankDiff) * outVol;
+                    const float sigR = (toneLp2 - bankDiff) * outVol;
+
+                    dcYL = sigL - dcXL + dcAlpha * dcYL; dcXL = sigL;
+                    dcYR = sigR - dcXR + dcAlpha * dcYR; dcXR = sigR;
+                    toFltL[i] = dcYL;
+                    toFltR[i] = dcYR;
+                }
+
+                auto cleanF = [](float x) noexcept { return (x > -1e3f && x < 1e3f) ? x : 0.0f; };
+                v.dx7Phase[0] = pA0; v.dx7Phase[1] = pA1; v.dx7Phase[2] = pA2;
+                v.dx7Phase[3] = pB0; v.dx7Phase[4] = pB1; v.dx7Phase[5] = pB2;
+                v.laPcmAge     = ageSec;
+                v.vlStepPhase  = wowPh;
+                v.vlPrevSample = cleanF(fA1_lp); v.vlCurrSample = cleanF(fA1_bp);
+                v.vlApPrev     = cleanF(fA2_lp); v.vlApState    = cleanF(fA2_bp);
+                v.ssm2044[0]   = cleanF(fB1_lp); v.ssm2044[1]   = cleanF(fB1_bp);
+                v.ssm2044[2]   = cleanF(fB2_lp); v.ssm2044[3]   = cleanF(fB2_bp);
+                v.vlAirLpHi    = cleanF(toneLp1);
+                v.dx7Fb2       = cleanF(toneLp2);
+                v.dx7Fb1       = cleanF(hissLp);
+                v.laRingPrevL  = cleanF(dcXL); v.laRingDcL = cleanF(dcYL);
+                v.laRingPrevR  = cleanF(dcXR); v.laRingDcR = cleanF(dcYR);
+                v.rngState     = rng;
+
+                // Update live Dual-TFT green bar meters & 25-key Fatar C3-C5 keybed LED mask!
+                melloMeterA.store(juce::jlimit(0.0f, 1.0f, pkA * 1.45f), std::memory_order_relaxed);
+                melloMeterB.store(juce::jlimit(0.0f, 1.0f, pkB * 1.45f), std::memory_order_relaxed);
+                if (v.held)
+                {
+                    const int rel25 = v.midiNote - 48; // C3..C5 on 25-key Fatar keybed
+                    if (rel25 >= 0 && rel25 < 25)
+                        melloKeyMask.fetch_or(1u << static_cast<uint32_t>(rel25), std::memory_order_relaxed);
+                }
+
+                if (anyBypass)
+                {
+                    std::fill(bypassL, bypassL + activeLen, 0.0f);
+                    std::fill(bypassR, bypassR + activeLen, 0.0f);
+                }
+            }
             // Official Sequential Prophet-5 User's Guide (v1.3) + SSM2040/SSI2140 & CEM3320 Schematic Physics:
             //   1) Dual CEM 3340 Analog VCOs w/ Simultaneous Additive Waveshapes (Osc A: Saw+Pulse; Osc B: Saw+Tri+Pulse)
             //   2) True Sub-Sample Hard Sync (Osc A synced to Osc B!) + Osc B LO FREQ (5x Per-Voice Poly LFO!) & KBD OFF (9-Oct Drone!)
@@ -13487,7 +13799,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             // 5. Filter 1 & Optional Dual Filter 2 (Hexa 6, Page IIx, Linear 50, Meridian M1, Virtuoso VL1, Colossus 55, Cobalt 2.2 & Phase Z1 run their own dedicated engines!)
             float* voiceSigL = toFltL;
             float* voiceSigR = toFltR;
-            if (s.fltOn && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix)
+            if (s.fltOn && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro)
             {
                 // Iconic TB-303 Velocity + ACCENT Knob Capacitor Bite on accented notes!
                 const float accentKnob = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[1]) * 1.4f);
@@ -13505,7 +13817,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 voiceSigR = fltOutR;
             }
 
-            if (s.flt2On && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix)
+            if (s.flt2On && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro)
             {
                 float cutoff2 = juce::jlimit(24.0f, 20000.0f, s.flt2Cutoff * v.cachedCutoff2ModRatio);
                 // Viper 20 (Korg MS-20) runs BOTH HPF Peak & LPF Peak through true Korg-35 Sallen-Key diode-clipped loops!
@@ -13531,7 +13843,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
 
             // 6. Voice-Card Pan, Velocity, Amp Envelope & Sum into Stereo Bus!
             float voiceCardPan = 0.0f;
-            if (s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Hexa6 && s.synthModel != Model_Colossus55 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && modelProf.voicePanSpread > 0.01f)
+            if (s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Hexa6 && s.synthModel != Model_Colossus55 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && modelProf.voicePanSpread > 0.01f)
                 voiceCardPan = ((((vIdx & 1u) == 0u) ? -1.0f : 1.0f) * modelProf.voicePanSpread * 0.42f);
             float panM = juce::jlimit(-1.0f, 1.0f, mod[ModDst_MasterPan] + voiceCardPan);
             const float velScale = (0.28f + 0.72f * v.velocity) * 0.45f;
