@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "UI/ArturiaHardwareSprites.h"
 #include <gin_graphics/gin_graphics.h>
 #include <melatonin_blur/melatonin_blur.h>
 
@@ -17,12 +18,13 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
     setOpaque(true);
     setLookAndFeel(&lookAndFeel);
 
-    // --- Header Controls: Categorized 5-Submenu Instrument Library ---
+    // --- Header Controls: Categorized 6-Submenu Instrument Library ---
     {
         const auto names = getSynthModelNames();
-        juce::PopupMenu iconicMenu, modernMenu, vocalMenu, physicalMenu, experimentalMenu;
+        juce::PopupMenu iconicMenu, modernMenu, vocalMenu, physicalMenu, experimentalMenu, percussiveMenu;
         for (int i = 0; i < names.size(); ++i)
         {
+            if (i == Model_Vektor7) continue; // Yamaha DX7 DSP temporarily shelved for full ground-up rewrite (UI preserved intact!)
             const int itemId = i + 1; // 1-based JUCE ComboBox ID = SynthModelId + 1
             if (i == Model_LarusDefault || i == Model_HyperTwin || i == Model_TitanX8 || i == Model_GrandM || i == Model_Brute12 || i == Model_SubStationII)
                 modernMenu.addItem(itemId, names[i]);
@@ -30,8 +32,10 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
                 vocalMenu.addItem(itemId, names[i]);
             else if (i == Model_Clav)
                 physicalMenu.addItem(itemId, names[i]);
-            else if (i == Model_MagneOM1)
+            else if (i == Model_MagneOM1 || i == Model_ChromaPlane)
                 experimentalMenu.addItem(itemId, names[i]);
+            else if (i == Model_Subharmonix)
+                percussiveMenu.addItem(itemId, names[i]);
             else
                 iconicMenu.addItem(itemId, names[i]);
         }
@@ -41,8 +45,9 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
         rootMenu->addSubMenu("Vocal Synths",             vocalMenu);
         rootMenu->addSubMenu("Physical Modeling Synths", physicalMenu);
         rootMenu->addSubMenu("Experimental Synths",      experimentalMenu);
+        rootMenu->addSubMenu("Percussive Synths",        percussiveMenu);
     }
-    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 30 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental - or let Gemini AI auto-pick!)");
+    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 34 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental / Percussive - or let Gemini AI auto-pick!)");
     synthModelBox.onChange = [this]()
     {
         if (updatingSynthModelBox) return;
@@ -54,54 +59,54 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
             selectTab(0);
             syncMacroLabels();
             const auto& prof = getSynthModelProfile(idx);
-            updatingPresetBox = true;
-            presetBox.setText(juce::String(prof.name) + " | Init", juce::dontSendNotification);
-            updatingPresetBox = false;
+            syncPresetDisplay(juce::String(prof.name) + " Init", "INIT");
             setAiStatus("Loaded Instrument: " + juce::String(prof.name) + " (" + prof.tagline + ")", LarusColors::lime);
         }
     };
     addAndMakeVisible(synthModelBox);
 
-    prevPresetBtn.onClick = [this]()
+    auto stepPreset = [this](int delta)
     {
+        const auto& all = FactoryPresets::getAll();
+        const int n = static_cast<int>(all.size());
+        if (n <= 0) return;
+
+        const int curModel = audioProcessor.getActiveSynthModel();
         int cur = audioProcessor.getCurrentProgram();
-        int n = audioProcessor.getNumPrograms();
-        int next = (cur - 1 + n) % n;
+        // If current preset belongs to a different synth (e.g. after switching via synthModelBox), jump directly into this synth's 15 presets!
+        if (cur < 0 || cur >= n || all[static_cast<size_t>(cur)].synthModel != curModel)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                if (all[static_cast<size_t>(i)].synthModel == curModel)
+                {
+                    cur = (delta > 0) ? (i - 1 + n) % n : i;
+                    break;
+                }
+            }
+        }
+
+        int next = cur;
+        for (int tries = 0; tries < n; ++tries)
+        {
+            next = (next + delta + n) % n;
+            if (all[static_cast<size_t>(next)].synthModel != Model_Vektor7) break;
+        }
         audioProcessor.loadFactoryPreset(next);
         syncActiveSynthView();
         syncMacroLabels();
-        updatingPresetBox = true;
-        presetBox.setSelectedId(next + 1, juce::dontSendNotification);
-        updatingPresetBox = false;
+        syncPresetDisplay();
+        if (synthPage) synthPage->refreshVisualizers();
     };
-    nextPresetBtn.onClick = [this]()
-    {
-        int cur = audioProcessor.getCurrentProgram();
-        int n = audioProcessor.getNumPrograms();
-        int next = (cur + 1) % n;
-        audioProcessor.loadFactoryPreset(next);
-        syncActiveSynthView();
-        syncMacroLabels();
-        updatingPresetBox = true;
-        presetBox.setSelectedId(next + 1, juce::dontSendNotification);
-        updatingPresetBox = false;
-    };
+
+    prevPresetBtn.onClick = [stepPreset]() { stepPreset(-1); };
+    nextPresetBtn.onClick = [stepPreset]() { stepPreset(+1); };
     addAndMakeVisible(prevPresetBtn);
     addAndMakeVisible(nextPresetBtn);
 
-    populatePresetDropdown();
-    presetBox.onChange = [this]()
-    {
-        if (updatingPresetBox) return;
-        int id = presetBox.getSelectedId();
-        if (id >= 1 && id <= audioProcessor.getNumPrograms())
-        {
-            audioProcessor.loadFactoryPreset(id - 1);
-            syncActiveSynthView();
-            syncMacroLabels();
-        }
-    };
-    addAndMakeVisible(presetBox);
+    presetDisplayBtn.onClick = [this]() { togglePresetBrowser(); };
+    addAndMakeVisible(presetDisplayBtn);
+    syncPresetDisplay();
 
     // Undo / Redo / A-B Compare Buttons!
     undoBtn.onClick = [this]()
@@ -180,12 +185,19 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
 
     glideKnob  = std::make_unique<KnobBox>(audioProcessor.getAPVTS(), ParamID::glideTime, "GLIDE", LarusColors::purple);
     masterKnob = std::make_unique<KnobBox>(audioProcessor.getAPVTS(), ParamID::masterGain, "MASTER", LarusColors::cyan);
+    glideKnob->setLabelContrastsWithHeader(true);
+    masterKnob->setLabelContrastsWithHeader(true);
     addAndMakeVisible(glideKnob.get());
     addAndMakeVisible(masterKnob.get());
 
     // --- Always-Visible Gemini AI Quick Bar ---
-    quickPromptEdit.setTextToShowWhenEmpty("Gemini AI: Describe any sound (e.g. '80s DX7 electric piano', 'acoustic harp', 'analog bass' - any language)...", LarusColors::textDim);
+    quickPromptEdit.setTextToShowWhenEmpty("Gemini AI: Describe any sound (e.g. 'Prophet-5 warm brass', 'acoustic harp', 'analog bass' - any language)...", LarusColors::textDim);
     quickPromptEdit.setFont(juce::FontOptions(13.0f));
+    quickPromptEdit.onTextChange = [this]()
+    {
+        // Prevent QWERTY piano keys from getting latched while typing in the AI prompt bar!
+        midiKeyboard.releaseAllStuckUiKeys();
+    };
     quickPromptEdit.onReturnKey = [this]()
     {
         if (quickPromptEdit.getText().trim().isNotEmpty())
@@ -345,9 +357,7 @@ void LarusAudioProcessorEditor::ensureTabCreated(int tabIndex)
                 syncMacroLabels();
                 if (synthPage) synthPage->refreshVisualizers();
                 const juce::String synthNm = getSynthModelProfile(audioProcessor.getActiveSynthModel()).name;
-                updatingPresetBox = true;
-                presetBox.setText("VAR | " + synthNm + " | " + nm, juce::dontSendNotification);
-                updatingPresetBox = false;
+                syncPresetDisplay(nm, "AI");
                 setAiStatus("Variation Loaded -> [" + synthNm + "] " + nm, LarusColors::lime);
             }
         };
@@ -372,9 +382,7 @@ void LarusAudioProcessorEditor::ensureTabCreated(int tabIndex)
             syncActiveSynthView(true);
             syncMacroLabels();
             if (synthPage) synthPage->refreshVisualizers();
-            updatingPresetBox = true;
-            presetBox.setSelectedId(facIdx + 1, juce::dontSendNotification);
-            updatingPresetBox = false;
+            syncPresetDisplay();
             setAiStatus("Loaded Factory Preset: " + audioProcessor.getCurrentPatchName(), LarusColors::lime);
         };
         aiCbs.onSaveUserPreset = [this](const juce::String& nm, const juce::String& cat)
@@ -390,9 +398,7 @@ void LarusAudioProcessorEditor::ensureTabCreated(int tabIndex)
                 syncActiveSynthView(true);
                 syncMacroLabels();
                 if (synthPage) synthPage->refreshVisualizers();
-                updatingPresetBox = true;
-                presetBox.setText("USER | " + nm, juce::dontSendNotification);
-                updatingPresetBox = false;
+                syncPresetDisplay(nm, "USER");
                 setAiStatus("User Preset Loaded: " + nm, LarusColors::lime);
             }
         };
@@ -443,6 +449,9 @@ void LarusAudioProcessorEditor::parentHierarchyChanged()
 
 void LarusAudioProcessorEditor::visibilityChanged()
 {
+    // Safely persist any lock-free audio-thread MIDI Learn capture on the message thread
+    audioProcessor.commitPendingMidiLearn();
+
     if (!isShowing())
         bgCache = {};
 }
@@ -564,15 +573,84 @@ void LarusAudioProcessorEditor::setTheme(LarusThemeId /*themeId*/, bool /*savePr
     repaint();
 }
 
-void LarusAudioProcessorEditor::populatePresetDropdown()
+void LarusAudioProcessorEditor::openPresetBrowser(int synthModelFilter)
 {
-    updatingPresetBox = true;
-    presetBox.clear(juce::dontSendNotification);
+    midiKeyboard.releaseAllStuckUiKeys();
+    if (!presetBrowser)
+    {
+        AnalogPresetBrowserOverlay::Callbacks cbs;
+        cbs.onPresetAudition = [this](int facIdx)
+        {
+            audioProcessor.loadFactoryPreset(facIdx);
+            syncActiveSynthView();
+            syncMacroLabels();
+            syncPresetDisplay();
+            if (synthPage) synthPage->refreshVisualizers();
+            if (presetBrowser && presetBrowser->isVisible())
+                presetBrowser->toFront(false);
+        };
+        cbs.onPresetCommitAndClose = [this](int facIdx)
+        {
+            audioProcessor.loadFactoryPreset(facIdx);
+            syncActiveSynthView(true);
+            if (activeTab != 0) selectTab(0);
+            syncMacroLabels();
+            syncPresetDisplay();
+            if (synthPage) synthPage->refreshVisualizers();
+            if (presetBrowser) presetBrowser->closeBrowser();
+            setAiStatus("Loaded Preset: " + audioProcessor.getCurrentPatchName(), LarusColors::lime);
+        };
+        cbs.onClose = [this]()
+        {
+            presetDisplayBtn.setVaultOpen(false);
+        };
+        cbs.onSearchFocused = [this]()
+        {
+            midiKeyboard.releaseAllStuckUiKeys();
+        };
+        presetBrowser = std::make_unique<AnalogPresetBrowserOverlay>(std::move(cbs));
+        addChildComponent(presetBrowser.get());
+    }
+
+    presetBrowser->setBounds(getLocalBounds());
+    presetBrowser->openForCurrentState(audioProcessor.getActiveSynthModel(), audioProcessor.getCurrentProgram());
+    if (synthModelFilter >= -1)
+        presetBrowser->setSelectedSynthFilter(synthModelFilter);
+    presetDisplayBtn.setVaultOpen(true);
+}
+
+void LarusAudioProcessorEditor::togglePresetBrowser()
+{
+    if (presetBrowser && presetBrowser->isVisible())
+        presetBrowser->closeBrowser();
+    else
+        openPresetBrowser(-2);
+}
+
+void LarusAudioProcessorEditor::syncPresetDisplay(const juce::String& customTitle, const juce::String& customType)
+{
+    const int curModel = audioProcessor.getActiveSynthModel();
+    const juce::String synthNm = getSynthModelProfile(curModel).name;
+    const bool vaultOpen = (presetBrowser && presetBrowser->isVisible());
+
+    if (customTitle.isNotEmpty())
+    {
+        presetDisplayBtn.setDisplay(synthNm, customTitle, customType.isNotEmpty() ? customType : "INIT", vaultOpen);
+        return;
+    }
+
     const auto& all = FactoryPresets::getAll();
-    for (int i = 0; i < static_cast<int>(all.size()); ++i)
-        presetBox.addItem(all[static_cast<size_t>(i)].category + " | " + all[static_cast<size_t>(i)].name, i + 1);
-    presetBox.setSelectedId(audioProcessor.getCurrentProgram() + 1, juce::dontSendNotification);
-    updatingPresetBox = false;
+    const int curProg = audioProcessor.getCurrentProgram();
+    if (audioProcessor.isFactoryPresetActive() && curProg >= 0 && curProg < static_cast<int>(all.size())
+        && all[static_cast<size_t>(curProg)].synthModel == curModel)
+    {
+        const auto& fp = all[static_cast<size_t>(curProg)];
+        presetDisplayBtn.setDisplay(fp.category, fp.name, fp.soundType, vaultOpen);
+    }
+    else
+    {
+        presetDisplayBtn.setDisplay(synthNm, audioProcessor.getCurrentPatchName(), "INIT", vaultOpen);
+    }
 }
 
 void LarusAudioProcessorEditor::selectTab(int tabIndex)
@@ -585,7 +663,9 @@ void LarusAudioProcessorEditor::selectTab(int tabIndex)
     const int curModel = audioProcessor.getActiveSynthModel();
     if (tabIndex == 0 && curModel > 0 && !classicDeck)
     {
-        classicDeck = std::make_unique<ClassicSynthDeck>(audioProcessor.getAPVTS(), audioProcessor.getEngine());
+        classicDeck = std::make_unique<ClassicSynthDeck>(audioProcessor.getAPVTS(), audioProcessor.getEngine(),
+                                                         &audioProcessor.getKeyboardState());
+        classicDeck->setPatchNameProvider([this]() { return audioProcessor.getCurrentPatchName(); });
         addChildComponent(classicDeck.get());
         if (!lastPageArea.isEmpty()) classicDeck->setBounds(lastPageArea);
     }
@@ -609,13 +689,7 @@ void LarusAudioProcessorEditor::syncActiveSynthView(bool forceRefresh)
     synthModelBox.setSelectedId(model + 1, juce::dontSendNotification);
     updatingSynthModelBox = false;
 
-    const int curProg = audioProcessor.getCurrentProgram();
-    if (curProg >= 0 && curProg < audioProcessor.getNumPrograms())
-    {
-        updatingPresetBox = true;
-        presetBox.setSelectedId(curProg + 1, juce::dontSendNotification);
-        updatingPresetBox = false;
-    }
+    syncPresetDisplay();
 
     // Automatically harmonize the ENTIRE outer hardware console (header chrome, AI OLED bar, tabs, scope,
     // wheels, keybed felt, and wood/aluminum side cheeks!) to match the active physical instrument!
@@ -633,6 +707,7 @@ void LarusAudioProcessorEditor::syncActiveSynthView(bool forceRefresh)
         {
             classicDeck = std::make_unique<ClassicSynthDeck>(audioProcessor.getAPVTS(), audioProcessor.getEngine(),
                                                              &audioProcessor.getKeyboardState());
+            classicDeck->setPatchNameProvider([this]() { return audioProcessor.getCurrentPatchName(); });
             addChildComponent(classicDeck.get());
         }
         classicDeck->setSynthModel(model);
@@ -754,9 +829,7 @@ void LarusAudioProcessorEditor::handleAiGenerate(const juce::String& prompt, boo
                     if (safeThis->synthPage) safeThis->synthPage->refreshVisualizers();
 
                     const juce::String synthNm = getSynthModelProfile(safeThis->audioProcessor.getActiveSynthModel()).name;
-                    safeThis->updatingPresetBox = true;
-                    safeThis->presetBox.setText("AI | " + synthNm + " | " + patchName, juce::dontSendNotification);
-                    safeThis->updatingPresetBox = false;
+                    safeThis->syncPresetDisplay(patchName, "AI");
                     juce::String status = "AI Selected [" + synthNm + "]: " + patchName + " [" + res.usedModel + "]";
                     if (res.didFallback) status += " (Fallback: " + res.initialModel + " -> " + res.usedModel + ")";
                     safeThis->setAiStatus(status, LarusColors::lime);
@@ -802,6 +875,14 @@ void LarusAudioProcessorEditor::handleAi4Variations(const juce::String& prompt)
                     for (int i = 0; i < std::min(4, varsArr.size()); ++i)
                     {
                         juce::var v = varsArr[i];
+                        if (auto* vo = v.getDynamicObject())
+                        {
+                            if (static_cast<int>(std::round(static_cast<double>(vo->getProperty("synth_model")))) == Model_Vektor7)
+                                vo->setProperty("synth_model", static_cast<int>(Model_PhaseZ1));
+                            if (auto* vp = vo->getProperty("params").getDynamicObject())
+                                if (static_cast<int>(std::round(static_cast<double>(vp->getProperty("synth_model")))) == Model_Vektor7)
+                                    vp->setProperty("synth_model", static_cast<int>(Model_PhaseZ1));
+                        }
                         GeminiClient::enforceTextPromptGuardrails(v, prompt);
                         GeminiClient::enhanceProfessionalPatchQuality(v, prompt);
                         list.push_back(v);
@@ -867,9 +948,7 @@ void LarusAudioProcessorEditor::handleAudioToSynth(const juce::File& audioFile, 
                     safeThis->syncMacroLabels();
                     if (safeThis->synthPage) safeThis->synthPage->refreshVisualizers();
                     const juce::String synthNm = getSynthModelProfile(safeThis->audioProcessor.getActiveSynthModel()).name;
-                    safeThis->updatingPresetBox = true;
-                    safeThis->presetBox.setText("AUDIO | " + synthNm + " | " + nm, juce::dontSendNotification);
-                    safeThis->updatingPresetBox = false;
+                    safeThis->syncPresetDisplay(nm, "AI");
                     safeThis->setAiStatus("Audio-to-Synth -> [" + synthNm + "] " + nm + " [" + res.usedModel + "]", LarusColors::lime);
                     if (safeThis->aiPage) safeThis->aiPage->appendLog("AUDIO-TO-SYNTH SUCCESS -> [" + synthNm + "] " + nm + " - " + ds);
                     return;
@@ -909,6 +988,9 @@ void LarusAudioProcessorEditor::handleAiArpGenerate(const juce::String& prompt)
 
 void LarusAudioProcessorEditor::timerCallback()
 {
+    // Safely persist any lock-free audio-thread MIDI Learn capture on the message thread
+    audioProcessor.commitPendingMidiLearn();
+
     if (!isShowing())
     {
         if (currentTimerHz != 4) { currentTimerHz = 4; startTimerHz(4); }
@@ -968,8 +1050,16 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
     const float deckW   = static_cast<float>(w) - insetL - insetR;
     const int curModel  = audioProcessor.getActiveSynthModel();
 
-    // 1. Photorealistic studio wooden desk surface + deep Gin StackBlur cast shadow + sculpted wood/aluminum side cheeks!
-    SynthwaveLookAndFeel::drawThemeBackground(g, juce::Rectangle<float>(0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h)));
+    // 1. Photorealistic studio chassis background (Quixel-Megascans bead-blasted satin obsidian steel for Larus Default & full-bleed decks!)
+    if constexpr (LarusColors::kCheekWidth == 0 && LarusColors::kDeskPadX == 0)
+    {
+        ArturiaHardwareSprites::renderPbrMetal(bgCache, { 0, 0, w, h },
+                                               LarusColors::deckTop, LarusColors::deckBot, false, 0.022f, 307u);
+    }
+    else
+    {
+        SynthwaveLookAndFeel::drawThemeBackground(g, juce::Rectangle<float>(0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h)));
+    }
 
     // Subtle studio overhead desk lighting vignette via FigBug/Gin (runs once on resize/theme change -> 0% steady CPU!)
     gin::applyVignette(bgCache, 0.16f, 0.78f, 0.42f);
@@ -991,19 +1081,14 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
 
     // 2. Unified Machined Studio Master Bridge (48px Header + 44px Flush AI OLED Console + 24px Bank Rail = 124px)
     auto bridgeArea = juce::Rectangle<float>(insetL, padTop + 1.0f, deckW, 124.0f);
-    juce::ColourGradient bridgeGrad(LarusColors::headerTop, bridgeArea.getTopLeft(),
-                                    LarusColors::headerBot, bridgeArea.getBottomLeft(), false);
-    g.setGradientFill(bridgeGrad);
-    g.fillRect(bridgeArea);
+    ArturiaHardwareSprites::renderPbrMetal(bgCache, bridgeArea.toNearestInt(),
+                                           LarusColors::headerTop, LarusColors::headerBot, true, 0.022f, 409u);
 
-    // Fine brushed metal horizontal sheen + subtle overhead CNC specular highlight across the upper studio bridge
+    // Subtle overhead CNC specular catchlight across the upper studio bridge
     juce::ColourGradient bridgeSheen(juce::Colours::white.withAlpha(0.055f), bridgeArea.getTopLeft(),
                                      juce::Colours::transparentBlack, juce::Point<float>(bridgeArea.getX(), bridgeArea.getY() + 22.0f), false);
     g.setGradientFill(bridgeSheen);
     g.fillRect(bridgeArea.withHeight(22.0f));
-    g.setColour(juce::Colours::white.withAlpha(0.022f));
-    for (int y = static_cast<int>(bridgeArea.getY()) + 2; y < static_cast<int>(bridgeArea.getBottom()) - 2; y += 2)
-        g.drawHorizontalLine(y, bridgeArea.getX(), bridgeArea.getRight());
 
     // Countersunk corner micro-screws bolting the Studio Master Bridge into the hardware chassis!
     SynthwaveLookAndFeel::drawHardwareScrew(g, insetL + 5.5f, padTop + 7.5f, 2.2f);
@@ -1084,7 +1169,7 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
 
     g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
     g.setColour(LarusColors::cyan);
-    g.drawText(curModel == 0 ? "STUDIO LAB  28-SYNTH" : getSynthModelProfile(curModel).badgeCode,
+    g.drawText(curModel == 0 ? "STUDIO LAB  32-SYNTH" : getSynthModelProfile(curModel).badgeCode,
                titleX + 1, titleY + 25, 114, 13, juce::Justification::centredLeft);
 
     // 4. Flush Recessed Smoked-Glass AI Command Console (melatonin_blur SIMD InnerShadow -> true recessed glass depth!)
@@ -1133,6 +1218,27 @@ void LarusAudioProcessorEditor::paintOverChildren(juce::Graphics& g)
     g.drawText("DROP AUDIO CLIP FROM ABLETON / DAW HERE  ->  GEMINI AI AUDIO-TO-SYNTH", b, juce::Justification::centred);
 }
 
+void LarusAudioProcessorEditor::focusLost(FocusChangeType)
+{
+    midiKeyboard.releaseAllStuckUiKeys();
+}
+
+bool LarusAudioProcessorEditor::keyPressed(const juce::KeyPress& key)
+{
+    if (key == juce::KeyPress::escapeKey)
+    {
+        if (presetBrowser && presetBrowser->isVisible())
+        {
+            presetBrowser->closeBrowser();
+            return true;
+        }
+        midiKeyboard.releaseAllStuckUiKeys();
+        audioProcessor.panicAllNotesOff();
+        return true;
+    }
+    return false;
+}
+
 void LarusAudioProcessorEditor::resized()
 {
     auto bounds = getLocalBounds();
@@ -1176,12 +1282,12 @@ void LarusAudioProcessorEditor::resized()
     undoBtn.setBounds(utilArea);
     hdr.removeFromRight(4);
 
-    auto presetArea = hdr.reduced(0, 7);
+    auto presetArea = hdr.reduced(0, 6);
     prevPresetBtn.setBounds(presetArea.removeFromLeft(22));
     presetArea.removeFromLeft(2);
     nextPresetBtn.setBounds(presetArea.removeFromRight(22));
     presetArea.removeFromRight(2);
-    presetBox.setBounds(presetArea);
+    presetDisplayBtn.setBounds(presetArea);
 
     // 2. Flush Recessed Smoked-Glass Gemini AI Console + 6 Micro Polish Chips (44px)
     bounds.removeFromTop(4);
@@ -1234,6 +1340,7 @@ void LarusAudioProcessorEditor::resized()
     if (modPage)   modPage->setBounds(lastPageArea);
     if (aiPage)    aiPage->setBounds(lastPageArea);
     if (wtEditorModal) wtEditorModal->setBounds(getLocalBounds());
+    if (presetBrowser) presetBrowser->setBounds(getLocalBounds());
 
     bgCache = {};
 }

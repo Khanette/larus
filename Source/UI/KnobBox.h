@@ -66,8 +66,15 @@ public:
 
     void lookAndFeelChanged() override
     {
-        label.setColour(juce::Label::textColourId, LarusColors::textDim);
+        label.setColour(juce::Label::textColourId, resolveLabelColour());
         repaint();
+    }
+
+    // Top-bar knobs sit on the themed header chrome: auto-pick dark ink on light headers (Putney / Chroma / Fairlight!)
+    void setLabelContrastsWithHeader(bool shouldContrast)
+    {
+        contrastWithHeader = shouldContrast;
+        label.setColour(juce::Label::textColourId, resolveLabelColour());
     }
 
     void setOnModDropped(std::function<void(int modSrc, int modDst)> cb)
@@ -155,6 +162,16 @@ public:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
 
 private:
+    juce::Colour resolveLabelColour() const
+    {
+        if (!contrastWithHeader) return LarusColors::textDim;
+        const float hdrLum = 0.5f * (LarusColors::headerTop.getPerceivedBrightness() + LarusColors::headerBot.getPerceivedBrightness());
+        const float txtLum = LarusColors::textDim.getPerceivedBrightness();
+        if (std::abs(hdrLum - txtLum) >= 0.38f) return LarusColors::textDim;
+        return (hdrLum > 0.5f) ? juce::Colour(0xFF1C222B) : juce::Colour(0xFFE8EDF3);
+    }
+
+    bool contrastWithHeader = false;
     juce::String paramId;
     AccentRole role = AccentRole::Primary;
     int modDest = ModDst_None;

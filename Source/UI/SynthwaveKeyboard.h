@@ -193,13 +193,93 @@ public:
     static constexpr int kNumWhiteKeys = 43;
 
     explicit SynthwaveKeyboard(juce::MidiKeyboardState& state)
-        : juce::MidiKeyboardComponent(state, juce::MidiKeyboardComponent::horizontalKeyboard)
+        : juce::MidiKeyboardComponent(state, juce::MidiKeyboardComponent::horizontalKeyboard),
+          kbdState(state)
     {
         setOpaque(true);
         setAvailableRange(kLowestNote, kHighestNote);
         setScrollButtonsVisible(false);
         setLowestVisibleKey(kLowestNote);
         setKeyPressBaseOctave(4);
+    }
+
+    // Bulletproof stuck-key prevention: release all UI-held keys when focus/window/mouse is interrupted!
+    void releaseAllStuckUiKeys()
+    {
+        mouseHoldActive = false;
+        kbdState.allNotesOff(0);
+        repaint();
+    }
+
+    void focusLost(FocusChangeType cause) override
+    {
+        juce::MidiKeyboardComponent::focusLost(cause);
+        releaseAllStuckUiKeys();
+    }
+
+    void visibilityChanged() override
+    {
+        juce::MidiKeyboardComponent::visibilityChanged();
+        if (!isShowing())
+            releaseAllStuckUiKeys();
+    }
+
+    void parentHierarchyChanged() override
+    {
+        juce::MidiKeyboardComponent::parentHierarchyChanged();
+        if (!isShowing())
+            releaseAllStuckUiKeys();
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (e.mods.isRightButtonDown())
+        {
+            releaseAllStuckUiKeys(); // Right-click on keybed = instant Panic / All Notes Off!
+            return;
+        }
+        mouseHoldActive = true;
+        juce::MidiKeyboardComponent::mouseDown(e);
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        juce::MidiKeyboardComponent::mouseUp(e);
+        if (mouseHoldActive && !e.mods.isAnyMouseButtonDown())
+        {
+            mouseHoldActive = false;
+            // Ensure no orphaned mouse-click key remains latched in MidiKeyboardState!
+            bool anyKeyDown = false;
+            for (int n = kLowestNote; n <= kHighestNote; ++n)
+                if (kbdState.isNoteOnForChannels(0xFFFF, n)) { anyKeyDown = true; break; }
+            if (anyKeyDown)
+            {
+                // Release mouse-channel notes cleanly if no physical mouse button is down
+                kbdState.allNotesOff(getMidiChannel());
+                repaint();
+            }
+        }
+    }
+
+    void mouseExit(const juce::MouseEvent& e) override
+    {
+        juce::MidiKeyboardComponent::mouseExit(e);
+        if (mouseHoldActive && !e.mods.isAnyMouseButtonDown())
+        {
+            mouseHoldActive = false;
+            kbdState.allNotesOff(getMidiChannel());
+            repaint();
+        }
+    }
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::escapeKey)
+        {
+            releaseAllStuckUiKeys();
+            return true;
+        }
+        return juce::MidiKeyboardComponent::keyPressed(key);
     }
 
     void resized() override
@@ -210,6 +290,12 @@ public:
         setLowestVisibleKey(kLowestNote);
         juce::MidiKeyboardComponent::resized();
     }
+
+private:
+    juce::MidiKeyboardState& kbdState;
+    bool mouseHoldActive = false;
+
+public:
 
     void paintOverChildren(juce::Graphics& g) override
     {

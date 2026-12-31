@@ -179,6 +179,53 @@ public:
     // Real-time telemetry for Magne OM-1 (Onde Magnetique OM-1) spinning cassette reels & audio LED!
     float getOm1MotorSpeed() const noexcept { return om1MotorSpeed.load(std::memory_order_relaxed); }
     float getOm1AudioLevel() const noexcept { return om1AudioEnv.load(std::memory_order_relaxed); }
+    // Real-time-safe lock-free All-Notes-Off / Panic request (consumed on audio thread in renderBlock!)
+    void requestAllNotesOff() noexcept { pendingAllNotesOff.store(true, std::memory_order_release); }
+
+    // Real-time telemetry for Putney VCS3 (1969 EMS VCS 3) analog mA meter & red jewel Attack LED!
+    float getVcs3MeterLevel() const noexcept { return vcs3MeterLevel.load(std::memory_order_relaxed); }
+    float getVcs3TrapEnv()    const noexcept { return vcs3TrapEnv.load(std::memory_order_relaxed); }
+    // Real-time telemetry for Viper 20 (1978 Korg MS-20) MG LED & ESP Peak LED!
+    float getMs20MgLed()      const noexcept { return ms20MgLed.load(std::memory_order_relaxed); }
+    float getMs20EspPeak()    const noexcept { return ms20EspPeak.load(std::memory_order_relaxed); }
+    // Real-time telemetry & live transport commands for Subharmonix (2020 Moog Subharmonicon)!
+    int   getSubhSeq1Step()   const noexcept { return subhSeq1Step.load(std::memory_order_relaxed); }
+    int   getSubhSeq2Step()   const noexcept { return subhSeq2Step.load(std::memory_order_relaxed); }
+    float getSubhTrigLed()    const noexcept { return subhTrigLed.load(std::memory_order_relaxed); }
+    void  requestSubhReset()        noexcept { subhPendingReset.store(true, std::memory_order_release); }
+    void  requestSubhNext()         noexcept { subhPendingNext.store(true, std::memory_order_release); }
+    void  requestSubhTrigger()      noexcept { subhPendingTrig.store(true, std::memory_order_release); }
+    // Real-time interactive 3D Pickup Coils & Electromagnetic Tuner telemetry for Chroma Plane!
+    void ensureChromaPlanePrepared() { chromaPlane.prepare(); }
+    void ensureJuno60Prepared()      { juno60Bbd.prepare(); }
+    void ensureModelResourcesPrepared(int modelIndex)
+    {
+        if (modelIndex == Model_ChromaPlane) chromaPlane.prepare();
+        else if (modelIndex == Model_Aurelia106) juno60Bbd.prepare();
+        else if (modelIndex == Model_Hexa6) polysixBbd.prepare();
+        else if (modelIndex == Model_GrandM || modelIndex == Model_PutneyVCS3 || modelIndex == Model_Patchwerk2600) moog905Spring.prepare();
+    }
+    void setChromaPickupA(float x01, float y01, float zProx01) noexcept
+    {
+        chromaPlane.pickAX.store(juce::jlimit(0.0f, 1.0f, x01), std::memory_order_relaxed);
+        chromaPlane.pickAY.store(juce::jlimit(0.0f, 1.0f, y01), std::memory_order_relaxed);
+        chromaPlane.pickAZ.store(juce::jlimit(0.0f, 1.0f, zProx01), std::memory_order_relaxed);
+    }
+    void setChromaPickupB(float x01, float y01, float zProx01) noexcept
+    {
+        chromaPlane.pickBX.store(juce::jlimit(0.0f, 1.0f, x01), std::memory_order_relaxed);
+        chromaPlane.pickBY.store(juce::jlimit(0.0f, 1.0f, y01), std::memory_order_relaxed);
+        chromaPlane.pickBZ.store(juce::jlimit(0.0f, 1.0f, zProx01), std::memory_order_relaxed);
+    }
+    float getChromaPickupAZ()     const noexcept { return chromaPlane.pickAZ.load(std::memory_order_relaxed); }
+    float getChromaPickupBZ()     const noexcept { return chromaPlane.pickBZ.load(std::memory_order_relaxed); }
+    float getChromaEnvFollower()  const noexcept { return chromaPlane.liveEnvFol.load(std::memory_order_relaxed); }
+    float getChromaDetectedHz()   const noexcept { return chromaPlane.livePitchHz.load(std::memory_order_relaxed); }
+    float getChromaCoilEnergy(int idx) const noexcept
+    {
+        if (idx < 0 || idx >= 10) return 0.0f;
+        return chromaPlane.liveCoilGlow[static_cast<size_t>(idx)].load(std::memory_order_relaxed);
+    }
 
 private:
     struct ParamSnapshot
@@ -318,6 +365,42 @@ private:
     std::atomic<float> liveModWheel  { 0.0f }; // Unified MIDI CC #1 + UI Mod Wheel (0..1)
     float modWheelSmooth = 0.0f;
     float modVibPhase = 0.0f;
+    float p5LfoPhase = 0.0f; // Global Prophet-5 LFO (0.022 Hz .. 500 Hz, shared across all 5 voices!)
+    float jp8LfoPhase = 0.0f; // Global Roland Jupiter-8 / JUPITER-08 LFO (6 waveforms + S&H + Chaos!)
+    float jp8LfoHold  = 0.0f;
+    uint32_t jp8LfoRng = 0x5A17D391u;
+    float cs80SubPhase  = 0.0f; // Global Yamaha CS-80 Sub-Oscillator (VCO/VCF/VCA)
+    float cs80RingPhase = 0.0f; // Global Yamaha CS-80 Ring Modulator carrier base phase
+    float cs80PwmPhase  = 0.0f; // Global Yamaha CS-80 dedicated VCO PWM LFO
+    float juno60LfoPhase = 0.0f; // Global Roland Juno-60 / 106 LFO (0.05..25 Hz)
+    float obXaLfoPhase   = 0.0f; // Global Oberheim OB-Xa Master LFO (0.1..20 Hz, Sine/Sqr/S&H)
+    float obXaLfoHold    = 0.0f;
+    uint32_t obXaLfoRng  = 0x3C9A7F15u;
+    float miniLfoPhase   = 0.0f; // Global 2022 Minimoog Model D Dedicated LFO (0.05..200 Hz, Tri/Sqr)
+    float miniA440Phase  = 0.0f; // Built-in Minimoog A-440 Hz Reference Tuner Oscillator!
+    float arpShPhase     = 0.0f; // ARP 2600 Internal Clock (0.2..30 Hz) for Sample & Hold!
+    float arpShHold      = 0.0f;
+    float arpShSlew      = 0.0f;
+    uint32_t arpShRng    = 0x7A41E9B3u;
+    float ms20MgPhase    = 0.0f; // 1978 Korg MS-20 Modulation Generator (Morphing Saw/Tri + CLK Pulse) & S&H!
+    float ms20ShHold     = 0.0f;
+    uint32_t ms20ShRng   = 0x4E81C3A7u;
+    std::atomic<float> ms20MgLed   { 0.0f };
+    std::atomic<float> ms20EspPeak { 0.0f };
+    float tb303AccCap    = 0.0f; // 1982 Roland TB-303 mainboard C13 Accent ("Wow") Capacitor (stacks across rapid accented steps!)
+    float sh101LfoPhase  = 0.0f; // 1982 Roland SH-101 Global Modulator (0.1..30 Hz: Sin/Tri/Saw/Sqr/Random/Noise + LFO ENV TRIG!)
+    float sh101LfoHold   = 0.0f;
+    uint32_t sh101LfoRng = 0x91D4B263u;
+    float odysseyLfoPhase = 0.0f; // 1972-1978 ARP Odyssey LFO (0.1..25 Hz: Sine + Square + Trigger) & S&H + Output Lag (P16)!
+    float odysseyShHold   = 0.0f;
+    float odysseyShLag    = 0.0f;
+    uint32_t odysseyShRng = 0x51A9F27Du;
+    float dx7LfoPhase     = 0.0f; // 1983 Yamaha DX7 YM21290 Global LFO (Tri/SawDn/SawUp/Sqr/Sin/S&H + PMD/AMD + Delay!)
+    float dx7LfoHold      = 0.0f;
+    uint32_t dx7LfoRng    = 0x2D87C419u;
+    float clavierLfoPhase = 0.0f; // 1980-1984 NED Synclavier II Vibrato & Timbre Frame Scanner LFO!
+    float clavierPanPhase = 0.0f; // Synclavier II Dynamic Stereo Panning Orbit LFO!
+    float polysixMgPhase  = 0.0f; // 1981 Korg Polysix KLM-367 Global Modulation Generator (MG -> VCO/VCF/VCA w/ Delay!)
     float lastMonoFreq = 261.63f;
     bool hasLastMonoNote = false;
 
@@ -333,9 +416,15 @@ private:
     std::atomic<int> activeVoiceCount { 0 };
     std::atomic<float> om1MotorSpeed { 0.0f };
     std::atomic<float> om1AudioEnv   { 0.0f };
+    std::atomic<float> vcs3MeterLevel { 0.0f };
+    std::atomic<float> vcs3TrapEnv    { 0.0f };
+    float vcs3SpringCvMod = 0.0f;
     std::array<std::atomic<float>, ModDst_Count> liveModTelemetry {};
     int fxSilentSamples = 0;
     bool fxIsSleeping = false;
+    int lastRenderedModel = -1;
+    int lastPolyMode = -1;
+    std::atomic<bool> pendingAllNotesOff { false };
     float masterGainSmooth = 0.75f;
     float clickTailL = 0.0f;
     float clickTailR = 0.0f;
@@ -351,7 +440,12 @@ private:
     juce::File lastRecordedWav;
     ChimeraVocalBridge chimeraVocal;
 
-    // Dedicated Korg Polysix MN3004 3-Phase BBD Ensemble / Chorus / 6-Stage Analog Phaser (lazy-allocated: 0 bytes until Hexa 6 is used!)
+    // Dedicated 1981 Korg Polysix KLM-368 3x MN3004 (512-Stage) BBD Ensemble / Chorus / BBD-Comb Phaser + NE571 Compander!
+    // Service Manual p.8 (KLM-368): Delay = N / (2 * f_clk) for N=512 two-phase MN3004:
+    //   - CHORUS   (mode 1): 120 kHz ~ 60 kHz clock -> 2.13 ms ~ 4.27 ms quadrature stereo BBD!
+    //   - PHASE    (mode 2): 300 kHz ~ 100 kHz clock -> 0.85 ms ~ 2.56 ms regenerative 3-BBD comb + 6-stage liquid phaser!
+    //   - ENSEMBLE (mode 3): 100 kHz ~ 30 kHz clock -> 2.56 ms ~ 8.53 ms 3-phase 0/120/240 14069 dual-LFO string swirl!
+    // Lazy-allocated (0 bytes until Hexa 6 is used; 16 KB when active; 100% SR-invariant 44.1..192 kHz!)
     struct PolysixBbdUnit
     {
         static constexpr int kBufSize = 4096; // 16 KB -> supports up to 192 kHz without buffer wrap!
@@ -361,6 +455,8 @@ private:
         float phFast = 0.0f;
         float bbdLpL = 0.0f;
         float bbdLpR = 0.0f;
+        float bbdLp2L = 0.0f;
+        float bbdLp2R = 0.0f;
         float apL[6] {};
         float apR[6] {};
         float phFbL = 0.0f;
@@ -377,7 +473,7 @@ private:
         {
             std::fill(delayLine.begin(), delayLine.end(), 0.0f);
             writeIdx = 0;
-            bbdLpL = bbdLpR = phFbL = phFbR = 0.0f;
+            bbdLpL = bbdLpR = bbdLp2L = bbdLp2R = phFbL = phFbR = 0.0f;
             for (int i = 0; i < 6; ++i) apL[i] = apR[i] = 0.0f;
         }
 
@@ -391,54 +487,16 @@ private:
             const auto& trig = FastTrigLUT::get();
             const float wet = juce::jlimit(0.0f, 1.0f, mix01);
             const float spd = juce::jlimit(0.0f, 1.0f, speed01);
-
-            if (mode == 2) // Authentic Polysix Liquid 6-Stage Analog Phaser!
-            {
-                const float rateHz = 0.12f + spd * spd * 3.8f;
-                const float dPh = rateHz * invSr;
-                const float fb = 0.42f + spd * 0.22f;
-                for (int i = 0; i < numSamples; ++i)
-                {
-                    const float lfoL = 0.5f + 0.5f * trig.sin01(phSlow);
-                    const float lfoR = 0.5f + 0.5f * trig.sin01(phSlow + 0.25f - (phSlow >= 0.75f ? 1.0f : 0.0f));
-                    const float fL = 220.0f * std::pow(14.0f, lfoL);
-                    const float fR = 220.0f * std::pow(14.0f, lfoR);
-                    const float gL = std::min(0.88f, 3.14159265f * fL * invSr);
-                    const float gR = std::min(0.88f, 3.14159265f * fR * invSr);
-                    const float aL = (1.0f - gL) / (1.0f + gL);
-                    const float aR = (1.0f - gR) / (1.0f + gR);
-
-                    float xL = outL[i] + phFbL * fb;
-                    float xR = outR[i] + phFbR * fb;
-                    for (int s = 0; s < 6; ++s)
-                    {
-                        float yL = -aL * xL + apL[s]; apL[s] = xL + aL * yL; xL = yL;
-                        float yR = -aR * xR + apR[s]; apR[s] = xR + aR * yR; xR = yR;
-                    }
-                    phFbL = juce::jlimit(-1.2f, 1.2f, xL);
-                    phFbR = juce::jlimit(-1.2f, 1.2f, xR);
-                    outL[i] = outL[i] * (1.0f - 0.35f * wet) + xL * (0.55f * wet);
-                    outR[i] = outR[i] * (1.0f - 0.35f * wet) + xR * (0.55f * wet);
-
-                    phSlow += dPh;
-                    if (phSlow >= 1.0f) phSlow -= 1.0f;
-                }
-                return;
-            }
-
-            // MN3004 BBD Delay Engine (Mode 1 = Warm BBD Chorus | Mode 3 = Iconic 3-Phase 0/120/240 Dual-LFO BBD Ensemble!)
-            const bool isEnsemble = (mode >= 3);
-            const float slowHz = isEnsemble ? (0.42f + spd * 0.72f) : (0.20f + spd * 2.4f);
-            const float fastHz = 5.45f + spd * 1.15f;
-            const float dSlow = slowHz * invSr;
-            const float dFast = fastHz * invSr;
-            const float bbdAlpha = 1.0f - std::exp(-6.2831853f * 8400.0f * invSr); // Exact SR-invariant MN3004 reconstruction LPF!
             const float msToSamp = sr * 0.001f;
-            const float baseMs = isEnsemble ? 7.2f : 8.5f;
-            const float slowDepthMs = isEnsemble ? (2.6f + spd * 1.4f) : (1.8f + spd * 2.6f);
-            const float fastDepthMs = isEnsemble ? (0.42f + spd * 0.32f) : 0.0f;
+            const float bbdAlpha = 1.0f - std::exp(-6.2831853f * 8500.0f * invSr); // KLM-368 2-pole ~8.5 kHz reconstruction LPF!
 
-            // 4-point Cubic Hermite BBD readout preserves crisp upper-harmonic shimmer on Polysix Ensemble strings!
+            auto softCompand = [](float x) noexcept -> float
+            {
+                // KLM-368 IC7/IC8 NE571 soft compander headroom guard
+                x = juce::jlimit(-2.6f, 2.6f, x);
+                const float x2 = x * x;
+                return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+            };
             auto readTap = [&](float delaySamp) noexcept -> float
             {
                 float rPos = static_cast<float>(writeIdx) - delaySamp;
@@ -456,16 +514,70 @@ private:
                 return ((c3 * t + c2) * t + c1) * t + c0;
             };
 
+            if (mode == 2) // KLM-368 PHASE: 300 kHz ~ 100 kHz (0.85..2.56 ms) Regenerative BBD Comb + 6-Stage Liquid Sweep!
+            {
+                const float rateHz = 0.14f + spd * spd * 3.6f;
+                const float dPh = rateHz * invSr;
+                const float fb = 0.42f + spd * 0.24f;
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float lfoL = 0.5f + 0.5f * trig.sin01(phSlow);
+                    const float lfoR = 0.5f + 0.5f * trig.sin01(phSlow + 0.25f - (phSlow >= 0.75f ? 1.0f : 0.0f));
+                    // 1) KLM-368 300..100 kHz ultra-short MN3004 BBD comb delay (0.85..2.56 ms!)
+                    delayLine[static_cast<size_t>(writeIdx)] = softCompand(0.5f * (outL[i] + outR[i]) + 0.28f * (phFbL + phFbR) * 0.5f);
+                    const float bCombL = readTap((0.88f + lfoL * 1.64f) * msToSamp);
+                    const float bCombR = readTap((0.88f + lfoR * 1.64f) * msToSamp);
+
+                    // 2) Liquid 6-Stage Phase Sweep blended with MN3004 Comb!
+                    const float fL = 220.0f * std::pow(14.0f, lfoL);
+                    const float fR = 220.0f * std::pow(14.0f, lfoR);
+                    const float gL = std::min(0.88f, 3.14159265f * fL * invSr);
+                    const float gR = std::min(0.88f, 3.14159265f * fR * invSr);
+                    const float aL = (1.0f - gL) / (1.0f + gL);
+                    const float aR = (1.0f - gR) / (1.0f + gR);
+
+                    float xL = outL[i] + phFbL * fb;
+                    float xR = outR[i] + phFbR * fb;
+                    for (int s = 0; s < 6; ++s)
+                    {
+                        float yL = -aL * xL + apL[s]; apL[s] = xL + aL * yL; xL = yL;
+                        float yR = -aR * xR + apR[s]; apR[s] = xR + aR * yR; xR = yR;
+                    }
+                    phFbL = juce::jlimit(-1.2f, 1.2f, xL);
+                    phFbR = juce::jlimit(-1.2f, 1.2f, xR);
+                    const float phOutL = xL * 0.65f + bCombL * 0.35f;
+                    const float phOutR = xR * 0.65f + bCombR * 0.35f;
+                    outL[i] = outL[i] * (1.0f - 0.36f * wet) + phOutL * (0.58f * wet);
+                    outR[i] = outR[i] * (1.0f - 0.36f * wet) + phOutR * (0.58f * wet);
+
+                    writeIdx = (writeIdx + 1) & (kBufSize - 1);
+                    phSlow += dPh; if (phSlow >= 1.0f) phSlow -= 1.0f;
+                }
+                return;
+            }
+
+            // KLM-368 3x MN3004 BBD Engine:
+            //   Mode 1 = CHORUS   (120..60 kHz -> 2.13..4.27 ms quadrature stereo!)
+            //   Mode 3 = ENSEMBLE (100..30 kHz -> 2.56..8.53 ms 3-phase 0/120/240 14069 Dual-LFO string swirl!)
+            const bool isEnsemble = (mode >= 3);
+            const float slowHz = isEnsemble ? (0.48f + spd * 0.68f) : (0.22f + spd * 2.4f);
+            const float fastHz = 5.55f + spd * 1.20f;
+            const float dSlow = slowHz * invSr;
+            const float dFast = fastHz * invSr;
+            const float baseMs      = isEnsemble ? 5.55f : 3.20f;
+            const float slowDepthMs = isEnsemble ? (2.15f + spd * 0.35f) : (0.68f + spd * 0.38f);
+            const float fastDepthMs = isEnsemble ? (0.44f + spd * 0.24f) : 0.0f;
+
             for (int i = 0; i < numSamples; ++i)
             {
                 const float dryL = outL[i];
                 const float dryR = outR[i];
-                delayLine[static_cast<size_t>(writeIdx)] = 0.5f * (dryL + dryR);
+                delayLine[static_cast<size_t>(writeIdx)] = softCompand(0.5f * (dryL + dryR) * 1.12f);
 
                 float wetL = 0.0f, wetR = 0.0f;
                 if (isEnsemble)
                 {
-                    // 3-Phase 0° / 120° / 240° Dual-LFO MN3004 BBD Taps (Korg Polysix / Solina Lush String Swirl!)
+                    // Exact 3-Phase 0° / 120° / 240° 14069 Dual-LFO MN3004 BBD Taps (KLM-368 p.8!)
                     const float p1 = phSlow + 0.3333333f; const float s1 = (p1 >= 1.0f) ? (p1 - 1.0f) : p1;
                     const float p2 = phSlow + 0.6666667f; const float s2 = (p2 >= 1.0f) ? (p2 - 1.0f) : p2;
                     const float f1 = phFast + 0.3333333f; const float q1 = (f1 >= 1.0f) ? (f1 - 1.0f) : f1;
@@ -479,23 +591,25 @@ private:
                     const float t1 = readTap(d1);
                     const float t2 = readTap(d2);
 
-                    wetL = t0 * 0.62f + t1 * 0.42f + t2 * 0.14f;
-                    wetR = t2 * 0.62f + t1 * 0.42f + t0 * 0.14f;
+                    wetL = t0 * 0.68f + t1 * 0.34f + t2 * 0.08f;
+                    wetR = t2 * 0.68f + t1 * 0.34f + t0 * 0.08f;
                 }
                 else
                 {
-                    // Classic MN3004 Stereo BBD Chorus (quadrature 0° / 90° L/R taps!)
+                    // KLM-368 CHORUS (120..60 kHz -> 2.13..4.27 ms quadrature 0° / 90° L/R taps!)
                     const float pR = phSlow + 0.25f; const float sR = (pR >= 1.0f) ? (pR - 1.0f) : pR;
                     wetL = readTap((baseMs + trig.sin01(phSlow) * slowDepthMs) * msToSamp);
                     wetR = readTap((baseMs + trig.sin01(sR)     * slowDepthMs) * msToSamp);
                 }
 
-                // Authentic BBD warm anti-alias / reconstruction lowpass
-                bbdLpL += bbdAlpha * (wetL - bbdLpL);
-                bbdLpR += bbdAlpha * (wetR - bbdLpR);
+                // Authentic KLM-368 2-Pole Analog Reconstruction LPF (~8.5 kHz, SR-invariant!)
+                bbdLpL  += bbdAlpha * (wetL   - bbdLpL);
+                bbdLp2L += bbdAlpha * (bbdLpL - bbdLp2L);
+                bbdLpR  += bbdAlpha * (wetR   - bbdLpR);
+                bbdLp2R += bbdAlpha * (bbdLpR - bbdLp2R);
 
-                outL[i] = dryL * (1.0f - 0.35f * wet) + bbdLpL * (0.68f * wet);
-                outR[i] = dryR * (1.0f - 0.35f * wet) + bbdLpR * (0.68f * wet);
+                outL[i] = dryL * (1.0f - 0.35f * wet) + bbdLp2L * (0.68f * wet);
+                outR[i] = dryR * (1.0f - 0.35f * wet) + bbdLp2R * (0.68f * wet);
 
                 writeIdx = (writeIdx + 1) & (kBufSize - 1);
                 phSlow += dSlow; if (phSlow >= 1.0f) phSlow -= 1.0f;
@@ -505,19 +619,141 @@ private:
     };
     PolysixBbdUnit polysixBbd;
 
-    // Dedicated 1973 Moog 914 Fixed Filter Bank (12 Half-Octave Resonant LC Bandpass Filters: 125 Hz .. 5.6 kHz + LP/HP Shelves!)
+    // Dedicated 1982 Roland JUNO-60 Panasonic MN3009 256-Stage Dual-Phase Stereo BBD Chorus (OFF / I / II / I+II!)
+    // Lazy single-buffer 2048-sample BBD line (0 bytes until Aurelia 106 is used; 8 KB when active; supports up to 192 kHz),
+    // pre/de-emphasis, 2-pole anti-alias/recon LPFs, antiphase Triangle LFOs (I: 0.513 Hz, II: 0.863 Hz, I+II: 9.75 Hz Rotary!).
+    struct Juno60BbdChorus
+    {
+        static constexpr int kBufSize = 2048;
+        static constexpr int kMask    = kBufSize - 1;
+        std::vector<float> line;
+        int   writeIdx = 0;
+        float lfoPh    = 0.0f;
+        float preLpL = 0.0f;
+        float aa1L = 0.0f, aa2L = 0.0f;
+        float rc1L = 0.0f, rc2L = 0.0f, rc1R = 0.0f, rc2R = 0.0f;
+        float deLpL = 0.0f, deLpR = 0.0f;
+        float wetSmooth = 0.0f;
+
+        void prepare()
+        {
+            if (line.size() != static_cast<size_t>(kBufSize))
+                line.assign(static_cast<size_t>(kBufSize), 0.0f);
+            reset();
+        }
+
+        void reset() noexcept
+        {
+            if (!line.empty()) std::fill(line.begin(), line.end(), 0.0f);
+            writeIdx = 0; lfoPh = 0.0f;
+            preLpL = aa1L = aa2L = 0.0f;
+            rc1L = rc2L = rc1R = rc2R = deLpL = deLpR = 0.0f;
+            wetSmooth = 0.0f;
+        }
+
+        void process(float* outL, float* outR, int numSamples, float sr, int mode, float condition) noexcept
+        {
+            if (line.size() != static_cast<size_t>(kBufSize)) return;
+            const int m = juce::jlimit(0, 3, mode);
+            const float tgtWet = (m == 0) ? 0.0f : ((m == 1) ? 0.54f : ((m == 2) ? 0.66f : 0.60f));
+            if (m == 0 && wetSmooth < 1e-5f) return;
+
+            // Exact MN3009 256-stage BBD clock & Triangle LFO parameters (Roland Juno-60 Service Notes!)
+            const float lfoHz   = (m == 1) ? 0.513f : ((m == 2) ? 0.863f : 9.75f);
+            const float minMs   = (m == 1) ? 1.66f  : ((m == 2) ? 1.55f  : 3.10f);
+            const float maxMs   = (m == 1) ? 5.35f  : ((m == 2) ? 5.55f  : 3.65f);
+            const float midMs   = 0.5f * (minMs + maxMs);
+            const float depMs   = 0.5f * (maxMs - minMs);
+            const float invSr   = 1.0f / std::max(8000.0f, sr);
+            const float dPh     = lfoHz * invSr;
+            const float msToSmp = sr * 0.001f;
+
+            // Authentic BBD pre-emphasis (~2.1 kHz shelf), 2-pole anti-alias/recon (~9.8 kHz - condition rolloff) & de-emphasis!
+            const float emAlpha = 1.0f - std::exp(-6.2831853f * 2100.0f * invSr);
+            const float bbdCut  = juce::jlimit(5200.0f, 11200.0f, 10200.0f - condition * 2600.0f);
+            const float aaAlpha = 1.0f - std::exp(-6.2831853f * std::min(bbdCut, 0.42f * sr) * invSr);
+            const float smAlpha = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.008f * sr));
+            const float* bufPtr = line.data();
+            auto fastTanh = [](float x) noexcept -> float
+            {
+                x = juce::jlimit(-2.95f, 2.95f, x);
+                const float x2 = x * x;
+                return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+            };
+            auto readHermite = [&](float dSmp) noexcept -> float
+            {
+                const float clamped = juce::jlimit(1.5f, static_cast<float>(kBufSize - 4), dSmp);
+                const int   iD = static_cast<int>(clamped);
+                const float f  = clamped - static_cast<float>(iD);
+                const float y0 = bufPtr[(writeIdx - iD + 1) & kMask];
+                const float y1 = bufPtr[(writeIdx - iD    ) & kMask];
+                const float y2 = bufPtr[(writeIdx - iD - 1) & kMask];
+                const float y3 = bufPtr[(writeIdx - iD - 2) & kMask];
+                const float c0 = y1;
+                const float c1 = 0.5f * (y2 - y0);
+                const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+                const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+                return ((c3 * f + c2) * f + c1) * f + c0;
+            };
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                wetSmooth += smAlpha * (tgtWet - wetSmooth);
+                const float inL = outL[i], inR = outR[i];
+                const float monoIn = 0.5f * (inL + inR); // Juno-60 feeds summed mono bus into twin antiphase MN3009 BBDs!
+
+                // Pre-emphasis (+3.2 dB HF shelf) + 2-pole anti-aliasing filter + warm MN3009 bucket saturation
+                preLpL += emAlpha * (monoIn - preLpL);
+                const float emph = monoIn + (monoIn - preLpL) * 0.42f;
+                aa1L += aaAlpha * (emph - aa1L);
+                aa2L += aaAlpha * (aa1L - aa2L);
+                const float bbdIn = fastTanh(aa2L * 1.12f) * 0.92f;
+
+                writeIdx = (writeIdx + 1) & kMask;
+                line[static_cast<size_t>(writeIdx)] = bbdIn;
+
+                // Exact antiphase Triangle LFO (Ch L goes up while Ch R goes down -> iconic wide Juno stereo!)
+                lfoPh += dPh; if (lfoPh >= 1.0f) lfoPh -= 1.0f;
+                const float tri = (lfoPh < 0.25f) ? (4.0f * lfoPh) : ((lfoPh < 0.75f) ? (2.0f - 4.0f * lfoPh) : (4.0f * lfoPh - 4.0f));
+                const float dL = (midMs + tri * depMs) * msToSmp;
+                const float dR = (midMs - tri * depMs) * msToSmp;
+
+                const float tapL = readHermite(dL);
+                const float tapR = readHermite(dR);
+
+                // 2-pole BBD reconstruction LPF + matching de-emphasis shelf
+                rc1L += aaAlpha * (tapL - rc1L); rc2L += aaAlpha * (rc1L - rc2L);
+                rc1R += aaAlpha * (tapR - rc1R); rc2R += aaAlpha * (rc1R - rc2R);
+                deLpL += emAlpha * (rc2L - deLpL);
+                deLpR += emAlpha * (rc2R - deLpR);
+                const float wetL = rc2L - (rc2L - deLpL) * 0.30f;
+                const float wetR = rc2R - (rc2R - deLpR) * 0.30f;
+
+                // Classic Roland Juno-60 Stereo Sum (Dry + Antiphase BBD Wet!)
+                const float dryG = 1.0f - wetSmooth * 0.26f;
+                outL[i] = inL * dryG + wetL * wetSmooth;
+                outR[i] = inR * dryG + wetR * wetSmooth;
+            }
+        }
+    };
+    Juno60BbdChorus juno60Bbd;
+
+    // Dedicated 1973 Moog 914 Fixed Filter Bank (Schematic Fig. 20, 993-041820:
+    //   14 Parallel Passive LC Sections — 12dB/oct LO PASS <125Hz + 12 Coupled-LC Bandpass 125Hz..5.6kHz + 12dB/oct HI PASS >5.6kHz
+    //   -> Discrete 2N3391A/2N2925 Output Summing Amplifier!)
     // Zero-alloc, 100% sample-rate invariant (44.1..192 kHz), runs on master modular bus just like the single hardware 914 module!
     struct Moog914FixedFilterBank
     {
         float ic1L[12] {}, ic2L[12] {};
         float ic1R[12] {}, ic2R[12] {};
-        float lp125L = 0.0f, lp125R = 0.0f;
-        float hp5600L = 0.0f, hp5600R = 0.0f;
+        float lp1L = 0.0f, lp2L = 0.0f, lp1R = 0.0f, lp2R = 0.0f; // 2-Pole 12dB/oct LC LO PASS (L1/L2 5H)
+        float hp1L = 0.0f, hp2L = 0.0f, hp1R = 0.0f, hp2R = 0.0f; // 2-Pole 12dB/oct LC HI PASS (L27/L28 150mH)
 
         void reset() noexcept
         {
             for (int b = 0; b < 12; ++b) ic1L[b] = ic2L[b] = ic1R[b] = ic2R[b] = 0.0f;
-            lp125L = lp125R = hp5600L = hp5600R = 0.0f;
+            lp1L = lp2L = lp1R = lp2R = 0.0f;
+            hp1L = hp2L = hp1R = hp2R = 0.0f;
         }
 
         void process(float* outL, float* outR, int numSamples, float sr, int profileIdx, float mix01, float tilt01) noexcept
@@ -529,7 +765,7 @@ private:
             getMoog914BandGains(profileIdx, tilt01, gains);
 
             const float invSr = 1.0f / std::max(8000.0f, sr);
-            constexpr float kDamp = 0.36f; // Authentic 1973 Moog 914 LC resonator Q ≈ 2.8!
+            constexpr float kDamp = 0.28f; // Authentic 1973 Moog 914 dual-inductor coupled LC resonator Q ≈ 3.6!
             float a1[12], a2[12], a3[12];
             for (int b = 0; b < 12; ++b)
             {
@@ -539,10 +775,18 @@ private:
                 a2[b] = g * a1[b];
                 a3[b] = g * a2[b];
             }
-            const float lpA = 1.0f - std::exp(-6.2831853f * 105.0f * invSr);
-            const float hpA = 1.0f - std::exp(-6.2831853f * 6200.0f * invSr);
+            // 2-Pole 12dB/oct LC LO PASS (<125 Hz) & HI PASS (>5.6 kHz) ZDF SVFs (100% SR-invariant!)
+            constexpr float kShelfK = 1.41421356f;
+            const float gLp = std::tan(3.14159265f * std::min(110.0f, 0.42f * sr) * invSr);
+            const float lpA1 = 1.0f / (1.0f + gLp * (gLp + kShelfK));
+            const float lpA2 = gLp * lpA1, lpA3 = gLp * lpA2;
+
+            const float gHp = std::tan(3.14159265f * std::min(5900.0f, 0.42f * sr) * invSr);
+            const float hpA1 = 1.0f / (1.0f + gHp * (gHp + kShelfK));
+            const float hpA2 = gHp * hpA1, hpA3 = gHp * hpA2;
+
             const float lowShelfG  = gains[0] * 0.42f;
-            const float highShelfG = gains[11] * 0.36f;
+            const float highShelfG = gains[11] * 0.38f;
             const float dryG = 1.0f - wet;
 
             for (int i = 0; i < numSamples; ++i)
@@ -568,14 +812,25 @@ private:
                     sumR += (v1R * kDamp) * gains[static_cast<size_t>(b)];
                 }
 
-                lp125L  += lpA * (xL - lp125L);
-                lp125R  += lpA * (xR - lp125R);
-                hp5600L += hpA * (xL - hp5600L);
-                hp5600R += hpA * (xR - hp5600R);
-                const float wL = (sumL * 0.46f) + lp125L * lowShelfG + (xL - hp5600L) * highShelfG;
-                const float wR = (sumR * 0.46f) + lp125R * lowShelfG + (xR - hp5600R) * highShelfG;
+                // 2-Pole 12dB/oct LO PASS (<125 Hz)
+                const float lv3L = xL - lp2L; const float lv1L = lpA1 * lp1L + lpA2 * lv3L; const float lv2L = lp2L + lpA2 * lp1L + lpA3 * lv3L;
+                lp1L = 2.0f * lv1L - lp1L; lp2L = 2.0f * lv2L - lp2L;
+                const float lv3R = xR - lp2R; const float lv1R = lpA1 * lp1R + lpA2 * lv3R; const float lv2R = lp2R + lpA2 * lp1R + lpA3 * lv3R;
+                lp1R = 2.0f * lv1R - lp1R; lp2R = 2.0f * lv2R - lp2R;
 
-                // Soft analog headroom guard so resonant 914 clusters never clip
+                // 2-Pole 12dB/oct HI PASS (>5.6 kHz)
+                const float hv3L = xL - hp2L; const float hv1L = hpA1 * hp1L + hpA2 * hv3L; const float hv2L = hp2L + hpA2 * hp1L + hpA3 * hv3L;
+                hp1L = 2.0f * hv1L - hp1L; hp2L = 2.0f * hv2L - hp2L;
+                const float hiOutL = xL - kShelfK * hv1L - hv2L;
+
+                const float hv3R = xR - hp2R; const float hv1R = hpA1 * hp1R + hpA2 * hv3R; const float hv2R = hp2R + hpA2 * hp1R + hpA3 * hv3R;
+                hp1R = 2.0f * hv1R - hp1R; hp2R = 2.0f * hv2R - hp2R;
+                const float hiOutR = xR - kShelfK * hv1R - hv2R;
+
+                const float wL = (sumL * 0.50f) + lv2L * lowShelfG + hiOutL * highShelfG;
+                const float wR = (sumR * 0.50f) + lv2R * lowShelfG + hiOutR * highShelfG;
+
+                // Discrete 2N3391A/2N2925 914 Output Amplifier soft headroom guard
                 auto softC = [](float v) noexcept -> float
                 {
                     v = juce::jlimit(-2.85f, 2.85f, v);
@@ -590,6 +845,10 @@ private:
                 if (!(ic2L[b] > -1e4f && ic2L[b] < 1e4f)) ic1L[b] = ic2L[b] = 0.0f;
                 if (!(ic2R[b] > -1e4f && ic2R[b] < 1e4f)) ic1R[b] = ic2R[b] = 0.0f;
             }
+            if (!(lp2L > -1e4f && lp2L < 1e4f)) lp1L = lp2L = 0.0f;
+            if (!(lp2R > -1e4f && lp2R < 1e4f)) lp1R = lp2R = 0.0f;
+            if (!(hp2L > -1e4f && hp2L < 1e4f)) hp1L = hp2L = 0.0f;
+            if (!(hp2R > -1e4f && hp2R < 1e4f)) hp1R = hp2R = 0.0f;
         }
     };
     Moog914FixedFilterBank moog914Ffb;
@@ -989,7 +1248,7 @@ private:
         static constexpr int kNumSprings = 3;
         static constexpr int kNumDisp = 6;
 
-        std::array<std::array<float, kMaxSpringBuf>, kNumSprings> line {};
+        std::array<std::vector<float>, kNumSprings> line;
         std::array<int, kNumSprings> wIdx {};
         std::array<float, kNumSprings> lpState {};
         std::array<float, kNumSprings> hpState {};
@@ -1000,9 +1259,17 @@ private:
         float flutterPhase = 0.0f;
         std::atomic<float> liveSpringEnv { 0.0f };
 
+        void prepare()
+        {
+            for (auto& l : line)
+                if (l.size() != static_cast<size_t>(kMaxSpringBuf))
+                    l.assign(static_cast<size_t>(kMaxSpringBuf), 0.0f);
+            reset();
+        }
+
         void reset() noexcept
         {
-            for (auto& l : line) l.fill(0.0f);
+            for (auto& l : line) if (!l.empty()) std::fill(l.begin(), l.end(), 0.0f);
             wIdx.fill(0);
             lpState.fill(0.0f);
             hpState.fill(0.0f);
@@ -1014,10 +1281,11 @@ private:
             liveSpringEnv.store(0.0f, std::memory_order_relaxed);
         }
 
-        void process(float* outL, float* outR, int numSamples, float sr, float mix01, bool darkPreFilter = false) noexcept
+        void process(float* outL, float* outR, int numSamples, float sr, float mix01,
+                     bool darkPreFilter = false, bool fullWetAtMax = false) noexcept
         {
             const float mix = juce::jlimit(0.0f, 1.0f, mix01);
-            if (mix < 0.002f || numSamples <= 0)
+            if (mix < 0.002f || numSamples <= 0 || line[0].size() != static_cast<size_t>(kMaxSpringBuf))
             {
                 const float prev = liveSpringEnv.load(std::memory_order_relaxed);
                 liveSpringEnv.store(prev * 0.85f, std::memory_order_relaxed);
@@ -1051,8 +1319,8 @@ private:
                 return x * (27.0f + x2) / (27.0f + 9.0f * x2);
             };
 
-            const float dryG = 1.0f - 0.30f * mix;
-            const float wetG = mix * 2.25f;
+            const float dryG = fullWetAtMax ? std::cos(mix * 1.5707963f) : (1.0f - 0.30f * mix);
+            const float wetG = fullWetAtMax ? (std::sin(mix * 1.5707963f) * 2.15f) : (mix * 2.25f);
             float peakWet = 0.0f;
 
             for (int i = 0; i < numSamples; ++i)
@@ -1128,6 +1396,409 @@ private:
         }
     };
     Moog905SpringReverbUnit moog905Spring;
+
+    // =========================================================================
+    // KOMA ELEKTRONIK x PASSEPARTOUT DUO CHROMAPLANE MASTER ELECTROMAGNETIC UNIT
+    // =========================================================================
+    // Zero-alloc real-time physics model (Official Chromaplane User Manual PR1-0):
+    //   1) 10-Coil Continuous Electromagnetic Surface Field (4-3-3 staggered, inverse-cube dipole coupling to Pickup A & B!)
+    //   2) Aluminum Faceplate Eddy-Current LPF (~2.15 kHz) + Inductive Pickup Coil HPF (~270 Hz) -> Exact Manual p.23 waveforms!
+    //   3) +25 dB Analog Preamp/Mixer + 250ms Envelope Follower (0..6V CV!)
+    //   4) EXT. Field Patching (Delay Feedback, Filter Feedback, or GSM/TDMA Cell-Phone RFI Glitch Beat!)
+    //   5) 2x-OS ZDF 4-Pole (-24 dB/oct) Analog Resonant LPF (Default Preamp Audio-Rate Self-Mod, Auto-Wah, Self-Osc >80%!)
+    //   6) Authentic Lo-Fi PT2399 Voltage-Controlled Delay (40..400ms, 0..133% Feedback, ENV->Time Sighing Delays & Bucket Grit!)
+    struct ChromaPlaneMasterUnit
+    {
+        static constexpr int kMaxDelayBuf = 131072; // 512 KB — supports 400ms even at 192 kHz (76,800 samples) cleanly!
+        static constexpr int kMask = kMaxDelayBuf - 1;
+
+        std::vector<float> ptBuf; // Lazy-allocated: 0 bytes until Chroma Plane is active!
+        int   ptWrite = 0;
+        float ptTimeSmooth = 0.20f;
+        float ptLpIn = 0.0f, ptLpOut = 0.0f, ptHpFb = 0.0f, ptHpPrev = 0.0f;
+        float ptClockPhase = 0.0f, ptHeldSample = 0.0f;
+
+        // 10 continuous electromagnetic surface oscillators + electromagnetic transfer filters
+        std::array<float, 10> oscPhase {};
+        float surfAluLpA = 0.0f, surfCoilHpA = 0.0f, surfCoilPrevA = 0.0f;
+        float surfAluLpB = 0.0f, surfCoilHpB = 0.0f, surfCoilPrevB = 0.0f;
+        float extFieldSig = 0.0f;
+        float pendulumPh = 0.0f;
+        float rfiPh1 = 0.0f, rfiPh2 = 0.0f;
+        float extGateEnv = 0.0f; // MIDI-voice activity gate for EXT. field coupling (no endless RFI buzz after key release!)
+        uint32_t rng = 0xC403A10u;
+
+        // +25dB Preamp, 250ms Envelope Follower, 2x-OS ZDF 4-Pole VCF
+        float envFol = 0.0f;
+        float prevPreIn = 0.0f;
+        float prevOsX = 0.0f;
+        float fS0 = 0.0f, fS1 = 0.0f, fS2 = 0.0f, fS3 = 0.0f;
+        float fC20 = 0.0f;
+        float cutSmooth = 3400.0f, resSmooth = 0.18f;
+        float lastFltOut = 0.0f, lastDlyOut = 0.0f;
+        float dcXL = 0.0f, dcYL = 0.0f, dcXR = 0.0f, dcYR = 0.0f;
+
+        // Lock-free UI <-> Audio Pickup Coordinates & Live Electromagnetic Tuner Telemetry
+        std::atomic<float> pickAX { 0.28f }, pickAY { 0.56f }, pickAZ { 0.0f };
+        std::atomic<float> pickBX { 0.66f }, pickBY { 0.38f }, pickBZ { 0.0f };
+        std::atomic<float> liveEnvFol  { 0.0f };
+        std::atomic<float> livePitchHz { 0.0f };
+        std::array<std::atomic<float>, 10> liveCoilGlow {};
+
+        void prepare()
+        {
+            if (ptBuf.size() != static_cast<size_t>(kMaxDelayBuf))
+                ptBuf.assign(static_cast<size_t>(kMaxDelayBuf), 0.0f);
+            reset();
+        }
+
+        void reset() noexcept
+        {
+            if (!ptBuf.empty()) std::fill(ptBuf.begin(), ptBuf.end(), 0.0f);
+            ptWrite = 0; ptTimeSmooth = 0.20f;
+            ptLpIn = ptLpOut = ptHpFb = ptHpPrev = ptClockPhase = ptHeldSample = 0.0f;
+            surfAluLpA = surfCoilHpA = surfCoilPrevA = 0.0f;
+            surfAluLpB = surfCoilHpB = surfCoilPrevB = 0.0f;
+            extFieldSig = 0.0f;
+            envFol = prevPreIn = prevOsX = fS0 = fS1 = fS2 = fS3 = fC20 = lastFltOut = lastDlyOut = 0.0f;
+            dcXL = dcYL = dcXR = dcYR = 0.0f;
+            liveEnvFol.store(0.0f, std::memory_order_relaxed);
+            livePitchHz.store(0.0f, std::memory_order_relaxed);
+            for (auto& g : liveCoilGlow) g.store(0.0f, std::memory_order_relaxed);
+        }
+
+        bool isSurfaceActive() const noexcept
+        {
+            return pickAZ.load(std::memory_order_relaxed) > 0.005f
+                || pickBZ.load(std::memory_order_relaxed) > 0.005f;
+        }
+
+        void process(float* outL, float* outR, int numSamples, float sr,
+                     int tuningBank, int row1Oct, int row2Oct, int row3Oct,
+                     float preampGain01, float polarityTilt, float drift01,
+                     int envRouteMode, int extPatchMode, bool pendulumOn,
+                     float fltCutoffHz, float fltRes01, float fltCvAmt01,
+                     float dlyTimeParam, float dlyFbParam, float dlyMix01,
+                     float activeMidiHz) noexcept
+        {
+            if (numSamples <= 0) return;
+            const bool hasPtBuf = (ptBuf.size() == static_cast<size_t>(kMaxDelayBuf));
+
+            const float safeSr = std::max(8000.0f, sr);
+            const float invSr  = 1.0f / safeSr;
+            const float inv2SrPi = 3.14159265f / (2.0f * safeSr);
+
+            auto fastTanh = [](float x) noexcept -> float
+            {
+                if (!(x > -1e4f && x < 1e4f)) return 0.0f;
+                x = juce::jlimit(-2.95f, 2.95f, x);
+                const float x2 = x * x;
+                return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+            };
+            auto polyBlep = [](float t, float dt) noexcept -> float
+            {
+                if (t < dt) { const float x = t / dt; return x + x - x * x - 1.0f; }
+                if (t > 1.0f - dt) { const float x = (t - 1.0f) / dt; return x * x + x + x + 1.0f; }
+                return 0.0f;
+            };
+
+            // 10 Tuned Electromagnetic Field Frequencies (Official Manual Tunings + Row 1/2/3 -1 Oct Slide Switches!)
+            std::array<float, 10> coilHz {};
+            getChromaPlaneTuningHz(tuningBank, coilHz);
+            const float rowMul[3] = { (row1Oct < 0) ? 0.5f : 1.0f, (row2Oct < 0) ? 0.5f : 1.0f, (row3Oct < 0) ? 0.5f : 1.0f };
+            float coilDt[10];
+            for (int c = 0; c < 10; ++c)
+            {
+                const float driftR = 1.0f + drift01 * 0.0045f * std::sin(static_cast<float>(c) * 1.93f + pendulumPh * 0.7f);
+                const float hz = juce::jlimit(8.0f, 0.42f * safeSr, coilHz[static_cast<size_t>(c)] * rowMul[kChromaCoilRow[c]] * driftR);
+                coilHz[static_cast<size_t>(c)] = hz;
+                coilDt[c] = hz * invSr;
+            }
+
+            // Live 3D Pickup A & Pickup B Coordinates (with optional Pendulum Music autonomous arc!)
+            float ax = pickAX.load(std::memory_order_relaxed);
+            float ay = pickAY.load(std::memory_order_relaxed);
+            float az = pickAZ.load(std::memory_order_relaxed);
+            float bx = pickBX.load(std::memory_order_relaxed);
+            float by = pickBY.load(std::memory_order_relaxed);
+            float bz = pickBZ.load(std::memory_order_relaxed);
+            const bool surfOn = (az > 0.005f || bz > 0.005f);
+
+            if (pendulumOn && surfOn)
+            {
+                pendulumPh += static_cast<float>(numSamples) * invSr * 0.55f;
+                if (pendulumPh >= 6.2831853f) pendulumPh -= 6.2831853f;
+                ax = juce::jlimit(0.08f, 0.92f, ax + 0.16f * std::sin(pendulumPh * 1.0f));
+                ay = juce::jlimit(0.14f, 0.86f, ay + 0.12f * std::cos(pendulumPh * 1.37f));
+                bx = juce::jlimit(0.08f, 0.92f, bx - 0.15f * std::sin(pendulumPh * 0.83f + 0.9f));
+                by = juce::jlimit(0.14f, 0.86f, by + 0.11f * std::cos(pendulumPh * 1.19f + 0.4f));
+            }
+
+            // Inverse-cube magnetic dipole coupling weights for all 10 coils -> Pickup A & Pickup B!
+            float wA[10] {}, wB[10] {};
+            float maxCoilW = 0.0f; int domCoil = -1;
+            const float polB = (polarityTilt > 0.5f) ? -1.0f : 1.0f; // Manual p.22: inverted suction-cup polarity -> phase cancellation!
+            if (surfOn)
+            {
+                for (int c = 0; c < 10; ++c)
+                {
+                    const float dxA = ax - kChromaCoilX[c], dyA = ay - kChromaCoilY[c];
+                    const float dxB = bx - kChromaCoilX[c], dyB = by - kChromaCoilY[c];
+                    const float d2A = dxA * dxA + dyA * dyA;
+                    const float d2B = dxB * dxB + dyB * dyB;
+                    // Z proximity height: z=1.0 -> close to plate (height ~0.075), z=0.05 -> hovering high (height ~0.35)!
+                    const float hA = 0.072f + (1.0f - az) * 0.28f;
+                    const float hB = 0.072f + (1.0f - bz) * 0.28f;
+                    const float cA = (az > 0.005f) ? (az * (hA * hA * hA) / std::pow(d2A + hA * hA, 1.5f) * 1.35f) : 0.0f;
+                    const float cB = (bz > 0.005f) ? (bz * (hB * hB * hB) / std::pow(d2B + hB * hB, 1.5f) * 1.35f) : 0.0f;
+                    // Parallel pickup tilt creates dipole null right over the coil center ("double notes" from Manual p.22!)
+                    const float nullA = (polarityTilt > 0.25f) ? juce::jlimit(0.18f, 1.0f, 1.0f - polarityTilt * 0.85f * std::exp(-d2A * 320.0f)) : 1.0f;
+                    const float nullB = (polarityTilt > 0.25f) ? juce::jlimit(0.18f, 1.0f, 1.0f - polarityTilt * 0.85f * std::exp(-d2B * 320.0f)) : 1.0f;
+                    wA[c] = cA * nullA;
+                    wB[c] = cB * nullB * polB;
+                    const float tot = std::abs(wA[c]) + std::abs(wB[c]);
+                    if (tot > maxCoilW) { maxCoilW = tot; domCoil = c; }
+                    liveCoilGlow[static_cast<size_t>(c)].store(juce::jlimit(0.0f, 1.0f, tot), std::memory_order_relaxed);
+                }
+            }
+            else
+            {
+                for (int c = 0; c < 10; ++c)
+                {
+                    float g = liveCoilGlow[static_cast<size_t>(c)].load(std::memory_order_relaxed) * 0.82f;
+                    if (activeMidiHz > 20.0f)
+                    {
+                        const float ratio = std::abs(std::log2(activeMidiHz / std::max(10.0f, coilHz[static_cast<size_t>(c)])));
+                        if (ratio < 0.22f) g = std::max(g, 1.0f - ratio * 4.0f);
+                    }
+                    liveCoilGlow[static_cast<size_t>(c)].store(g, std::memory_order_relaxed);
+                }
+            }
+
+            // Electromagnetic aluminum eddy-current LPF (~2150 Hz) & inductive pickup HPF (~270 Hz)
+            const float aluLpA   = 1.0f - std::exp(-6.2831853f * 2150.0f * invSr);
+            const float coilHpA  = std::exp(-6.2831853f * 270.0f * invSr);
+            // Official 250ms Envelope Follower time constant (Manual p.18!)
+            const float envAlpha = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.250f * safeSr));
+            const float preGain  = 0.65f + juce::jlimit(0.0f, 1.0f, preampGain01) * 2.85f; // +25 dB analog preamp headroom!
+            const float preComp  = 1.0f / (1.0f + juce::jlimit(0.0f, 1.0f, preampGain01) * 0.55f);
+
+            const float maxCutHz = std::min(18800.0f, 0.41f * safeSr);
+            const float cutTgt   = juce::jlimit(22.0f, maxCutHz, fltCutoffHz);
+            const float resTgt   = juce::jlimit(0.0f, 0.96f, fltRes01);
+            const float dCut     = (cutTgt - cutSmooth) / static_cast<float>(numSamples);
+            const float dRes     = (resTgt - resSmooth) / static_cast<float>(numSamples);
+            const float c20A     = 1.0f - std::exp(-6.2831853f * 36.0f * invSr);
+
+            // Official PT2399 Lo-Fi Delay (40ms .. 400ms, progressive feedback up to 133% self-oscillation!)
+            const float timeNorm = juce::jlimit(0.0f, 1.0f, (dlyTimeParam - 0.05f) / 1.15f);
+            const float baseDlySec = 0.040f + timeNorm * 0.360f; // Exact 40ms..400ms hardware range!
+            const float fbNorm   = juce::jlimit(0.0f, 1.0f, dlyFbParam / 0.82f);
+            const float ptFb     = fbNorm * (0.64f + 0.69f * fbNorm); // Musical mid-range, up to 133% runaway oscillation!
+            const float ptMix    = hasPtBuf ? juce::jlimit(0.0f, 1.0f, dlyMix01) : 0.0f;
+            const float ptInLpA  = 1.0f - std::exp(-6.2831853f * (5200.0f - timeNorm * 2300.0f) * invSr);
+            const float ptOutLpA = 1.0f - std::exp(-6.2831853f * (4200.0f - timeNorm * 1900.0f) * invSr);
+            const float ptHpA    = std::exp(-6.2831853f * 85.0f * invSr);
+            const float ptTimeSmA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.018f * safeSr));
+            const float dcA      = std::exp(-6.2831853f * 18.0f * invSr);
+            const float dRfi1    = 217.0f * invSr; // Classic GSM TDMA 217 Hz cell-phone RFI buzz (Manual p.42!)
+            const float dRfi2    = 6.4f * invSr;   // Packet burst cadence
+            const float extGateAtk = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.005f * safeSr));
+            const float extGateRel = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.180f * safeSr));
+
+            const float cvAmt = juce::jlimit(0.0f, 1.0f, fltCvAmt01);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                cutSmooth += dCut;
+                resSmooth += dRes;
+
+                rng = rng * 1664525u + 1013904223u;
+                const float wNoise = (static_cast<float>(rng >> 8) * (1.0f / 8388608.0f)) - 1.0f;
+
+                // Optional EXT. Bottom-Left Field Source (Delay FB, Filter FB, or Cell-Phone RFI!)
+                float extSig = 0.0f;
+                if (extPatchMode == 1)      extSig = lastDlyOut * 0.92f;
+                else if (extPatchMode == 2) extSig = lastFltOut * 0.88f;
+                else if (extPatchMode == 3)
+                {
+                    rfiPh1 += dRfi1; if (rfiPh1 >= 1.0f) rfiPh1 -= 1.0f;
+                    rfiPh2 += dRfi2; if (rfiPh2 >= 1.0f) rfiPh2 -= 1.0f;
+                    const float burst = (rfiPh2 < 0.14f || (rfiPh2 > 0.22f && rfiPh2 < 0.30f)) ? 1.0f : 0.08f;
+                    const float pulse = (rfiPh1 < 0.12f ? 1.0f : -0.15f);
+                    extSig = (pulse * 0.72f + wNoise * 0.28f) * burst * 0.55f;
+                }
+
+                // 1. Live 10-Oscillator Surface Field Pickup A + B (when pickups are hovering over the aluminum plate!)
+                float surfL = 0.0f, surfR = 0.0f;
+                if (surfOn)
+                {
+                    float rawA = 0.0f, rawB = 0.0f;
+                    for (int c = 0; c < 10; ++c)
+                    {
+                        float ph = oscPhase[static_cast<size_t>(c)] + coilDt[c];
+                        if (ph >= 1.0f) ph -= 1.0f;
+                        oscPhase[static_cast<size_t>(c)] = ph;
+
+                        float s = (c == 0 && extPatchMode > 0)
+                            ? extSig
+                            : ((ph < 0.5f ? 1.0f : -1.0f) + polyBlep(ph, coilDt[c]) - polyBlep(ph >= 0.5f ? ph - 0.5f : ph + 0.5f, coilDt[c]));
+                        rawA += s * wA[c];
+                        rawB += s * wB[c];
+                    }
+                    // Apply Exact Aluminum Eddy-Current LPF + Inductive Pickup Coil HPF (Manual p.23!)
+                    surfAluLpA += aluLpA * (rawA - surfAluLpA);
+                    surfCoilHpA = coilHpA * (surfCoilHpA + surfAluLpA - surfCoilPrevA); surfCoilPrevA = surfAluLpA;
+                    surfAluLpB += aluLpA * (rawB - surfAluLpB);
+                    surfCoilHpB = coilHpA * (surfCoilHpB + surfAluLpB - surfCoilPrevB); surfCoilPrevB = surfAluLpB;
+                    surfL = surfCoilHpA * 0.62f + surfCoilHpB * 0.38f;
+                    surfR = surfCoilHpA * 0.38f + surfCoilHpB * 0.62f;
+                }
+                else if (extPatchMode > 0)
+                {
+                    // When playing MIDI with EXT. Feedback / Cell RFI enabled, softly couple EXT. field into the preamp,
+                    // gated by live MIDI voice activity (5 ms attack / 180 ms release) so the RFI buzz stops after key release!
+                    const float vAbs = std::abs(outL[i]) + std::abs(outR[i]);
+                    const float gTgt = (vAbs > 2.0e-4f && vAbs < 1.0e3f) ? 1.0f : 0.0f;
+                    extGateEnv += ((gTgt > extGateEnv) ? extGateAtk : extGateRel) * (gTgt - extGateEnv);
+                    const float extScale = (extPatchMode == 3) ? 0.32f : 0.24f;
+                    surfL = surfR = extSig * extScale * extGateEnv;
+                }
+
+                // 2. +25 dB Analog Preamp / Mixer Summing (MIDI voices + 3D Surface Pickups!)
+                const float safeOutL = (outL[i] > -1e3f && outL[i] < 1e3f) ? outL[i] : 0.0f;
+                const float safeOutR = (outR[i] > -1e3f && outR[i] < 1e3f) ? outR[i] : 0.0f;
+                const float inL = safeOutL + surfL;
+                const float inR = safeOutR + surfR;
+                const float inM = 0.5f * (inL + inR);
+                const float preM = fastTanh(inM * preGain + 0.05f) - 0.0499f;
+                const float preS = 0.5f * (inL - inR) * preComp;
+
+                // 3. Official 250ms Envelope Follower (0..6V CV tracking pickup proximity / audio level!)
+                const float rect = std::min(1.5f, std::abs(preM) * 2.2f);
+                envFol += envAlpha * (rect - envFol);
+
+                // 4. 2x-OS ZDF 4-Pole (-24 dB/oct) Analog Resonant Low-Pass Filter!
+                //    - envRouteMode == 0: Default Internal Audio-Rate Preamp -> Filter CV Self-Modulation (Manual p.20!)
+                //    - envRouteMode == 1: Auto-Wah (ENV. Follower -> Filter CV, Manual p.35!)
+                //    - envRouteMode == 2: Sighing Delays (ENV. Follower -> Delay Time CV, Manual p.36!)
+                const float selfOscSeed = (resSmooth > 0.78f) ? (wNoise * 0.0024f) : 0.0f;
+                const float xPre = preM * preComp + selfOscSeed;
+                const float xOs[2] = { 0.5f * (prevPreIn + xPre), xPre };
+                prevPreIn = xPre;
+
+                const float envWahMul = (envRouteMode == 1) ? std::pow(2.0f, envFol * cvAmt * 4.4f) : 1.0f;
+                const float resCurve  = resSmooth * (0.48f + 0.52f * resSmooth);
+                const float k4        = resCurve * 5.75f; // Pure sine self-oscillation above 80%!
+                const float comp4     = 1.0f + k4 * 0.34f;
+                float fltY = 0.0f;
+
+                for (int os = 0; os < 2; ++os)
+                {
+                    // Official Manual p.20: Preamp audio normalled to Filter CV -> audio-rate cutoff FM + AC-coupled OTA CV bleed grit!
+                    const float preDiff = xOs[os] - prevOsX;
+                    prevOsX = xOs[os];
+                    const float selfEdge = (envRouteMode == 0 && cvAmt > 0.01f)
+                        ? fastTanh(preDiff * (8.5f * cvAmt)) * (0.45f * cvAmt) : 0.0f;
+                    const float audioFmMul = (envRouteMode == 0 && cvAmt > 0.005f)
+                        ? std::pow(2.0f, juce::jlimit(-2.8f, 3.6f, xOs[os] * cvAmt * 6.8f))
+                        : 1.0f;
+                    const float instCut = juce::jlimit(22.0f, maxCutHz, cutSmooth * envWahMul * audioFmMul);
+                    const float g = std::tan(instCut * inv2SrPi);
+                    const float a = g / (1.0f + g);
+
+                    fC20 += c20A * (fS3 - fC20);
+                    const float fb = fastTanh((fS3 - fC20) * 1.12f + 0.04f) - 0.0399f;
+                    const float u  = fastTanh(((xOs[os] + selfEdge * 0.55f) * comp4 - k4 * fb) * 0.90f);
+                    const float v0 = (u  - fS0) * a; const float y0 = v0 + fS0; fS0 = juce::jlimit(-3.2f, 3.2f, y0 + v0);
+                    const float v1 = (y0 - fS1) * a; const float y1 = v1 + fS1; fS1 = juce::jlimit(-3.2f, 3.2f, y1 + v1);
+                    const float v2 = (y1 - fS2) * a; const float y2 = v2 + fS2; fS2 = juce::jlimit(-3.2f, 3.2f, y2 + v2);
+                    const float v3 = (y2 - fS3) * a; const float y3 = v3 + fS3; fS3 = juce::jlimit(-3.2f, 3.2f, y3 + v3);
+                    fltY += 0.5f * (y3 * 1.28f + selfEdge * 0.34f);
+                }
+                lastFltOut = fltY;
+
+                // 5. Authentic PT2399 Lo-Fi Voltage-Controlled Delay (40ms..400ms, 0..133% Feedback, Sighing Delays CV!)
+                float dWet = 0.0f;
+                if (hasPtBuf)
+                {
+                    float tgtDlySec = baseDlySec;
+                    if (envRouteMode == 2)
+                    {
+                        // Manual p.21 & p.36: Higher ENV CV voltage -> FASTER delay time -> organic "Sighing Delays" pitch warp!
+                        const float sighScale = juce::jlimit(0.28f, 1.0f, 1.0f - envFol * (0.45f + 0.50f * cvAmt));
+                        tgtDlySec = juce::jlimit(0.040f, 0.400f, baseDlySec * sighScale);
+                    }
+                    ptTimeSmooth += ptTimeSmA * (tgtDlySec - ptTimeSmooth);
+
+                    const float dSamp = juce::jlimit(4.0f, static_cast<float>(kMaxDelayBuf - 8), ptTimeSmooth * safeSr);
+                    const int   dInt  = static_cast<int>(dSamp);
+                    const float frac  = dSamp - static_cast<float>(dInt);
+                    const int   r0    = (ptWrite - dInt) & kMask;
+                    const int   rm1   = (r0 + 1) & kMask;
+                    const int   r1    = (r0 - 1) & kMask;
+                    const int   r2    = (r0 - 2) & kMask;
+                    // Smooth Cubic Hermite Interpolation (zero aliasing clicks during Sighing Delays pitch warp!)
+                    const float y_m1 = ptBuf[static_cast<size_t>(rm1)];
+                    const float y_0  = ptBuf[static_cast<size_t>(r0)];
+                    const float y_1  = ptBuf[static_cast<size_t>(r1)];
+                    const float y_2  = ptBuf[static_cast<size_t>(r2)];
+                    const float c0 = y_0;
+                    const float c1 = 0.5f * (y_1 - y_m1);
+                    const float c2 = y_m1 - 2.5f * y_0 + 2.0f * y_1 - 0.5f * y_2;
+                    const float c3 = 0.5f * (y_2 - y_m1) + 1.5f * (y_0 - y_1);
+                    float dRaw = ((c3 * frac + c2) * frac + c1) * frac + c0;
+                    if (!(dRaw > -4.0f && dRaw < 4.0f)) dRaw = 0.0f;
+
+                    // PT2399 Lo-Fi Clock-Rate Delta-Sigma Grit & Warm Dark Anti-Alias Filter (intensifies at longer times!)
+                    const float ptGrit = 0.0012f * (0.35f + 1.85f * timeNorm) * std::min(1.0f, std::abs(dRaw) * 6.0f + 0.05f);
+                    ptLpOut += ptOutLpA * ((dRaw + wNoise * ptGrit) - ptLpOut);
+                    ptHpFb = ptHpA * (ptHpFb + ptLpOut - ptHpPrev); ptHpPrev = ptLpOut;
+                    dWet = ptHpFb;
+                    lastDlyOut = dWet;
+
+                    // Write into PT2399 delay buffer with warm soft-clipping feedback loop (up to 133% self-oscillation!)
+                    ptLpIn += ptInLpA * (fltY - ptLpIn);
+                    const float fbWrite = fastTanh(ptLpIn + dWet * ptFb * 0.88f);
+                    ptBuf[static_cast<size_t>(ptWrite)] = fbWrite;
+                    ptWrite = (ptWrite + 1) & kMask;
+                }
+
+                // Mix Dry (Filter Out) + Wet (PT2399 Delay Out) + subtle wide stereo side from dual pickups
+                const float yMid = fltY * (1.0f - ptMix) + dWet * ptMix * 1.15f;
+                const float rawL = fastTanh(yMid + preS * 0.55f + (dWet * ptMix * 0.14f));
+                const float rawR = fastTanh(yMid - preS * 0.55f - (dWet * ptMix * 0.14f));
+
+                dcYL = rawL - dcXL + dcA * dcYL; dcXL = rawL;
+                dcYR = rawR - dcXR + dcA * dcYR; dcXR = rawR;
+                outL[i] = (dcYL > -4.0f && dcYL < 4.0f) ? dcYL : 0.0f;
+                outR[i] = (dcYR > -4.0f && dcYR < 4.0f) ? dcYR : 0.0f;
+            }
+
+            auto clean = [](float& x) noexcept { if (!(x > -1e4f && x < 1e4f)) x = 0.0f; };
+            clean(ptLpIn); clean(ptLpOut); clean(ptHpFb); clean(ptHpPrev);
+            clean(surfAluLpA); clean(surfCoilHpA); clean(surfCoilPrevA);
+            clean(surfAluLpB); clean(surfCoilHpB); clean(surfCoilPrevB);
+            clean(envFol); clean(prevPreIn); clean(fS0); clean(fS1); clean(fS2); clean(fS3); clean(fC20);
+            clean(lastFltOut); clean(lastDlyOut); clean(dcYL); clean(dcYR);
+
+            liveEnvFol.store(juce::jlimit(0.0f, 1.0f, envFol), std::memory_order_relaxed);
+            if (domCoil >= 0)
+                livePitchHz.store(coilHz[static_cast<size_t>(domCoil)], std::memory_order_relaxed);
+            else if (activeMidiHz > 20.0f)
+                livePitchHz.store(activeMidiHz, std::memory_order_relaxed);
+            else
+                livePitchHz.store(0.0f, std::memory_order_relaxed);
+        }
+    };
+    ChromaPlaneMasterUnit chromaPlane;
+    // Lock-free Subharmonix (Moog Subharmonicon) step LED telemetry & front-panel RESET/NEXT/TRIGGER actions
+    std::atomic<int>   subhSeq1Step     { 0 };
+    std::atomic<int>   subhSeq2Step     { 0 };
+    std::atomic<float> subhTrigLed      { 0.0f };
+    std::atomic<bool>  subhPendingReset { false };
+    std::atomic<bool>  subhPendingNext  { false };
+    std::atomic<bool>  subhPendingTrig  { false };
 };
 
 } // namespace larus

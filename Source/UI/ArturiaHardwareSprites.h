@@ -1,7 +1,9 @@
 #pragma once
 #include <juce_graphics/juce_graphics.h>
 #include "LarusHardwareAssets.h"
+#include "LarusTextureAssets.h"
 #include <array>
+#include <vector>
 #include <cmath>
 
 namespace larus
@@ -312,6 +314,300 @@ private:
         g.setOpacity(1.0f);
         g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
         g.drawImage(tinted, dst);
+    }
+
+    public:
+    // =========================================================================
+    // QUIXEL-MEGASCANS-GRADE PHOTOGRAMMETRY PBR WOOD & METAL SURFACE ENGINE
+    // Shared statically across all instances (0 extra RAM per additional track!)
+    // =========================================================================
+    enum PbrSurfaceId
+    {
+        SurfWoodWalnut = 0,
+        SurfWoodBeech,
+        SurfMetalBrushed,
+        SurfMetalPowder,
+        SurfMetalTolex,
+        SurfCount
+    };
+
+    struct PbrSurfaceMap
+    {
+        int w = 0, h = 0;
+        std::vector<uint8_t> r, g, b, lum;
+        float meanLum = 0.5f;
+        float invStdLum = 1.0f;
+
+        bool valid() const noexcept { return w > 16 && h > 16 && lum.size() == static_cast<size_t>(w * h); }
+    };
+
+    static const PbrSurfaceMap& getPbrSurface(PbrSurfaceId id)
+    {
+        static const std::array<PbrSurfaceMap, SurfCount> kMaps = loadPbrSurfaces();
+        return kMaps[static_cast<size_t>(juce::jlimit(0, static_cast<int>(SurfCount) - 1, static_cast<int>(id)))];
+    }
+
+    // Photogrammetry-Scanned Hardwood Shader (American Black Walnut & European Beech + Micro-Normal Pore Relighting + Satin Oil Crown!)
+    static void renderPbrWood(juce::Image& img, juce::Rectangle<int> rect,
+                              juce::Colour lightWood, juce::Colour midWood, juce::Colour darkWood,
+                              bool vertical, uint32_t seed)
+    {
+        auto r = rect.getIntersection(img.getBounds());
+        if (r.isEmpty()) return;
+
+        // Auto-select authentic wood species: light blonde woods -> European Beech, warm/dark hardwoods -> American Black Walnut!
+        const bool isBlonde = (midWood.getBrightness() > 0.55f);
+        const auto& surf = getPbrSurface(isBlonde ? SurfWoodBeech : SurfWoodWalnut);
+        if (!surf.valid()) return;
+
+        juce::Image::BitmapData bd(img, juce::Image::BitmapData::readWrite);
+        const float rL = lightWood.getFloatRed(), gL = lightWood.getFloatGreen(), bL = lightWood.getFloatBlue();
+        const float rM = midWood.getFloatRed(),   gM = midWood.getFloatGreen(),   bM = midWood.getFloatBlue();
+        const float rD = darkWood.getFloatRed(),  gD = darkWood.getFloatGreen(),  bD = darkWood.getFloatBlue();
+        const float rw = std::max(1.0f, static_cast<float>(r.getWidth()));
+        const float rh = std::max(1.0f, static_cast<float>(r.getHeight()));
+
+        const int tw = surf.w;
+        const int th = surf.h;
+        const int ox = static_cast<int>((seed * 197u + 31u) % static_cast<uint32_t>(tw));
+        const int oy = static_cast<int>((seed * 389u + 73u) % static_cast<uint32_t>(th));
+        const bool flipU = (seed & 1u) != 0u;
+        const bool flipV = (seed & 2u) != 0u;
+        const float inv255 = 1.0f / 255.0f;
+
+        for (int y = r.getY(); y < r.getBottom(); ++y)
+        {
+            const float ny = static_cast<float>(y - r.getY()) / rh;
+            uint8_t* rowPtr = bd.getLinePointer(y);
+            for (int x = r.getX(); x < r.getRight(); ++x)
+            {
+                const float nx = static_cast<float>(x - r.getX()) / rw;
+
+                // Seamless toroidal sample coordinate with fine 1.25x furniture-grade macro scale & per-board seed offset!
+                int rawU = ((vertical ? (y - r.getY()) : (x - r.getX())) * 5) >> 2;
+                int rawV = ((vertical ? (x - r.getX()) : (y - r.getY())) * 5) >> 2;
+                int u = (flipU ? (tw - 1 - (rawU % tw)) : (rawU % tw));
+                int v = (flipV ? (th - 1 - (rawV % th)) : (rawV % th));
+                u = (u + ox) % tw;
+                v = (v + oy) % th;
+
+                const size_t idx  = static_cast<size_t>(v * tw + u);
+                const size_t idxU1 = static_cast<size_t>(v * tw + ((u + 1) % tw));
+                const size_t idxU0 = static_cast<size_t>(v * tw + ((u + tw - 1) % tw));
+                const size_t idxV1 = static_cast<size_t>(((v + 1) % th) * tw + u);
+                const size_t idxV0 = static_cast<size_t>(((v + th - 1) % th) * tw + u);
+
+                const float sr = static_cast<float>(surf.r[idx]) * inv255;
+                const float sg = static_cast<float>(surf.g[idx]) * inv255;
+                const float sb = static_cast<float>(surf.b[idx]) * inv255;
+                const float sl = static_cast<float>(surf.lum[idx]) * inv255;
+
+                // Real 2D micro-normal height gradient from photogrammetry scan -> subtle directional studio catchlights on open pores!
+                const float du = (static_cast<float>(surf.lum[idxU1]) - static_cast<float>(surf.lum[idxU0])) * inv255;
+                const float dv = (static_cast<float>(surf.lum[idxV1]) - static_cast<float>(surf.lum[idxV0])) * inv255;
+                const float dScreenX = vertical ? dv : du;
+                const float dScreenY = vertical ? du : dv;
+                const float poreLight = juce::jlimit(0.89f, 1.12f, 1.0f + (-dScreenX * 0.42f - dScreenY * 0.56f) * 0.92f);
+
+                // Luminance-normalized species color grading (hand-rubbed satin oiled hardwood contrast, zero cartoon stripes!)
+                const float z = (sl - surf.meanLum) * surf.invStdLum;
+                const float t = juce::jlimit(0.0f, 1.0f, 0.50f + z * 0.195f);
+                float cr, cg, cb;
+                if (t < 0.5f)
+                {
+                    const float k = t * 2.0f;
+                    cr = rD + (rM - rD) * k; cg = gD + (gM - gD) * k; cb = bD + (bM - bD) * k;
+                }
+                else
+                {
+                    const float k = (t - 0.5f) * 2.0f;
+                    cr = rM + (rL - rM) * k; cg = gM + (gL - gM) * k; cb = bM + (bL - bM) * k;
+                }
+                // Preserve natural organic photogrammetry micro-hue richness from the scan!
+                cr += (sr - sl) * 0.24f;
+                cg += (sg - sl) * 0.24f;
+                cb += (sb - sl) * 0.24f;
+
+                // 3D Sculpted Rounded-Bevel Hardwood Profile + Warm Satin Oil Specular Crown!
+                const float edgeCoord = vertical ? nx : ny;
+                float bevelShade = 1.0f;
+                float specCrown = 0.0f;
+                if (edgeCoord < 0.17f)
+                {
+                    const float k = edgeCoord / 0.17f;
+                    bevelShade = 0.66f + k * 0.40f;
+                    specCrown = 0.088f * std::exp(-std::pow((k - 0.72f) * 4.4f, 2.0f));
+                }
+                else if (edgeCoord > 0.81f)
+                {
+                    const float k = (edgeCoord - 0.81f) / 0.19f;
+                    bevelShade = 1.0f - k * 0.44f;
+                }
+
+                // Overhead warm studio softbox keylight
+                const float studioSpot = 0.88f + 0.19f * std::exp(-std::pow((nx - 0.38f) * 1.70f, 2.0f) - std::pow((ny - 0.22f) * 1.50f, 2.0f));
+                const float totalShade = bevelShade * studioSpot * poreLight;
+
+                auto* px = rowPtr + x * bd.pixelStride;
+                auto outCol = juce::Colour::fromFloatRGBA(
+                    juce::jlimit(0.0f, 1.0f, cr * totalShade + specCrown * 1.05f),
+                    juce::jlimit(0.0f, 1.0f, cg * totalShade + specCrown * 0.86f),
+                    juce::jlimit(0.0f, 1.0f, cb * totalShade + specCrown * 0.62f), 1.0f);
+                reinterpret_cast<juce::PixelRGB*>(px)->set(outCol.getPixelARGB());
+            }
+        }
+    }
+
+    // Photogrammetry-Scanned Metal / Powder-Coat Steel / Pebbled Tolex PBR Shader (Micro-Normal Relit + Anisotropic Studio Sheen!)
+    static void renderPbrMetal(juce::Image& img, juce::Rectangle<int> rect,
+                               juce::Colour topCol, juce::Colour botCol,
+                               bool brushedAlum, float grainStrength, uint32_t seed)
+    {
+        auto r = rect.getIntersection(img.getBounds());
+        if (r.isEmpty()) return;
+
+        const bool isTolex = (!brushedAlum && grainStrength >= 0.048f);
+        const auto& surf = getPbrSurface(brushedAlum ? SurfMetalBrushed : (isTolex ? SurfMetalTolex : SurfMetalPowder));
+        if (!surf.valid()) return;
+
+        juce::Image::BitmapData bd(img, juce::Image::BitmapData::readWrite);
+        const float rT = topCol.getFloatRed(), gT = topCol.getFloatGreen(), bT = topCol.getFloatBlue();
+        const float rB = botCol.getFloatRed(), gB = botCol.getFloatGreen(), bB = botCol.getFloatBlue();
+        const float rw = std::max(1.0f, static_cast<float>(r.getWidth()));
+        const float rh = std::max(1.0f, static_cast<float>(r.getHeight()));
+
+        const int tw = surf.w;
+        const int th = surf.h;
+        const int ox = static_cast<int>((seed * 173u + 19u) % static_cast<uint32_t>(tw));
+        const int oy = static_cast<int>((seed * 311u + 53u) % static_cast<uint32_t>(th));
+        const float inv255 = 1.0f / 255.0f;
+
+        // Normalize caller grainStrength to physical PBR relief intensity so every synth (black, cobalt, cream, silver) looks rich & tactile!
+        const float relScale = brushedAlum
+            ? juce::jlimit(0.55f, 1.35f, grainStrength * 34.0f)
+            : (isTolex ? juce::jlimit(0.85f, 1.45f, grainStrength * 18.0f)
+                       : juce::jlimit(0.65f, 1.45f, grainStrength * 32.0f));
+
+        for (int y = r.getY(); y < r.getBottom(); ++y)
+        {
+            const float ny = static_cast<float>(y - r.getY()) / rh;
+            const float baseR = rT + (rB - rT) * ny;
+            const float baseG = gT + (gB - gT) * ny;
+            const float baseB = bT + (bB - bT) * ny;
+            const float baseLum = 0.299f * baseR + 0.587f * baseG + 0.114f * baseB;
+
+            const int v = ((y - r.getY()) + oy) % th;
+            const int vM1 = (v + th - 1) % th;
+            const int vP1 = (v + 1) % th;
+            uint8_t* rowPtr = bd.getLinePointer(y);
+
+            for (int x = r.getX(); x < r.getRight(); ++x)
+            {
+                const float nx = static_cast<float>(x - r.getX()) / rw;
+                const int u = ((x - r.getX()) + ox) % tw;
+                const int uM1 = (u + tw - 1) % tw;
+                const int uP1 = (u + 1) % tw;
+
+                // Dual-Softbox Arturia Studio Lighting: Overhead-left key + subtle right fill + gentle corner vignette
+                const float dxK = (nx - 0.34f) * 1.46f;
+                const float dyK = (ny - 0.16f) * 1.36f;
+                const float keyLight  = 0.17f * std::exp(-(dxK * dxK + dyK * dyK));
+                const float dxF = (nx - 0.78f) * 1.85f;
+                const float dyF = (ny - 0.32f) * 1.65f;
+                const float fillLight = 0.055f * std::exp(-(dxF * dxF + dyF * dyF));
+                const float vigDist   = std::pow((nx - 0.5f) * 1.25f, 2.0f) + std::pow((ny - 0.45f) * 1.20f, 2.0f);
+                const float vignette  = juce::jlimit(0.85f, 1.0f, 1.0f - vigDist * 0.13f);
+                const float studioLight = (0.90f + keyLight + fillLight) * vignette;
+
+                // Sample photogrammetry height & exact 2D finite-difference surface micro-normal!
+                const float h0  = (static_cast<float>(surf.lum[static_cast<size_t>(v * tw + u)]) * inv255) - 0.50f;
+                const float hx1 = static_cast<float>(surf.lum[static_cast<size_t>(v * tw + uP1)]) * inv255;
+                const float hx0 = static_cast<float>(surf.lum[static_cast<size_t>(v * tw + uM1)]) * inv255;
+                const float hy1 = static_cast<float>(surf.lum[static_cast<size_t>(vP1 * tw + u)]) * inv255;
+                const float hy0 = static_cast<float>(surf.lum[static_cast<size_t>(vM1 * tw + u)]) * inv255;
+                const float dx  = hx1 - hx0;
+                const float dy  = hy1 - hy0;
+
+                float albeMul = 1.0f;
+                float specAdd = 0.0f;
+
+                if (brushedAlum)
+                {
+                    // Silky aerospace anodized CNC brushed aluminum: refined anisotropic horizontal micro-grooves + soft specular ribbon!
+                    const float anisoBump = (-dx * 0.16f - dy * 0.88f) * 0.21f * relScale;
+                    const float diagSheen = 0.036f * std::exp(-std::pow((nx * 0.85f + ny * 0.35f - 0.44f) * 3.5f, 2.0f));
+                    albeMul = 1.0f + h0 * (0.25f * relScale);
+                    specAdd = anisoBump * (0.40f + 0.60f * baseLum) + diagSheen * (0.65f + 0.35f * (1.0f + h0 * 1.8f));
+                }
+                else if (isTolex)
+                {
+                    // Authentic vintage Levant pebbled Tolex: deep matte valleys + soft satin vinyl crest highlights!
+                    const float nDotL = (-dx * 0.58f - dy * 0.74f) * 0.32f * relScale;
+                    const float crest = std::max(0.0f, h0 + 0.05f);
+                    albeMul = 1.0f + h0 * (1.18f * relScale);
+                    specAdd = nDotL * (0.26f + 0.74f * (keyLight * 3.0f)) + crest * crest * (0.42f + 1.65f * keyLight);
+                }
+                else
+                {
+                    // Ultra-fine satin factory-baked powder-coated / bead-blasted steel (zero stucco, true Arturia V-Collection finish!)
+                    const float nDotL = (-dx * 0.54f - dy * 0.66f) * 0.16f * relScale;
+                    const float crest = std::max(0.0f, h0 + 0.02f);
+                    albeMul = 1.0f + h0 * (0.38f * relScale);
+                    specAdd = nDotL * (0.24f + 0.40f * baseLum + 0.48f * keyLight) + crest * keyLight * (0.16f * relScale);
+                }
+
+                const float lightF = studioLight * albeMul;
+                auto outCol = juce::Colour::fromFloatRGBA(
+                    juce::jlimit(0.0f, 1.0f, baseR * lightF + specAdd),
+                    juce::jlimit(0.0f, 1.0f, baseG * lightF + specAdd),
+                    juce::jlimit(0.0f, 1.0f, baseB * lightF + specAdd), 1.0f);
+                reinterpret_cast<juce::PixelRGB*>(rowPtr + x * bd.pixelStride)->set(outCol.getPixelARGB());
+            }
+        }
+    }
+
+    private:
+    static std::array<PbrSurfaceMap, SurfCount> loadPbrSurfaces()
+    {
+        using namespace LarusTexAssets;
+        auto decode = [](const void* data, int size) -> PbrSurfaceMap
+        {
+            PbrSurfaceMap m;
+            auto img = juce::ImageFileFormat::loadFrom(data, static_cast<size_t>(size));
+            if (!img.isValid()) return m;
+            m.w = img.getWidth();
+            m.h = img.getHeight();
+            const size_t n = static_cast<size_t>(m.w * m.h);
+            m.r.resize(n); m.g.resize(n); m.b.resize(n); m.lum.resize(n);
+            juce::Image::BitmapData bd(img, juce::Image::BitmapData::readOnly);
+            double sum = 0.0, sumSq = 0.0;
+            for (int y = 0; y < m.h; ++y)
+            {
+                for (int x = 0; x < m.w; ++x)
+                {
+                    const auto c = bd.getPixelColour(x, y);
+                    const size_t idx = static_cast<size_t>(y * m.w + x);
+                    const uint8_t cr = c.getRed(), cg = c.getGreen(), cb = c.getBlue();
+                    const uint8_t cl = static_cast<uint8_t>(juce::jlimit(0, 255, static_cast<int>(0.299f * cr + 0.587f * cg + 0.114f * cb + 0.5f)));
+                    m.r[idx] = cr; m.g[idx] = cg; m.b[idx] = cb; m.lum[idx] = cl;
+                    const double lf = static_cast<double>(cl) / 255.0;
+                    sum += lf; sumSq += lf * lf;
+                }
+            }
+            const double mean = sum / std::max(1.0, static_cast<double>(n));
+            const double var  = std::max(1e-4, sumSq / std::max(1.0, static_cast<double>(n)) - mean * mean);
+            m.meanLum = static_cast<float>(mean);
+            m.invStdLum = 1.0f / static_cast<float>(std::sqrt(var));
+            return m;
+        };
+
+        return {{
+            decode(tex_wood_walnut_jpg,   tex_wood_walnut_jpgSize),
+            decode(tex_wood_beech_jpg,    tex_wood_beech_jpgSize),
+            decode(tex_metal_brushed_jpg, tex_metal_brushed_jpgSize),
+            decode(tex_metal_powder_jpg,  tex_metal_powder_jpgSize),
+            decode(tex_metal_tolex_jpg,   tex_metal_tolex_jpgSize)
+        }};
     }
 
     static std::array<juce::Image, KnobCount> loadKnobStrips()

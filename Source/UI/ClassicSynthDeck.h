@@ -32,6 +32,7 @@ public:
         KnobUdoOrange,         // Modern UDO Super Gemini vibrant vermilion-orange fluted Lower Layer knob!
         KnobOm1White,          // Onde Magnetique OM-1 tall all-white 10-flute Davies pointer knob with black top line!
         KnobSwiftyBig,         // Novation Bass Station II Swifty Edition oversized matte-black + amber-gold Filter Frequency knob!
+        KnobVcs3Vernier,       // 1969 EMS VCS 3 iconic Bourns-style multiturn chrome vernier dial + inner black silver-cap knob!
         VerticalFader,         // Roland / Yamaha / ARP sculpted concave saddle fader
         HorizontalFader,       // ARP 2600 horizontal ivory-white cap slider!
         FaderSH101             // Roland SH-101 / ARP Odyssey matte-black fader with vivid colored inlaid center stripe!
@@ -278,6 +279,8 @@ private:
     float lastAir    = -1.0f;
     bool  lastChorus = false;
     bool  lastHall   = false;
+    bool  lastClkTrk = false;
+    int   lastLoopMode = -1;
 };
 
 // Photorealistic 1987 Roland D-50 3D Recessed Circular XY Vector / Partial Balance Joystick!
@@ -389,6 +392,7 @@ private:
     }
 
     juce::AudioProcessorValueTreeState& apvts;
+    juce::Image woodCache;
     bool pressed = false;
 };
 
@@ -457,6 +461,8 @@ public:
     void mouseDown(const juce::MouseEvent& e) override { handlePointer(e.position); }
     void mouseDrag(const juce::MouseEvent& e) override { handlePointer(e.position); }
     void mouseUp(const juce::MouseEvent&) override { releaseActiveNote(); }
+    void visibilityChanged() override { if (!isVisible()) releaseActiveNote(); }
+    void focusLost(FocusChangeType) override { releaseActiveNote(); }
 
 private:
     int  hitTestButton(juce::Point<float> pt) const;
@@ -497,6 +503,110 @@ private:
     bool touching = false;
 };
 
+// Photorealistic 1969 EMS VCS 3 ("The Putney") Interactive 16x16 Matrix Patchboard + Spare Pin Strip & Blue Thumb-Nuts!
+// Every active color-coded pin reflects a LIVE APVTS audio/modulation connection; click pins to patch/unpatch in real time!
+class Vcs3PinMatrix : public juce::Component
+{
+public:
+    explicit Vcs3PinMatrix(juce::AudioProcessorValueTreeState& apvtsRef) : apvts(apvtsRef)
+    {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+
+private:
+    float getRaw(const juce::String& id) const;
+    void  setRaw(const juce::String& id, float v);
+    juce::Rectangle<float> getGridBounds() const;
+
+    juce::AudioProcessorValueTreeState& apvts;
+    juce::String lastPinInfo { "CLICK MATRIX HOLES TO PATCH PINS" };
+};
+
+// Photorealistic 1969 EMS VCS 3 Interactive 2-Axis Metal-Shaft Gimbal Joystick (X = macro1, Y = macro2)!
+class Vcs3Joystick : public juce::Component
+{
+public:
+    explicit Vcs3Joystick(juce::AudioProcessorValueTreeState& apvtsRef) : apvts(apvtsRef)
+    {
+        setMouseCursor(juce::MouseCursor::CrosshairCursor);
+    }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override { dragging = true; applyPos(e.position); }
+    void mouseDrag(const juce::MouseEvent& e) override { applyPos(e.position); }
+    void mouseUp(const juce::MouseEvent&) override { dragging = false; repaint(); }
+    void mouseDoubleClick(const juce::MouseEvent&) override;
+
+private:
+    void applyPos(juce::Point<float> pt);
+    juce::AudioProcessorValueTreeState& apvts;
+    bool dragging = false;
+};
+
+// Photorealistic 1969 EMS VCS 3 Momentary Red Dome "ATTACK" Manual Trapezoid Trigger Button!
+class Vcs3AttackButton : public juce::Component
+{
+public:
+    explicit Vcs3AttackButton(juce::MidiKeyboardState* kbStateIn) : kbState(kbStateIn)
+    {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+    ~Vcs3AttackButton() override { releaseNote(); }
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override { releaseNote(); }
+    void visibilityChanged() override { if (!isVisible()) releaseNote(); }
+    void focusLost(FocusChangeType) override { releaseNote(); }
+
+private:
+    void releaseNote();
+    juce::MidiKeyboardState* kbState = nullptr;
+    bool held = false;
+};
+
+// Photorealistic KOMA Elektronik x Passepartout Duo CHROMAPLANE Brushed-Aluminum Electromagnetic Playing Surface!
+// Features 10 staggered 4-3-3 pinholes, bottom-right 10 slotted brass 30-turn tuning screws, 4 corner hex screws,
+// live magnetic flux ripples, and TWO draggable 3D black cylindrical pickup coils (Pickup A & Pickup B) w/ cables!
+class ChromaPlaneSurface : public juce::Component
+{
+public:
+    ChromaPlaneSurface(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef)
+        : apvts(apvtsRef), engine(engineRef)
+    {
+        setMouseCursor(juce::MouseCursor::CrosshairCursor);
+    }
+
+    void setLatched(bool latchedIn);
+    bool isLatched() const noexcept { return latched; }
+    void syncFromParams();
+
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseUp(const juce::MouseEvent& e) override;
+    void mouseDoubleClick(const juce::MouseEvent& e) override;
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+
+private:
+    float getRaw(const juce::String& id) const;
+    void  setRaw(const juce::String& id, float v);
+    juce::Rectangle<float> getPlateBounds() const;
+    void updateActivePickup(juce::Point<float> pt);
+
+    juce::AudioProcessorValueTreeState& apvts;
+    LarusSynthEngine& engine;
+    juce::Image plateCache;
+    int   activePickup = -1; // -1=none, 0=Pickup A, 1=Pickup B
+    bool  latched = false;
+    float hoverZ  = 0.86f;
+    float pickAX = 0.28f, pickAY = 0.56f;
+    float pickBX = 0.66f, pickBY = 0.38f;
+};
+
 // Museum-Grade Photorealistic Desktop Hardware Deck for all Classic, Modern, Vocal, Physical & Experimental Synths!
 class ClassicSynthDeck : public juce::Component
 {
@@ -507,6 +617,13 @@ public:
     void setSynthModel(int modelIdx);
     int getSynthModel() const noexcept { return currentModel; }
     void refreshLiveTelemetry();
+    // Supplies the processor's currently loaded patch name so hardware LCDs show the real preset (not a stale panel slot)!
+    void setPatchNameProvider(std::function<juce::String()> fn)
+    {
+        patchNameProvider = std::move(fn);
+        lastKnownPatchName = patchNameProvider ? patchNameProvider() : juce::String();
+        panelSlotPatchActive = false;
+    }
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -585,6 +702,14 @@ private:
     juce::AudioProcessorValueTreeState& apvts;
     LarusSynthEngine& engine;
     juce::MidiKeyboardState* keyboardState = nullptr;
+    std::function<juce::String()> patchNameProvider;
+    juce::String lastKnownPatchName;
+    bool panelSlotPatchActive = false; // true only after a front-panel patch slot button was pressed since the last preset load
+    juce::String lcdPatchName(const juce::String& slotName) const
+    {
+        if (panelSlotPatchActive || lastKnownPatchName.isEmpty()) return slotName;
+        return lastKnownPatchName;
+    }
     int currentModel = Model_OracleV;
     int oracle5ProgramNum = 111;
     int helios8PatchIdx = 0;
@@ -615,6 +740,10 @@ private:
     std::unique_ptr<Om1FsvcPressurePad> om1FsvcPad;
     std::unique_ptr<Om1PerformanceKeyPad> om1KeyPad;
     std::unique_ptr<Om1PitchRibbon> om1PitchRibbon;
+    std::unique_ptr<Vcs3PinMatrix> vcs3Matrix;
+    std::unique_ptr<Vcs3Joystick> vcs3Joystick;
+    std::unique_ptr<Vcs3AttackButton> vcs3AttackBtn;
+    std::unique_ptr<ChromaPlaneSurface> chromaSurface;
     std::unique_ptr<juce::TextEditor> lyricsEdit;
     std::unique_ptr<juce::ComboBox> beatPresetBox;
     juce::Rectangle<float> acidStripBounds;
@@ -645,6 +774,23 @@ private:
     juce::Rectangle<float> swiftyLedBounds;
     int   swiftyPatchNum = 23;
     int   lastSwiftyStateKey = -1;
+    juce::Rectangle<float> vcs3MeterBounds;
+    juce::Rectangle<float> vcs3AttackLedBounds;
+    int   lastVcs3StateKey = -1;
+    float lastVcs3Meter = -2.0f;
+    float lastVcs3Trap  = -1.0f;
+    juce::Rectangle<float> chromaTunerBounds;
+    int   lastChromaStateKey = -1;
+    float lastChromaEnv = -1.0f;
+    float lastChromaHz  = -1.0f;
+    juce::Rectangle<float> nordicLedBounds;
+    int   nordicProgNum = 1;
+    int   nordicSlotIdx = 0;
+    int   lastNordicStateKey = -1;
+    int   lastSubhStateKey = -1;
+    int   lastSubhSeq1 = -1;
+    int   lastSubhSeq2 = -1;
+    float lastSubhTrig = -1.0f;
     int   lastClavStateKey = -1;
     float lastClavStrEnv = -1.0f;
     float lastClavWahNorm = -1.0f;

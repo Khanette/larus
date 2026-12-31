@@ -1,10 +1,10 @@
-# LARUS — 30-Synth AI Studio Suite (VST3 / VSTi / Standalone)
+# LARUS — 34-Synth AI Studio Suite (495 Presets · VST3 / VSTi / Standalone)
 
-**Larus** is an open-source C++20 / JUCE 8 multi-instrument synthesizer suite housing **30 studio synthesizers** organized across **5 categories** (**Iconic Synths**, **Modern Synths**, **Vocal Synths**, **Physical Modeling Synths**, and **Experimental Synths**) with **133 studio factory presets** — combining a flagship **6-Engine Hybrid Synthesizer (Larus Default)**, **28 dedicated vintage, modern, electro-mechanical & experimental hardware emulations**, and **Model V (CHIMERA Vocal V)** physical-modeling vocal, singing, TTS speech, beatbox & creature synthesizer.
+**Larus** is an open-source C++20 / JUCE 8 multi-instrument synthesizer suite housing **34 studio synthesizers** (**33 active instruments + Vektor 7 UI preserved while its DX7 DSP undergoes a ground-up rewrite**) organized across **6 categories** (**Iconic Synths**, **Modern Synths**, **Vocal Synths**, **Physical Modeling Synths**, **Experimental Synths**, and **Percussive Synths**) with **495 curated studio factory presets** (`33 active synths × 15: 5 Bass / 5 Keys / 5 Lead each`) inside an **Analog Patch Vault** browser.
 
-Every synthesizer features **studio-lit 3D desktop hardware UIs** powered by **real Blender 4.3 Cycles (OptiX GPU) ray-traced 3D hardware assets** — **56 ray-traced 3D button sprites**, **11 rotary knob families rendered as 31-frame 270° vertical filmstrips (341 ray-traced frames)** with CNC lathe-turned radial anisotropic aluminum caps, **9 sculpted concave fader caps**, **8 chrome-bezel glass jewel dome LEDs**, **3D Phillips chassis screws**, and **Switchcraft / Moog 1/4" patchbay jacks** — paired with cached procedural PBR wood/metal/aluminum/Tolex panels at **0% idle UI CPU**. All **30 instruments** are natively powered by **Google Gemini AI** with automatic instrument selection, closed-loop acoustic auditioning, DAW drag-and-drop **Audio-to-Synth**, and **9 MIT / BSD-3 pro audio DSP & UI libraries**.
+Every synthesizer features **photorealistic 3D desktop hardware UIs** combining **Blender 4.3 Cycles (OptiX GPU) ray-traced 3D hardware sprites** (**56 ray-traced 3D buttons**, **11 rotary knob families × 31-frame 270° filmstrips**, **9 sculpted concave faders**, **8 chrome-bezel jewel dome LEDs**, **3D Phillips chassis screws**, and **Switchcraft / Eurorack patchbay jacks**) with **photogrammetry PBR hardwood, brushed aluminum, powder-coat steel & pebbled Tolex textures** at **0% idle UI CPU**. Every instrument's DSP is verified against its **official hardware owner's / service manual** and natively integrated with **Google Gemini AI** (automatic instrument selection, authentic per-synth init baselines, closed-loop acoustic auditioning & DAW drag-and-drop **Audio-to-Synth**).
 
-![Larus Sub Station II — Swifty Edition 3D Hardware UI](docs/screenshots/sub_station_ii.png)
+![Larus Subharmonix — Semi-Modular Analog Polyrhythmic Synthesizer](docs/screenshots/subharmonix.png)
 
 ---
 
@@ -12,52 +12,72 @@ Every synthesizer features **studio-lit 3D desktop hardware UIs** powered by **r
 
 Grab the latest one-click Windows installer from [**GitHub Releases**](../../releases/latest):
 
-- **`Larus-v1.3.0-Windows-Setup.exe`** — Installs **VST3** (`C:\Program Files\Common Files\VST3`), **VST2 / VSTi** (`Larus.dll`), and **Standalone** (`Larus.exe`) with Start Menu & Desktop shortcuts.
+- **`Larus-v1.4.0-Windows-Setup.exe`** — Installs **VST3** (`C:\Program Files\Common Files\VST3`), **VST2 / VSTi** (`Larus.dll`), and **Standalone** (`Larus.exe`) with Start Menu & Desktop shortcuts.
 
 ---
 
-## 30 Synthesizers Across 5 Categories
+## Analog Patch Vault — 495 Iconic Presets (5 Bass / 5 Keys / 5 Lead per Synth)
 
-Describe any sound in **English, Turkish, or any language** and Gemini AI automatically picks the single best-matching synthesizer from the **30-instrument library** (`0..29`) and transforms both the DSP engine and photorealistic 3D desktop hardware UI in real time:
+Click the top **OLED Patch Display** to open the **Analog Patch Vault** — browse all **495 iconic presets** grouped by instrument rack & category, filter by **Bass / Keys / Lead**, or search instantly across all 33 active synthesizers:
 
-| # | Instrument | Category | Dedicated DSP & 3D Hardware Architecture |
+![Larus Analog Patch Vault Browser](docs/screenshots/patch_vault_browser.png)
+
+---
+
+## 34 Synthesizers Across 6 Categories
+
+Describe any sound in **English, Turkish, or any language** and Gemini AI automatically picks the single best-matching synthesizer from the library (`0..33`), applies its exact official-manual parameter map, and transforms both the DSP engine and photorealistic 3D desktop hardware UI in real time:
+
+| # | Instrument | Category | Dedicated Official-Manual DSP & 3D Hardware Architecture |
 |:-:|:---|:---|:---|
 | 0 | **Larus Default** | Modern Synths | Flagship 6-Engine Hybrid: Analog VA (PolyBLEP/PolyBLAMP), Mipmapped Wavetable, 2-Op FM, Karplus-Strong Pluck, 16-Harmonic Additive, Signalsmith Granular |
-| 1 | **Oracle V** | Iconic Synths | 5-Voice Warm Analog Poly, Poly-Mod & 2×-OS ZDF 24dB Lowpass + Oiled Walnut, Charcoal/Pearl Prophet Knobs, Jewel LEDs & 3-Digit Programmer |
-| 2 | **Helios 8** | Iconic Synths | 8-Voice Dual-VCO Cross-Mod Poly, 2×-OS 12/24dB Switchable VCF + Brushed Gunmetal, Rainbow LEDs, Concave Faders & 6-Color Backlit Chiclets |
-| 3 | **Solstice 80** | Iconic Synths | Dual-Path Expressive Ribbon Poly with Authentic Ring Modulator, 2×-OS 12dB HPF+LPF, 40 3D Concave Faders, Incandescent Acrylic Tone Keys & Ribbon |
-| 4 | **Aurelia 106** | Iconic Synths | 6-Voice DCO Analog + Authentic Cubic-Hermite Dual-BBD `MN3009` Chorus I/II + Walnut Cheeks, Blue-Slate Steel & 2-Digit Red LED |
-| 5 | **Titan Xa** | Iconic Synths | 8-Voice Wide-Pan Brass Poly with 2×-OS 12dB SEM / 24dB Curtis Filter + Matte Black Steel, Electric-Blue Pinstripes & 12-Button Programmer |
-| 6 | **Monolith D** | Iconic Synths | 3-Oscillator 2×-OS ZDF 24dB Nonlinear Transistor Ladder + CP3 Overdrive + Cathedral-Grain Walnut Cabinet, Moog Knobs & Carling Rockers |
-| 7 | **Patchwerk 2600** | Iconic Synths | 2-Voice Duophonic Semi-Modular 3-VCO Console, Balanced Ring Mod, 4012 VCF + Pebbled Tolex, 3D Horizontal/Vertical Sliders & Chrome Patchbay |
-| 8 | **Viper 20** | Iconic Synths | Dual-Peak Screaming 2×-OS Korg-35 Sallen-Key HPF + 12dB LPF + 35 Korg Knobs, 3D Chrome Toggles & Switchcraft Hex-Nut Patchbay w/ Draped Cables |
-| 9 | **Acidline 303** | Iconic Synths | 2×-OS ZDF 18dB Diode-Ladder Acid Machine w/ C20 Bass-Preserving HPF + Brushed Silver Chassis, Ribbed Knobs, Diagonal Wing-Bars & Sequencer |
-| 10 | **Pulse 101** | Iconic Synths | Snappy VCO + Phase-Locked CMOS Sub-Divider + Battleship-Grey ABS, 3D Orange/Green Inlay Faders, Slide Switches & Sequencer Chiclets |
+| 1 | **Oracle V** | Iconic Synths | Prophet-5 Rev 1–4: Dual CEM3340 VCOs, Poly-Mod, Rev 1/2 `SSI2140` & Rev 3 `CEM3320` 24dB VCF, Vintage calibration + PBR Walnut & 3-Digit Programmer |
+| 2 | **Helios 8** | Iconic Synths | Roland Jupiter-8: 8-Voice Dual-VCO Cross-Mod + Hard Sync, 12/24dB VCF, Dual Split/Whole + Brushed Gunmetal, Concave Faders & Live Patch LCD |
+| 3 | **Solstice 80** | Iconic Synths | Yamaha CS-80: Dual-Path Poly, Authentic Ring Modulator, 12dB IG00156 HPF+LPF, Poly-Aftertouch + 40 3D Faders, Acrylic Tone Keys & Touch Ribbon |
+| 4 | **Aurelia 106** | Iconic Synths | Roland Juno-60/106: 6-Voice DCO + Sub + Cubic-Hermite Dual-BBD `MN3009` Chorus I/II + PBR Walnut Cheeks, Blue-Slate Steel & 2-Digit Red LED |
+| 5 | **Titan Xa** | Iconic Synths | Oberheim OB-Xa: 8-Voice Wide-Pan Dual-CEM3340 Poly, 12/24dB `CEM3320` VCF, Split/Double + Matte Black Steel, Blue Pinstripes & 12-Button Programmer |
+| 6 | **Monolith D** | Iconic Synths | Minimoog Model D: Triple-VCO, Audio-Rate Osc 3 Filter/Pitch Mod, CP3 Overdrive, 2×-OS ZDF 24dB Transistor Ladder + PBR Walnut & Carling Rockers |
+| 7 | **Patchwerk 2600** | Iconic Synths | ARP 2600: Duophonic Semi-Modular 3-VCO Console, 4012 24dB Ladder, Balanced Ring Mod, Spring Tank + Pebbled Tolex, 3D Buttons, Sliders & Patchbay |
+| 8 | **Viper 20** | Iconic Synths | Korg MS-20: Dual-Peak Screaming 2×-OS Korg-35 Sallen-Key HPF + 12dB LPF + ESP Signal Processor + 35 Korg Knobs & Switchcraft Patchbay |
+| 9 | **Acidline 303** | Iconic Synths | Roland TB-303: 2×-OS ZDF 18dB Diode-Ladder w/ C20 Bass-Preserving HPF, Slide & Accent Capacitor Bite + Brushed Silver Chassis & Ribbed Knobs |
+| 10 | **Pulse 101** | Iconic Synths | Roland SH-101: Snappy VCO + Phase-Locked CMOS Sub-Divider, VCA Gate/Env, Noise/LFO Mod + Battleship-Grey Chassis & 3D Inlay Faders |
 | 11 | **Model V** | Vocal Synths | **CHIMERA Vocal V** (Rust FDTD Physical Airway): **PLAY / SING / SPEAK / BEATBOX / CREATURES**, TR/EN/ES/FI lyrics & TTS + Live Interactive Studio Lips |
-| 12 | **Nomad II** | Iconic Synths | 2-Voice Duophonic Analog Lead, Band-Limited Hard Sync, Ring Mod, S&H -> VCF, 4075/4023 VCF + Black & Orange Panel, PPC Pads & Magenta Switch |
-| 13 | **Vektor 7** | Iconic Synths | Dedicated 6-Operator Phase-Modulation FM Engine, 8 Classic Algorithms, YM21280 Op6 Feedback + 32-Alg Chart, Embossed Membranes & Green LCD |
-| 14 | **Clavier II** | Iconic Synths | 6-Mip Band-Limited 24-Harmonic Additive + Pure-Sine FM 4-Partial Engine + Mahogany Cabinet, CNC Spun-Silver Data Wheel & Backlit Ruby ORK Keys |
-| 15 | **Hexa 6** | Iconic Synths | Dedicated 2×-OS ±5V `SSM2044` 4-Pole OTA Filter + Cubic-Hermite `MN3004` 3-Phase BBD Ensemble + Walnut Cheeks, Prussian Navy Panel & Cream Knobs |
-| 16 | **Page IIx** | Iconic Synths | 8-Voice 32-Harmonic Time-Spectral Engine + Companded 8-Bit DAC + True-Stereo 2×-OS `SSM2045` Filter + Photorealistic 3D Green CRT & Light Pen |
-| 17 | **Linear 50** | Iconic Synths | Linear Arithmetic Synthesis (7 Structures, 8 Band-Limited PCM Attack ROMs, 2×-OS 24dB Digital TVF, Post-TVF Ring Mod) + Interactive XY Joystick |
-| 18 | **Meridian M1** | Iconic Synths | 16-Voice Dual-Osc AI Synthesis PCM Engine, 2×-OS 12dB VDF, Burr-Brown `PCM54HP` 16-Bit DAC + Round Glowing LED Plungers, Cursor Pills & Stick |
-| 19 | **Virtuoso VL1** | Iconic Synths | 8 Physical Waveguide Bore/String Models (Sax, Clarinet, Trumpet, Flute, Shakuhachi, Violin, Horn, Nylon) with Breath, Scream, Growl & Thiran F0 |
-| 20 | **Colossus 55** | Iconic Synths | Triple 921B VCO, 904A/B/C Filter Coupler (LP/HP/BP/Notch), CP3A Mixer, 914 12-Band Fixed Filter Bank & Live 960 8-Stage Analog CV Sequencer |
-| 21 | **Cobalt 2.2** | Iconic Synths | 8×64 Authentic 8-Bit PPG Wavetables (Zero-Order-Hold & Quantized Scan) into Analog 2×-OS `SSM2044` 24dB VCF + Cobalt Blue Steel & Ivory/Cyan Keypad |
-| 22 | **Phase Z1** | Iconic Synths | 1984 Casio CZ-101 Phase Distortion Engine: 8 PD Waveforms (SAW..RS3), Dual-Wave Alt, DCW/DCO/DCA Env, 4-Mode Dual Line, Ring/Noise Mod & 14-Bit DAC |
-| 23 | **Hyper Twin** | Modern Synths | 20-Voice Dual-Layer Binaural FPGA 7-Core Super-Wave + Cross-Mod/Sync/Ring + Dual 2×-OS ZDF `SSI2144` VCF + Satin Silver/Vermilion Panel & Touch Ribbon |
-| 24 | **Clav** | Physical Modeling | 1971 Hohner Clavinet D6 Dual-Polarization Waveguide String + A/B/C/D Pickups + 4 Parallel Rocker EQ + Yarn Mute Bar + Mu-Tron III Auto-Wah & Twin Amp |
-| 25 | **Titan X8** | Modern Synths | 8-Voice Flagship Discrete Analog Poly: 6 Filters (`OB-X SEM` 12dB LP/HP/BP/Notch + `CEM3320` 12/24dB), X-Mod, Bi-Timbral Double, Vintage & Live OLED |
-| 26 | **Grand M** | Modern Synths | Semi-Modular Bauhaus Analog Mono: Dual 921B VCO, 2×-OS CP3 Asymmetric Mixer, 2×-OS ZDF 904A 24dB Ladder, 911 ADSR, 6 Quick-Patches & 905 Spring Reverb |
-| 27 | **Brute 12** | Modern Synths | 12-Voice Flagship Analog Morphing Synth: ADAA Metalizer Wavefolder, Continuous Steiner-Parker 12dB + 24dB Ladder, Brute Factor, Morph A/B & 3D Morphée |
-| 28 | **Magne OM-1** | Experimental Synths | Onde Magnétique OM-1 Aluminum Cassette Synth: 8 Stereo 65k Acoustic Sound Tapes, DC Capstan Inertia, Wow/Flutter, IEC 120µs Oxide, AM/FM Radio, FSR Pad & 8" Ribbon |
-| 29 | **Sub Station II** | Modern Synths | Novation Bass Station II Swifty Edition: Dual DCO + Hard Sync + Phase-Locked Sub + Ring Mod, Dual Classic/Acid 24dB Filter, Overdrive/Distortion, Osc FM & AFX Mode |
+| 12 | **Nomad II** | Iconic Synths | ARP Odyssey Mk3: Duophonic Analog Lead, Hard Sync, Ring Mod, S&H Mixer, 4075/4023 VCF + Black & Orange Panel, 3D Orange Buttons & PPC Pads |
+| 13 | **Vektor 7** | Iconic Synths | *(UI preserved — 32-Alg Chart, Embossed Membranes & Green LCD; DX7 FM DSP temporarily shelved for full ground-up rewrite)* |
+| 14 | **Clavier II** | Iconic Synths | NED Synclavier II: 24-Harmonic Additive + Pure-Sine FM 4-Partial Engine, Inverted Dynamic Velocity & Stereo Pan Orbit + Mahogany Cabinet & ORK Keys |
+| 15 | **Hexa 6** | Iconic Synths | Korg Polysix: 6-Voice `SSM2044` 24dB OTA Filter + `SSM2056` EG/Gate + `MN3004` 3-Phase BBD Ensemble + PBR Walnut, Prussian Navy Panel & Cream Knobs |
+| 16 | **Page IIx** | Iconic Synths | Fairlight CMI IIx: Variable-Rate 8-Bit Sampler (`8.5..30.2 kHz`) + 32H Time-Spectral Engine + Stereo `SSM2045` VCF + Interactive 3D Green CRT |
+| 17 | **Linear 50** | Iconic Synths | Roland D-50: Linear Arithmetic Synthesis (7 Structures, 8 Band-Limited PCM Attack ROMs, 24dB Digital TVF, Post-TVF Ring Mod) + Interactive XY Joystick |
+| 18 | **Meridian M1** | Iconic Synths | Korg M1: 16-Voice Dual-Osc AI Synthesis PCM Workstation, 12dB VDF, `PCM54HP` 32 kHz Vintage DAC + Glowing LED Plungers & Joystick |
+| 19 | **Virtuoso VL1** | Iconic Synths | Yamaha VL1: 8 Physical Waveguide Bore/String Models (Sax, Clarinet, Trumpet, Flute, Shakuhachi, Violin, Horn, Nylon) w/ Breath, Scream, Growl & Harm Enh |
+| 20 | **Colossus 55** | Iconic Synths | Moog System 55: Triple 921B VCO, 904A/B/C Filter Coupler (LP/HP/BP/Notch), CP3A Mixer, 914 12-Band FFB, 902 Exp/Lin VCA & 960 8-Stage Sequencer |
+| 21 | **Cobalt 2.2** | Iconic Synths | PPG Wave 2.2: 8×64 8-Bit Wavetables + Official Upper Waves (UW) Super-Wave into 2×-OS `SSM2044` 24dB VCF + Cobalt Blue Steel & Ivory/Cyan Keypad |
+| 22 | **Phase Z1** | Iconic Synths | Casio CZ-101: Authentic 8-Wave Phase Distortion (`SAW..RS3`), 33-Wave First+Second Cycle Alt, DCW/DCO/DCA Env, 4-Mode Dual Line, Ring/Noise & 14-Bit DAC |
+| 23 | **Hyper Twin** | Modern Synths | UDO Super Gemini: 20-Voice Dual-Layer Binaural FPGA 7-Core Super-Wave + Cross-Mod/Sync/Ring + Dual 2×-OS ZDF `SSI2144` VCF + Satin Silver UI & Ribbon |
+| 24 | **Clav** | Physical Modeling | 1971 Hohner Clavinet D6: Dual-Polarization Waveguide String + A/B/C/D Pickups + 4 Parallel Rocker EQ + Yarn Mute Bar + Mu-Tron III Auto-Wah & Twin Amp |
+| 25 | **Titan X8** | Modern Synths | Oberheim OB-X8 (OS v2.0): 8-Voice Flagship Discrete Analog Poly w/ All 7 Filters (`OB-X SEM` + `CEM3320` + `Xa4+` Bass Comp), Instant Binaural, MPE & OLED |
+| 26 | **Grand M** | Modern Synths | Moog Grandmother (v2): Bauhaus Semi-Modular Mono w/ 921B VCOs, CP3 Mixer, 904A 24dB Ladder, 8 Semi-Modular Patches, 1V/Oct Mod Rate & 905 Spring Tank |
+| 27 | **Brute 12** | Modern Synths | Arturia PolyBrute 12 (v3.1.0): True Sync 2→1, Hardwired Filter FM, Metalizer All-Waves, Steiner-Parker 12dB + Self-Osc 24dB Ladder, 3D Morphée & MPE |
+| 28 | **Magne OM-1** | Experimental Synths | Onde Magnétique OM-1 Aluminum Cassette Synth: 8 Stereo 65k Sound Tapes, DC Capstan Inertia, Wow/Flutter, 120µs Oxide, AM/FM Radio, FSR Pad & 8" Ribbon |
+| 29 | **Sub Station II** | Modern Synths | Novation Bass Station II Swifty Edition (v4.14): Dual DCO + Sync + Sub + Ring Mod, Classic/Acid 24dB Self-Osc VCF, Env Loop (`r-1`), Fixed Sustain (`d-1`), 9 Micro-Tunings & AFX Mode |
+| 30 | **Putney VCS3** | Iconic Synths | 1969 EMS VCS 3 "The Putney": 3 Classic VCOs (Audio/LFO Osc 3), 4-Quad Ring Mod, Colored Noise, 18/24dB Diode-Ladder, Cyclic Trapezoid, 16×16 Pin Matrix, Joystick & Spring Tank |
+| 31 | **Chroma Plane** | Experimental Synths | KOMA Elektronik × Passepartout Duo Chromaplane: 10 Electromagnetic Coil Fields, Eddy-Current Pickup Physics, Dual 3D Pickups, +25dB Preamp, Env Follower, 4-Pole LPF, PT2399 Lo-Fi Delay & RFI EXT |
+| 32 | **Nordic Lead** | Iconic Synths | 1995/1996 Clavia Nord Lead (OS v2.x): Dual Band-Limited VA Oscs + Noise w/ Colour, Deep Linear FM, Hard Sync, 5-Mode ZDF VCF (`LP12/LP24/HP24/BP24/NOTCH+LP12`), Bipolar Mod Env, Auto-Stereo Unison & Crimson Steel + Mahogany UI |
+| 33 | **Subharmonix** | Percussive Synths | 2020 Moog Subharmonicon: 2 VCOs + 4 Mixtur-Trautonium Subharmonics (`/1..16`), Audio-Rate `SUB 1→PWM`, Dual 4-Step Quantized Sequencers (`OFF/12-ET/8-ET/12-JI/8-JI`), 4 Polyrhythm Generators (`OR/XOR`), 2×-OS ZDF Self-Osc 24dB Ladder, Dual Non-Interruptible AD EGs & 32-Point Patchbay |
 
 ---
 
-### 3D Hardware UI Gallery (All 30 Instruments)
+### 3D Hardware UI Gallery (All 34 Instruments)
 
-| Sub Station II (Swifty Edition Analog Mono/Para) | Magne OM-1 (Aluminum Cassette & AM/FM Radio) |
+| Subharmonix (Moog Subharmonicon Polyrhythmic) | Nordic Lead (1996 Clavia Crimson Steel VA) |
+|---|---|
+| ![Subharmonix](docs/screenshots/subharmonix.png) | ![Nordic Lead](docs/screenshots/nordic_lead.png) |
+
+| Chroma Plane (Electromagnetic 10-Coil Field) | Putney VCS3 (1969 EMS Pin Matrix Modular) |
+|---|---|
+| ![Chroma Plane](docs/screenshots/chroma_plane.png) | ![Putney VCS3](docs/screenshots/putney_vcs3.png) |
+
+| Sub Station II (Swifty Edition v4.14 Mono/Para) | Magne OM-1 (Aluminum Cassette & AM/FM Radio) |
 |---|---|
 | ![Sub Station II](docs/screenshots/sub_station_ii.png) | ![Magne OM-1](docs/screenshots/magne_om1.png) |
 
@@ -65,7 +85,7 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 |---|---|
 | ![Brute 12](docs/screenshots/brute_12.png) | ![Grand M](docs/screenshots/grand_m.png) |
 
-| Titan X8 (Discrete SEM + CEM3320 Flagship) | Clav (Hohner Clavinet D6 + Mu-Tron III) |
+| Titan X8 (OB-X8 OS v2.0 SEM + CEM3320) | Clav (Hohner Clavinet D6 + Mu-Tron III) |
 |---|---|
 | ![Titan X8](docs/screenshots/titan_x8.png) | ![Clav](docs/screenshots/clav.png) |
 
@@ -97,7 +117,7 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 |---|---|
 | ![Clavier II](docs/screenshots/clavier_ii.png) | ![Hexa 6](docs/screenshots/hexa_6.png) |
 
-| Vektor 7 (6-Op Digital FM + 32-Alg Chart) | Linear 50 (LA Synthesis + XY Joystick) |
+| Vektor 7 (6-Op Digital FM UI + 32-Alg Chart) | Linear 50 (LA Synthesis + XY Joystick) |
 |---|---|
 | ![Vektor 7](docs/screenshots/vektor_7.png) | ![Linear 50](docs/screenshots/linear_50.png) |
 
@@ -121,36 +141,32 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 
 ## Key Features
 
-### What's New in `v1.3.0` (30-Synth Major Expansion + Full-Suite Acoustic DSP Upgrade)
-- **8 Brand-New Dedicated Synthesizers (+38 Presets -> 30 Synths / 133 Studio Presets)**:
-  - **`Sub Station II`** *(Modern Synths)*: Novation Bass Station II Swifty Edition — Dual Analog DCOs, Hard Sync, Phase-Locked CMOS Sub, Ring Mod, Dual 2×-OS Classic (`12/24 dB LP/BP/HP`) & Acid (`24 dB Diode Ladder`) filters, Pre-Filter Overdrive, Audio-Rate `OSC FILTER MOD`, Post-Filter Distortion, 2-Voice Paraphonic Mode, and Aphex Twin **v4.14 AFX Mode** + authentic Swifty Grafix silver/cyan/amber-gold 3D UI.
-  - **`Magne OM-1`** *(Experimental Synths)*: Onde Magnétique OM-1 Aluminum Cassette Synth — 8 true-stereo 65k-sample acoustic Sound Tapes sculpted through real body/vocal formant banks (`01 Flute`, `01 Male Vox`, `02 Mello Strings`, `03 Worn Tape`, `04 Granular Piano`, `05 String 5ths`, `08 Cristal Baschet`, `09 Cello/Reed`), physical DC capstan motor inertia, wow/flutter, IEC 120µs ferric oxide hysteresis, built-in AM/FM superheterodyne radio receiver, spinning live cassette bay, Interlink FSR pad, 8 playable white faceplate keys & 8" pitch ribbon.
-  - **`Brute 12`** *(Modern Synths)*: Arturia PolyBrute 12 — ADAA Metalizer wavefolder, continuous Steiner-Parker 12dB + 24dB Ladder dual filter, Brute Factor, Morph A/B, interactive 3D walnut Morphée pad, FullTouch MPE & 12×8 matrix OLED.
-  - **`Grand M`** *(Modern Synths)*: Moog Grandmother — Bauhaus color-blocked semi-modular analog mono with 2×-OS CP3 asymmetric mixer, 2×-OS ZDF 904A 24dB ladder, 6 quick-patch routings & built-in 905 3-spring reverb tank.
-  - **`Titan X8`** *(Modern Synths)*: Oberheim OB-X8 — 8-voice flagship discrete analog with all 6 filters (`OB-X SEM` 12dB LP/HP/BP/Notch + `CEM3320` 12/24dB), OB-X X-Mod, bi-timbral Double mode & live programmer OLED.
-  - **`Clav`** *(Physical Modeling Synths)*: 1971 Hohner Clavinet D6 — Dual-polarization stiff steel waveguide string, A/B/C/D pickup matrix, 4 parallel Hohner rocker EQ filters, sliding cotton-yarn mute bar, key-off un-fretting twang, built-in Mu-Tron III auto-wah & Fender Twin tube amp.
-  - **`Hyper Twin`** *(Modern Synths)*: UDO Super Gemini — 20-voice dual-layer binaural FPGA 7-core Super-Wave + Dual 2×-OS ZDF `SSI2144` VCF + interactive touch ribbon.
-  - **`Phase Z1`** *(Iconic Synths)*: 1984 Casio CZ-101 — Authentic 8-wave Phase Distortion engine (`SAW..RS3`), DCW/DCO/DCA envelopes, 4-mode Dual Line, Ring/Noise Mod & 14-bit DAC.
-- **Categorized 5-Submenu Instrument Library**: Cleanly organized into **Iconic Synths**, **Modern Synths**, **Vocal Synths**, **Physical Modeling Synths**, and **Experimental Synths** — with synchronized DAW preset recall and full `0..29` Gemini AI auto-routing.
-- **Suite-Wide Acoustic Sound Quality Upgrade Across All 30 Synthesizers**:
-  - Upgraded classic LP24/SVF filters to **2×-OS ZDF**, added **TB-303 C20 feedback HPF**, **PolyBLAMP** band-limited triangles, **Cubic Hermite** interpolation in Chorus/Delay/BBD, per-sample parameter smoothing across all 16 dedicated engines (zero zipper noise), **ADAA** Metalizer anti-aliasing, **True-Stereo 2×-OS SSM2045** on Page IIx, and **ZDF SSI2144** on Hyper Twin.
-- **Verified by 158 Automated Forensic Tests (`158/158 PASS, 0 failed`)**:
-  - Exact tuning (`~1.4 cents`), **44.1 / 96 / 192 kHz** sample-rate invariance, **0 hard-clips** across all **133 presets**, **0 overlapping / out-of-bounds controls** across all **30 hardware UIs**, **2.04 MB RAM per extra track**, and **~1.1%–7.8% single-core CPU**.
+### What's New in `v1.4.0` (34-Synth Major Expansion · 495 Presets · Official-Manual DSP Overhaul)
+- **New `Percussive Synths` Category + 4 Brand-New Dedicated Synthesizers**:
+  - **`Subharmonix`** *(Percussive Synths)* — **2020 Moog Subharmonicon**: 2 Analog VCOs + 4 Mixtur-Trautonium `/1..16` Subharmonics, audio-rate `SUB 1 → VCO PWM` (middle switch), dual 4-step quantized sequencers (`OFF / 12-ET / 8-ET / 12-JI / 8-JI`, `±1 / ±2 / ±5 Oct`), 4 Schillinger/Rhythmicon polyrhythm generators with `OR / XOR` logic, 2×-OS ZDF self-oscillating 4-pole Moog Ladder filter (`Bateria` kicks), dual non-interruptible-attack AD envelopes, and interactive 32-point 3.5mm Eurorack patchbay with 8 live braided cable routings.
+  - **`Nordic Lead`** *(Iconic Synths)* — **1995/1996 Clavia Nord Lead (OS v2.x)**: Dual band-limited VA oscillators + Noise w/ Colour, Deep Linear FM (`OSC 2 → OSC 1`), sub-sample Hard Sync, 5-mode 2×-OS ZDF filter (`LP12 / LP24 / HP24 / BP24 / NOTCH+LP12`), bipolar AD Mod Env, Auto-Stereo Unison, Velocity/Wheel Morph & iconic crimson steel + mahogany + wooden Pitch Stick UI.
+  - **`Chroma Plane`** *(Experimental Synths)* — **KOMA Elektronik × Passepartout Duo Chromaplane**: 10 continuously-running electromagnetic square-wave coil fields, eddy-current aluminum & inductive pickup physics, interactive dual 3D handheld pickups, +25dB preamp, 250ms envelope follower, 4-pole self-modulating LPF, PT2399 lo-fi VC delay (`Sighing Delays`) & RFI/EXT feedback.
+  - **`Putney VCS3`** *(Iconic Synths)* — **1969 EMS VCS 3 "The Putney"**: 3 classic EMS VCOs (Audio / LFO Osc 3), 4-quadrant Ring Mod, colored noise, 18/24dB diode-ladder filter/oscillator, cyclic Trapezoid envelope shaper, 16×16 pin matrix, interactive 2-axis joystick & VC spring reverb.
+- **Analog Patch Vault & Complete 495-Preset Library**:
+  - Rebuilt the entire factory library from scratch: **495 iconic presets** (`33 active synths × 15: 5 Bass / 5 Keys / 5 Lead each`) organized by synthesizer inside a dedicated, enlarged **Analog Patch Vault** browser overlay with instant Bass/Keys/Lead filtering & search.
+- **Official Hardware Manual & Service Manual DSP Overhaul Across the Entire Suite**:
+  - Re-engineered and verified every vintage & modern synth against its official hardware manual (`Prophet-5`, `Jupiter-8`, `CS-80`, `Juno-60`, `OB-Xa`, `Minimoog Model D`, `ARP 2600`, `MS-20`, `TB-303`, `SH-101`, `ARP Odyssey`, `Synclavier II`, `Polysix`, `Fairlight CMI IIx`, `Roland D-50`, `Korg M1`, `Yamaha VL1`, `Moog System 55`, `PPG Wave 2.2`, `Casio CZ-101`, `UDO Super Gemini`, `OB-X8 OS v2.0`, `Moog Grandmother v2`, `PolyBrute 12 v3.1.0`, `Bass Station II v4.14`).
+- **Photogrammetry PBR Wood & Metal Materials + 3D Button Upgrades**:
+  - Upgraded wood cheeks and metal chassis across all instruments with high-resolution photogrammetry PBR scans (`walnut`, `birch/beech`, `brushed aluminum`, `powder-coat steel`, `vintage pebbled Tolex`) and converted flat buttons on `Patchwerk 2600` & `Nomad II` to ray-traced 3D sprites.
+- **Gemini AI 10× Precision Upgrade + Stuck-Note MIDI Immunity**:
+  - Hardened MIDI voice lifecycle against duplicate Note-On, velocity-0 Note-Off, CC123, sustain re-strikes & same-block staccato.
+  - Upgraded Gemini AI with official-manual DSP blueprints for every synth (`0..33`), authentic per-synth init baselines for `AI DESIGN`, and full classic-panel serialization for `EVOLVE`.
+- **Verified by 281 Automated Forensic Tests (`281/281 PASS, 0 failed, 0 compiler warnings`)**:
+  - All 495 presets pass chord + bend/mod/aftertouch release audit (`0` hard-clips, `0` NaNs, clean silence after release), `0` overlapping / out-of-bounds controls across all **34 hardware UIs**, exact tuning (`~1.4 cents`), **44.1 / 96 / 192 kHz** sample-rate invariance, and low single-core CPU.
 
 ### Model V — Full CHIMERA Physical-Modeling Vocal Synth
 - **5 Complete CHIMERA Modes**: `PLAY` (vowel/tract anatomy), `SING` (TR/EN/ES/FI lyrics), `SPEAK` (multi-language TTS), `BEATBOX` (10 mouth-drum pads + 7 presets), and `CREATURES` (`Songbird, Seal, Alligator, Elephant, Cat, Sperm Whale`).
 - **Photorealistic Interactive Live Lip-Sync Studio Lips**: Lock-free double-buffered telemetry with **0% idle UI CPU**, powered by a custom-tuned 1× 32 kHz FDTD vocal engine (**~2.4% AVG CPU** @ 48 kHz / 128 buffers).
 
-### Gemini AI Sound Designer
-- **Auto-Model Discovery & Automatic Fallback**: Fetches the latest Gemini models on API key entry, defaults to the newest **Flash-Lite**, and falls back automatically on HTTP `429` / `503` / overload.
-- **Closed-Loop Acoustic Audition**: Offline ~4 ms stereo audition via **Cycfi Q BACF** + **Signalsmith FFT** with automatic Pass 2 self-critique.
-- **Audio-to-Synth (DAW Drag & Drop)**: Drop `.wav`, `.aiff`, `.mp3`, `.flac`, or `.ogg` clips directly onto Larus to extract 16 harmonics, ADSR, cutoff & pitch and resynthesize a playable patch.
-- **EVOLVE, 4x Variations, Smart Macros & One-Click Polish Chips**: `WARMER`, `BRIGHTER`, `WIDER`, `PUNCHIER`, `80s VHS`, `CLEANER`.
-
 ### Pro Studio DSP & 9 MIT / BSD-3 Open-Source Libraries
-- **Custom C++20 Synth Engines**: All 29 native synthesizer DSP engines are hand-crafted in C++20 inside `Source/DSP/`.
+- **Custom C++20 Synth Engines**: All dedicated synthesizer DSP engines are hand-crafted in C++20 inside `Source/DSP/`.
 - **9 Integrated MIT / BSD-3 Libraries**: `Signalsmith DSP & Stretch` (FFT & Shimmer), `Airwindows` (`PurestDrive` & `ToTape6`), `RTNeural` (12AX7 triode tube), `Voxengo r8brain-free-src` (24-bit resampler), `Cycfi Q` (BACF pitch detector), `CHIMERA Vocal Synth` (Rust FDTD airway engine), `Sudara melatonin_blur` & `FigBug Gin` (CPU-accelerated UI depth with `JUCE_DIRECT2D=0`).
-- **Studio Specs**: **133 studio factory presets** across **30 synthesizers**, full **MPE**, Mod Wheel expression, 16-step Arp/Chord/Strum/Scale Lock, 10-pedal FX rack, 24-bit WAV Resampler, Undo/Redo, A/B Compare, XY Morph & MIDI Learn.
+- **Studio Specs**: **495 studio factory presets** across **33 active synthesizers**, full **MPE**, Mod Wheel expression, 16-step Arp/Chord/Strum/Scale Lock, 10-pedal FX rack, 24-bit WAV Resampler, Undo/Redo, A/B Compare, XY Morph & MIDI Learn.
 
 ---
 
@@ -159,7 +175,7 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 ### Requirements
 - **Windows 10 / 11 (x64)**, **CMake 3.22+**, **Visual Studio 2019 / 2022** (C++20), **Rust / Cargo** (for `third_party/chimera_ffi`).
 - *(JUCE 8.0.6 and all C++ MIT/BSD-3 third-party libraries are automatically fetched via CMake `FetchContent` if not present locally in `third_party/`.)*
-- *(Pre-rendered Blender 4.3 Cycles sprites are committed in `Assets/Buttons` and `Assets/Hardware`; regenerate anytime with `scripts/render_arturia_buttons.py` & `scripts/render_arturia_hardware.py`.)*
+- *(Pre-rendered Blender 4.3 Cycles sprites and PBR textures are committed in `Assets/`; regenerate sprites anytime with `scripts/render_arturia_buttons.py` & `scripts/render_arturia_hardware.py`.)*
 
 ### Build Commands
 ```powershell
@@ -167,7 +183,7 @@ Describe any sound in **English, Turkish, or any language** and Gemini AI automa
 $env:RUSTFLAGS = "-C target-feature=+crt-static,+sse4.2,+avx"
 cargo build --manifest-path third_party/chimera_ffi/Cargo.toml --release
 
-# 2. Configure, build & verify all 158 automated tests
+# 2. Configure, build & verify all 281 automated forensic tests
 cmake -S . -B build
 cmake --build build --config Release --target Larus_VST3 Larus_VST Larus_Standalone LarusTests
 .\build\Release\LarusTests.exe

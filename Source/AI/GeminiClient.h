@@ -122,7 +122,9 @@ public:
     static juce::String summarizePatchSignature(const juce::var& patchJson);
     static bool isOverloadOrFallbackError(int httpStatus, const juce::String& responseBody, const juce::String& networkError);
     static juce::String extractJsonFromText(const juce::String& text);
+    static juce::String extractTextFromGeminiResponse(const juce::String& responseBody);
     static juce::String buildSystemPrompt();
+    static juce::String buildFocusedSystemPrompt(int targetModel, bool isEvolve = false);
 
 private:
     static HttpResponse httpRequest(const juce::String& method,

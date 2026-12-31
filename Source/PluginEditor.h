@@ -12,6 +12,7 @@
 #include "UI/ModMatrixPage.h"
 #include "UI/AIStudioPage.h"
 #include "UI/WavetableEditorModal.h"
+#include "UI/AnalogPresetBrowserOverlay.h"
 
 namespace larus
 {
@@ -84,6 +85,9 @@ public:
     void syncActiveSynthView(bool forceRefresh = false);
     void setTheme(LarusThemeId themeId, bool savePreference = true);
     void openWavetableEditor(int oscIdx);
+    void togglePresetBrowser();
+    void openPresetBrowser(int synthModelFilter = -2);
+    AnalogPresetBrowserOverlay* getPresetBrowserOverlay() noexcept { return presetBrowser.get(); }
     void showKnobContextMenu(const juce::String& paramId, int modDest, juce::Component* anchor) override;
 
     // Global DAW/Explorer Audio File Drag & Drop -> AI Audio-to-Synth!
@@ -95,13 +99,15 @@ public:
     void paint(juce::Graphics& g) override;
     void paintOverChildren(juce::Graphics& g) override;
     void resized() override;
+    void focusLost(FocusChangeType cause) override;
+    bool keyPressed(const juce::KeyPress& key) override;
     void parentHierarchyChanged() override;
     void visibilityChanged() override;
 
 private:
     void timerCallback() override;
     void ensureTabCreated(int tabIndex);
-    void populatePresetDropdown();
+    void syncPresetDisplay(const juce::String& customTitle = {}, const juce::String& customType = {});
     void rebuildBackgroundCache();
     void syncMacroLabels();
     void handleApiKeyConnect(const juce::String& newKey);
@@ -115,10 +121,10 @@ private:
     LarusAudioProcessor& audioProcessor;
     SynthwaveLookAndFeel lookAndFeel;
 
-    // Header controls (Analog Lab Multi-Synth Switcher + Preset + Util + Scope + MPE + Voicing + Theme)
+    // Header controls (Analog Lab Multi-Synth Switcher + OLED Patch Vault + Util + Scope + MPE + Voicing)
     juce::ComboBox synthModelBox;
     juce::TextButton prevPresetBtn { "<" }, nextPresetBtn { ">" };
-    juce::ComboBox presetBox;
+    OledPresetDisplayButton presetDisplayBtn;
     juce::TextButton undoBtn { "UNDO" }, redoBtn { "REDO" }, abBtn { "A/B" };
     juce::TextButton recBtn { "REC" };
     WavDragPill wavDragPill;
@@ -149,6 +155,7 @@ private:
     std::unique_ptr<ModMatrixPage> modPage;
     std::unique_ptr<AIStudioPage> aiPage;
     std::unique_ptr<WavetableEditorModal> wtEditorModal;
+    std::unique_ptr<AnalogPresetBrowserOverlay> presetBrowser;
 
     // Bottom Arturia-Style 3D Hardware Keybed + Left Pitch/Mod Wheel Bay
     HardwareWheelsPanel hwWheels;
@@ -162,7 +169,6 @@ private:
     std::vector<GeminiModelInfo> cachedModels;
     juce::String activeModelId;
     bool updatingModelBox = false;
-    bool updatingPresetBox = false;
     bool updatingSynthModelBox = false;
     int displayedSynthModel = -1;
     LarusThemeId userSelectedTheme = LarusThemeId::ObsidianDark;

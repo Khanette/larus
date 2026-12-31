@@ -11,7 +11,9 @@ namespace larus
 struct PresetData
 {
     juce::String name;
-    juce::String category;
+    juce::String category;    // Exact Synthesizer Name (e.g. "Oracle V", "Hyper Twin", "Larus Default")
+    juce::String soundType;   // "Bass", "Keys", or "Lead"
+    int synthModel = 0;       // Exact SynthModelId (0..Model_Count-1)
     juce::String description;
     std::array<juce::String, 4> macroNames { "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4" };
     std::map<juce::String, float> params;

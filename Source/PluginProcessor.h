@@ -34,6 +34,7 @@ public:
 
     int getNumPrograms() override;
     int getCurrentProgram() override;
+    bool isFactoryPresetActive() const noexcept { return factoryPresetActive; }
     void setCurrentProgram(int index) override;
     const juce::String getProgramName(int index) override;
     void changeProgramName(int index, const juce::String& newName) override;
@@ -48,6 +49,7 @@ public:
 
     void loadFactoryPreset(int index);
     void selectSynthModel(int modelIndex, bool loadClassicInit = true);
+    void panicAllNotesOff();
     int getActiveSynthModel() const noexcept;
     bool applyAIPatchJson(const juce::var& json, juce::String& outName, juce::String& outDesc, bool preserveExistingState = false);
     bool applyAIArpJson(const juce::var& json, juce::String& outName);
@@ -86,6 +88,7 @@ public:
     void clearMidiLearnForParam(const juce::String& paramId);
     int getMidiLearnCCForParam(const juce::String& paramId) const;
     juce::String getMidiLearnPendingParam() const;
+    bool commitPendingMidiLearn();
     void saveMidiLearnConfig();
     void loadMidiLearnConfig();
 
@@ -104,15 +107,19 @@ private:
 
     mutable juce::CriticalSection metaLock;
     int currentPresetIdx = 0;
+    bool factoryPresetActive = true; // false after Classic Init / AI DESIGN so the top-bar never shows a stale factory preset name!
     juce::String currentPatchName = "Neon Outrun Bass";
     juce::String currentPatchDesc = "Clean 80s analog wavetable bass.";
     std::array<juce::String, 4> macroNames { "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4" };
 
-    // Thread-safe MIDI CC Learn table (CC 0..127 -> RangedAudioParameter*)
+    // Wait-free realtime-safe MIDI CC Learn table (CC 0..127 -> RangedAudioParameter*)
+    // Audio thread ONLY touches atomic midiCcParams / pendingLearnParamPtr / pendingLearnCapturedCc / midiLearnWaiting!
     mutable juce::SpinLock midiLearnLock;
     std::array<juce::String, 128> midiCcParamIds;
-    std::array<juce::RangedAudioParameter*, 128> midiCcParams {};
+    std::array<std::atomic<juce::RangedAudioParameter*>, 128> midiCcParams {};
     juce::String pendingLearnParamId;
+    std::atomic<juce::RangedAudioParameter*> pendingLearnParamPtr { nullptr };
+    std::atomic<int> pendingLearnCapturedCc { -1 };
     std::atomic<bool> midiLearnWaiting { false };
 
     std::deque<PresetManager::ParamSnapshotMap> undoStack;

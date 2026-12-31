@@ -15,13 +15,15 @@ LarusAudioProcessor::LarusAudioProcessor()
     abSlotA = morphSlotA;
 
     const auto& all = FactoryPresets::getAll();
-    if (all.size() > 3)
+    if (all.size() > 5)
     {
-        FactoryPresets::applyPreset(all[3], apvts, engine.getWavetableBank());
+        FactoryPresets::applyPreset(all[5], apvts, engine.getWavetableBank());
         morphSlotB = PresetManager::captureSnapshot(apvts);
         abSlotB = morphSlotB;
         FactoryPresets::applyPreset(all[0], apvts, engine.getWavetableBank());
     }
+    for (auto& slot : midiCcParams)
+        slot.store(nullptr, std::memory_order_relaxed);
     loadMidiLearnConfig();
 }
 
@@ -65,33 +67,20 @@ void LarusAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
                     float normVal = static_cast<float>(msg.getControllerValue()) / 127.0f;
                     if (midiLearnWaiting.load(std::memory_order_acquire))
                     {
-                        juce::String learnedId;
+                        // 100% wait-free, zero-lock, zero-alloc audio-thread MIDI Learn capture!
+                        if (auto* learnParam = pendingLearnParamPtr.load(std::memory_order_acquire))
                         {
-                            const juce::SpinLock::ScopedLockType sl(midiLearnLock);
-                            learnedId = pendingLearnParamId;
-                            if (learnedId.isNotEmpty())
-                            {
-                                // Clear any previous CC mapped to this param
-                                for (int k = 0; k < 128; ++k)
-                                    if (midiCcParamIds[static_cast<size_t>(k)] == learnedId)
-                                    { midiCcParamIds[static_cast<size_t>(k)].clear(); midiCcParams[static_cast<size_t>(k)] = nullptr; }
-                                midiCcParamIds[static_cast<size_t>(cc)] = learnedId;
-                                midiCcParams[static_cast<size_t>(cc)]   = apvts.getParameter(learnedId);
-                                pendingLearnParamId.clear();
-                            }
-                            midiLearnWaiting.store(false, std::memory_order_release);
+                            for (int k = 0; k < 128; ++k)
+                                if (midiCcParams[static_cast<size_t>(k)].load(std::memory_order_relaxed) == learnParam)
+                                    midiCcParams[static_cast<size_t>(k)].store(nullptr, std::memory_order_release);
+                            midiCcParams[static_cast<size_t>(cc)].store(learnParam, std::memory_order_release);
+                            pendingLearnCapturedCc.store(cc, std::memory_order_release);
                         }
-                        if (learnedId.isNotEmpty())
-                            juce::MessageManager::callAsync([this]() { saveMidiLearnConfig(); });
+                        midiLearnWaiting.store(false, std::memory_order_release);
                     }
                     else
                     {
-                        juce::RangedAudioParameter* target = nullptr;
-                        {
-                            const juce::SpinLock::ScopedTryLockType sl(midiLearnLock);
-                            if (sl.isLocked()) target = midiCcParams[static_cast<size_t>(cc)];
-                        }
-                        if (target != nullptr)
+                        if (auto* target = midiCcParams[static_cast<size_t>(cc)].load(std::memory_order_acquire))
                             target->setValueNotifyingHost(normVal);
                     }
                 }
@@ -234,17 +223,26 @@ bool LarusAudioProcessor::assignModulation(int modSrc, int modDst, float default
     return true;
 }
 
+void LarusAudioProcessor::panicAllNotesOff()
+{
+    keyboardState.reset();
+    engine.requestAllNotesOff();
+}
+
 void LarusAudioProcessor::loadFactoryPreset(int index)
 {
     const auto& all = FactoryPresets::getAll();
     if (index < 0 || index >= static_cast<int>(all.size())) return;
 
+    panicAllNotesOff();
     pushUndoSnapshot();
     const auto& preset = all[static_cast<size_t>(index)];
     FactoryPresets::applyPreset(preset, apvts, engine.getWavetableBank());
+    engine.ensureModelResourcesPrepared(getActiveSynthModel());
 
     const juce::ScopedLock sl(metaLock);
     currentPresetIdx = index;
+    factoryPresetActive = true;
     currentPatchName = preset.name;
     currentPatchDesc = preset.description;
     macroNames       = preset.macroNames;
@@ -253,10 +251,12 @@ void LarusAudioProcessor::loadFactoryPreset(int index)
 void LarusAudioProcessor::selectSynthModel(int modelIndex, bool loadClassicInit)
 {
     int clamped = juce::jlimit(0, static_cast<int>(Model_Count) - 1, modelIndex);
+    panicAllNotesOff();
     pushUndoSnapshot();
 
     if (clamped == Model_ModelV)
         engine.getChimeraVocal().ensureInitialized();
+    engine.ensureModelResourcesPrepared(clamped);
 
     if (loadClassicInit)
     {
@@ -270,6 +270,7 @@ void LarusAudioProcessor::selectSynthModel(int modelIndex, bool loadClassicInit)
         FactoryPresets::applyPreset(initP, apvts, engine.getWavetableBank());
 
         const juce::ScopedLock sl(metaLock);
+        factoryPresetActive = false;
         currentPatchName = initP.name;
         currentPatchDesc = initP.description;
         macroNames       = { "TONE", "MOD", "WARMTH", "SPACE" };
@@ -290,6 +291,8 @@ int LarusAudioProcessor::getActiveSynthModel() const noexcept
 
 bool LarusAudioProcessor::applyAIPatchJson(const juce::var& json, juce::String& outName, juce::String& outDesc, bool preserveExistingState)
 {
+    if (!preserveExistingState)
+        panicAllNotesOff();
     pushUndoSnapshot();
     // Save pre-AI state into A/B compare slot so user can instantly A/B compare old vs AI!
     if (!abSlotBActive) abSlotA = PresetManager::captureSnapshot(apvts);
@@ -298,7 +301,9 @@ bool LarusAudioProcessor::applyAIPatchJson(const juce::var& json, juce::String& 
     bool ok = FactoryPresets::applyFromJson(json, apvts, engine.getWavetableBank(), outName, outDesc, preserveExistingState);
     if (ok)
     {
-        if (getActiveSynthModel() == Model_ModelV)
+        const int activeSm = getActiveSynthModel();
+        engine.ensureModelResourcesPrepared(activeSm);
+        if (activeSm == Model_ModelV)
         {
             auto& chimera = engine.getChimeraVocal();
             chimera.ensureInitialized();
@@ -375,6 +380,8 @@ bool LarusAudioProcessor::applyAIPatchJson(const juce::var& json, juce::String& 
         }
 
         const juce::ScopedLock sl(metaLock);
+        if (!preserveExistingState)
+            factoryPresetActive = false;
         currentPatchName = outName;
         currentPatchDesc = outDesc;
         if (!preserveExistingState)
@@ -438,37 +445,70 @@ void LarusAudioProcessor::setMacroName(int idx, const juce::String& name)
 
 void LarusAudioProcessor::startMidiLearn(const juce::String& paramId)
 {
+    auto* paramPtr = paramId.isNotEmpty() ? apvts.getParameter(paramId) : nullptr;
     const juce::SpinLock::ScopedLockType sl(midiLearnLock);
-    pendingLearnParamId = paramId;
-    midiLearnWaiting.store(paramId.isNotEmpty(), std::memory_order_release);
+    pendingLearnParamId = (paramPtr != nullptr) ? paramId : juce::String();
+    pendingLearnParamPtr.store(paramPtr, std::memory_order_release);
+    pendingLearnCapturedCc.store(-1, std::memory_order_release);
+    midiLearnWaiting.store(paramPtr != nullptr, std::memory_order_release);
 }
 
 void LarusAudioProcessor::cancelMidiLearn()
 {
     const juce::SpinLock::ScopedLockType sl(midiLearnLock);
-    pendingLearnParamId.clear();
     midiLearnWaiting.store(false, std::memory_order_release);
+    pendingLearnParamPtr.store(nullptr, std::memory_order_release);
+    pendingLearnCapturedCc.store(-1, std::memory_order_release);
+    pendingLearnParamId.clear();
 }
 
 void LarusAudioProcessor::clearMidiLearnForParam(const juce::String& paramId)
 {
+    commitPendingMidiLearn();
+    auto* paramPtr = paramId.isNotEmpty() ? apvts.getParameter(paramId) : nullptr;
     {
         const juce::SpinLock::ScopedLockType sl(midiLearnLock);
         for (int k = 0; k < 128; ++k)
         {
-            if (midiCcParamIds[static_cast<size_t>(k)] == paramId)
+            if (midiCcParamIds[static_cast<size_t>(k)] == paramId
+                || (paramPtr != nullptr && midiCcParams[static_cast<size_t>(k)].load(std::memory_order_relaxed) == paramPtr))
             {
                 midiCcParamIds[static_cast<size_t>(k)].clear();
-                midiCcParams[static_cast<size_t>(k)] = nullptr;
+                midiCcParams[static_cast<size_t>(k)].store(nullptr, std::memory_order_release);
             }
         }
     }
     saveMidiLearnConfig();
 }
 
+bool LarusAudioProcessor::commitPendingMidiLearn()
+{
+    const int cc = pendingLearnCapturedCc.exchange(-1, std::memory_order_acq_rel);
+    if (cc < 0 || cc >= 128) return false;
+    bool changed = false;
+    {
+        const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+        if (pendingLearnParamId.isNotEmpty())
+        {
+            for (int k = 0; k < 128; ++k)
+                if (midiCcParamIds[static_cast<size_t>(k)] == pendingLearnParamId)
+                    midiCcParamIds[static_cast<size_t>(k)].clear();
+            midiCcParamIds[static_cast<size_t>(cc)] = pendingLearnParamId;
+            pendingLearnParamId.clear();
+            pendingLearnParamPtr.store(nullptr, std::memory_order_release);
+            changed = true;
+        }
+    }
+    if (changed) saveMidiLearnConfig();
+    return changed;
+}
+
 int LarusAudioProcessor::getMidiLearnCCForParam(const juce::String& paramId) const
 {
     const juce::SpinLock::ScopedLockType sl(midiLearnLock);
+    const int capCc = pendingLearnCapturedCc.load(std::memory_order_acquire);
+    if (capCc >= 0 && capCc < 128 && pendingLearnParamId == paramId)
+        return capCc;
     for (int k = 0; k < 128; ++k)
         if (midiCcParamIds[static_cast<size_t>(k)] == paramId)
             return k;
@@ -477,6 +517,8 @@ int LarusAudioProcessor::getMidiLearnCCForParam(const juce::String& paramId) con
 
 juce::String LarusAudioProcessor::getMidiLearnPendingParam() const
 {
+    if (!midiLearnWaiting.load(std::memory_order_acquire))
+        return {};
     const juce::SpinLock::ScopedLockType sl(midiLearnLock);
     return pendingLearnParamId;
 }
@@ -517,7 +559,7 @@ void LarusAudioProcessor::loadMidiLearnConfig()
                 if (auto* p = apvts.getParameter(pid))
                 {
                     midiCcParamIds[static_cast<size_t>(cc)] = pid;
-                    midiCcParams[static_cast<size_t>(cc)]   = p;
+                    midiCcParams[static_cast<size_t>(cc)].store(p, std::memory_order_release);
                 }
             }
         }
@@ -574,11 +616,18 @@ bool LarusAudioProcessor::saveUserPreset(const juce::String& name, const juce::S
 
 bool LarusAudioProcessor::loadUserPreset(const juce::File& file, juce::String& outName, juce::String& outDesc)
 {
+    panicAllNotesOff();
     pushUndoSnapshot();
     bool ok = PresetManager::loadUserPreset(file, apvts, engine.getWavetableBank(), engine.getArpEngine(), outName, outDesc);
     if (ok)
     {
+        const int activeSm = getActiveSynthModel();
+        if (activeSm == Model_ModelV)
+            engine.getChimeraVocal().ensureInitialized();
+        engine.ensureModelResourcesPrepared(activeSm);
+
         const juce::ScopedLock sl(metaLock);
+        factoryPresetActive = false; // user preset loaded -> top-bar shows the user patch name
         currentPatchName = outName;
         currentPatchDesc = outDesc;
         macroNames = { "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4" };
@@ -641,9 +690,14 @@ void LarusAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
     if (xml && xml->hasTagName(apvts.state.getType()))
     {
+        panicAllNotesOff();
         auto tree = juce::ValueTree::fromXml(*xml);
         apvts.replaceState(tree);
 
+        const int activeSm = getActiveSynthModel();
+        if (activeSm == Model_ModelV)
+            engine.getChimeraVocal().ensureInitialized();
+        engine.ensureModelResourcesPrepared(activeSm);
         {
             const juce::ScopedLock sl(metaLock);
             currentPatchName = tree.getProperty("patchName", "Loaded Patch").toString();

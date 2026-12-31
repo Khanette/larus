@@ -27,6 +27,7 @@ public:
 
     ArpChordEngine()
     {
+        rawToQuantizedArp.fill(-1);
         loadPresetOutrun();
     }
 
@@ -41,23 +42,29 @@ public:
         heldNotes.clear();
         activeOutputNotes.clear();
         pendingStrumNotes.clear();
+        for (auto& nc : activeNoteChords) nc.clear();
+        activeNoteChordCount = 0;
+        rawToQuantizedArp.fill(-1);
         stepCounter = 0;
         samplesUntilNextStep = 0.0;
         currentPlayStep.store(-1, std::memory_order_relaxed);
     }
 
-    // Thread-safe step access for UI & AI Pattern Generator
+    // Lock-free wait-free double-buffered step access (UI writes inactive buffer & atomically swaps; audio thread NEVER locks!)
     void setStep(int idx, const Step& s)
     {
         if (idx < 0 || idx >= kNumSteps) return;
         const juce::SpinLock::ScopedLockType sl(stepLock);
-        steps[static_cast<size_t>(idx)] = s;
+        const int cur = activeStepBuf.load(std::memory_order_relaxed);
+        const int nxt = 1 - cur;
+        stepBufs[static_cast<size_t>(nxt)] = stepBufs[static_cast<size_t>(cur)];
+        stepBufs[static_cast<size_t>(nxt)][static_cast<size_t>(idx)] = s;
+        activeStepBuf.store(nxt, std::memory_order_release);
     }
 
-    std::array<Step, kNumSteps> getSteps() const
+    std::array<Step, kNumSteps> getSteps() const noexcept
     {
-        const juce::SpinLock::ScopedLockType sl(stepLock);
-        return steps;
+        return stepBufs[static_cast<size_t>(activeStepBuf.load(std::memory_order_acquire))];
     }
 
     int getCurrentPlayStep() const noexcept { return currentPlayStep.load(std::memory_order_relaxed); }
@@ -65,26 +72,32 @@ public:
     void loadPresetOutrun()
     {
         const juce::SpinLock::ScopedLockType sl(stepLock);
+        const int nxt = 1 - activeStepBuf.load(std::memory_order_relaxed);
         static constexpr int offs[16] = { 0, 0, 12, 0, 0, 0, 10, 0, 0, 0, 12, 0, 7, 0, 10, 12 };
         for (int i = 0; i < kNumSteps; ++i)
-            steps[static_cast<size_t>(i)] = { true, offs[i], (i % 4 == 0) ? 0.95f : 0.72f, (i % 4 == 0) };
+            stepBufs[static_cast<size_t>(nxt)][static_cast<size_t>(i)] = { true, offs[i], (i % 4 == 0) ? 0.95f : 0.72f, (i % 4 == 0) };
+        activeStepBuf.store(nxt, std::memory_order_release);
     }
 
     void loadPresetDreamArp()
     {
         const juce::SpinLock::ScopedLockType sl(stepLock);
+        const int nxt = 1 - activeStepBuf.load(std::memory_order_relaxed);
         static constexpr int offs[16] = { 0, 3, 7, 12, 7, 3, 10, 12, 0, 5, 7, 12, 15, 12, 7, 5 };
         for (int i = 0; i < kNumSteps; ++i)
-            steps[static_cast<size_t>(i)] = { true, offs[i], 0.80f, (i == 0 || i == 8) };
+            stepBufs[static_cast<size_t>(nxt)][static_cast<size_t>(i)] = { true, offs[i], 0.80f, (i == 0 || i == 8) };
+        activeStepBuf.store(nxt, std::memory_order_release);
     }
 
     void loadPresetAcidSeq()
     {
         const juce::SpinLock::ScopedLockType sl(stepLock);
+        const int nxt = 1 - activeStepBuf.load(std::memory_order_relaxed);
         static constexpr bool act[16] = { 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1 };
         static constexpr int offs[16] = { 0, 0, 12, 0, 0, 3, 0, 0, 7, 0, 0, 10, 12, 0, 5, 3 };
         for (int i = 0; i < kNumSteps; ++i)
-            steps[static_cast<size_t>(i)] = { act[i], offs[i], (i % 3 == 0) ? 0.95f : 0.70f, (i % 3 == 0) };
+            stepBufs[static_cast<size_t>(nxt)][static_cast<size_t>(i)] = { act[i], offs[i], (i % 3 == 0) ? 0.95f : 0.70f, (i % 3 == 0) };
+        activeStepBuf.store(nxt, std::memory_order_release);
     }
 
     static int quantizeToScale(int midiNote, int scaleIdx, int rootPc) noexcept
@@ -212,8 +225,8 @@ public:
             return (static_cast<float>(rngState & 0x00FFFFFFu) / 8388608.0f) - 1.0f;
         };
 
-        // Fast pass-through if Arp, Chord, Scale, and pending strum queue are all inactive
-        if (!arpOn && chordMode == 0 && scaleLock == 0 && pendingStrumNotes.empty())
+        // Fast pass-through if Arp, Chord, Scale, pending strum queue, and active expanded chords are all inactive
+        if (!arpOn && chordMode == 0 && scaleLock == 0 && pendingStrumNotes.empty() && activeNoteChordCount == 0)
         {
             if (!activeOutputNotes.empty() || !heldNotes.empty())
             {
@@ -252,11 +265,13 @@ public:
         // Non-Arp Chord + Scale + Strum + Humanize mode
         if (!arpOn)
         {
-            if (!activeOutputNotes.empty())
+            if (!activeOutputNotes.empty() || !heldNotes.empty())
             {
                 for (int n : activeOutputNotes)
-                    outMidiScratch.addEvent(juce::MidiMessage::noteOff(1, n), 0);
+                    outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), 0);
                 activeOutputNotes.clear();
+                heldNotes.clear();
+                rawToQuantizedArp.fill(-1);
                 currentPlayStep.store(-1, std::memory_order_relaxed);
             }
 
@@ -265,9 +280,22 @@ public:
                 auto msg = meta.getMessage();
                 if (msg.isNoteOn())
                 {
-                    auto notes = expandChord(msg.getNoteNumber(), chordMode, scaleLock, scaleRoot);
+                    const int rawNote = juce::jlimit(0, 127, msg.getNoteNumber());
+                    auto notes = expandChord(rawNote, chordMode, scaleLock, scaleRoot);
+                    // Record exact expanded notes for this raw key so changing chordMode/scaleLock mid-note NEVER causes stuck notes!
+                    auto& rec = activeNoteChords[static_cast<size_t>(rawNote)];
+                    if (!rec.empty())
+                    {
+                        for (int oldN : rec)
+                            outMidiScratch.addEvent(juce::MidiMessage::noteOff(msg.getChannel(), oldN), meta.samplePosition);
+                        rec.clear();
+                        activeNoteChordCount = std::max(0, activeNoteChordCount - 1);
+                    }
+                    if (!notes.empty())
+                        ++activeNoteChordCount;
                     for (size_t idx = 0; idx < notes.size(); ++idx)
                     {
+                        rec.push_back(notes[idx]);
                         float vel = juce::jlimit(0.12f, 1.0f, msg.getFloatVelocity() * (1.0f + randSigned() * humanize * 0.18f));
                         int humDelay = (humanize > 0.01f && idx > 0) ? static_cast<int>(std::abs(randSigned()) * humanize * 0.012 * sampleRate) : 0;
                         int totalOffset = meta.samplePosition + static_cast<int>(idx) * strumStepSamples + humDelay;
@@ -279,15 +307,40 @@ public:
                 }
                 else if (msg.isNoteOff())
                 {
-                    auto notes = expandChord(msg.getNoteNumber(), chordMode, scaleLock, scaleRoot);
-                    for (int n : notes)
+                    const int rawNote = juce::jlimit(0, 127, msg.getNoteNumber());
+                    auto& rec = activeNoteChords[static_cast<size_t>(rawNote)];
+                    if (!rec.empty())
                     {
-                        size_t w = 0;
-                        for (size_t r = 0; r < pendingStrumNotes.size(); ++r)
-                            if (pendingStrumNotes[r].note != n) pendingStrumNotes[w++] = pendingStrumNotes[r];
-                        pendingStrumNotes.count = w;
-                        outMidiScratch.addEvent(juce::MidiMessage::noteOff(msg.getChannel(), n), meta.samplePosition);
+                        for (int n : rec)
+                        {
+                            size_t w = 0;
+                            for (size_t r = 0; r < pendingStrumNotes.size(); ++r)
+                                if (pendingStrumNotes[r].note != n) pendingStrumNotes[w++] = pendingStrumNotes[r];
+                            pendingStrumNotes.count = w;
+                            outMidiScratch.addEvent(juce::MidiMessage::noteOff(msg.getChannel(), n), meta.samplePosition);
+                        }
+                        rec.clear();
+                        activeNoteChordCount = std::max(0, activeNoteChordCount - 1);
                     }
+                    else
+                    {
+                        auto notes = expandChord(rawNote, chordMode, scaleLock, scaleRoot);
+                        for (int n : notes)
+                        {
+                            size_t w = 0;
+                            for (size_t r = 0; r < pendingStrumNotes.size(); ++r)
+                                if (pendingStrumNotes[r].note != n) pendingStrumNotes[w++] = pendingStrumNotes[r];
+                            pendingStrumNotes.count = w;
+                            outMidiScratch.addEvent(juce::MidiMessage::noteOff(msg.getChannel(), n), meta.samplePosition);
+                        }
+                    }
+                }
+                else if (msg.isAllNotesOff() || msg.isAllSoundOff())
+                {
+                    pendingStrumNotes.clear();
+                    for (auto& nc : activeNoteChords) nc.clear();
+                    activeNoteChordCount = 0;
+                    outMidiScratch.addEvent(msg, meta.samplePosition);
                 }
                 else
                 {
@@ -305,7 +358,9 @@ public:
             if (msg.isNoteOn())
             {
                 lastInputChannel = juce::jlimit(1, 16, msg.getChannel());
-                int note = quantizeToScale(msg.getNoteNumber(), scaleLock, scaleRoot);
+                const int rawNote = juce::jlimit(0, 127, msg.getNoteNumber());
+                int note = quantizeToScale(rawNote, scaleLock, scaleRoot);
+                rawToQuantizedArp[static_cast<size_t>(rawNote)] = static_cast<int8_t>(note);
                 bool wasEmpty = heldNotes.empty();
                 if (!heldNotes.contains(note))
                     heldNotes.push_back(note);
@@ -318,10 +373,14 @@ public:
             }
             else if (msg.isNoteOff())
             {
-                int note = quantizeToScale(msg.getNoteNumber(), scaleLock, scaleRoot);
+                const int rawNote = juce::jlimit(0, 127, msg.getNoteNumber());
+                int mapped = static_cast<int>(rawToQuantizedArp[static_cast<size_t>(rawNote)]);
+                rawToQuantizedArp[static_cast<size_t>(rawNote)] = -1;
+                int note = (mapped >= 0) ? mapped : quantizeToScale(rawNote, scaleLock, scaleRoot);
                 heldNotes.removeValue(note);
                 if (heldNotes.empty())
                 {
+                    pendingStrumNotes.clear();
                     for (int n : activeOutputNotes)
                         outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
                     activeOutputNotes.clear();
@@ -331,6 +390,8 @@ public:
             else if (msg.isAllNotesOff() || msg.isAllSoundOff())
             {
                 heldNotes.clear();
+                rawToQuantizedArp.fill(-1);
+                pendingStrumNotes.clear();
                 for (int n : activeOutputNotes)
                     outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), meta.samplePosition);
                 activeOutputNotes.clear();
@@ -479,8 +540,13 @@ private:
     uint32_t rngState = 0x9E3779B9u;
 
     mutable juce::SpinLock stepLock;
-    std::array<Step, kNumSteps> steps;
+    std::array<std::array<Step, kNumSteps>, 2> stepBufs {};
+    std::atomic<int> activeStepBuf { 0 };
     std::atomic<int> currentPlayStep { -1 };
+
+    std::array<FixedList<int, 8>, 128> activeNoteChords {};
+    int activeNoteChordCount = 0;
+    std::array<int8_t, 128> rawToQuantizedArp {};
 
     struct PendingStrumNote { int channel; int note; float velocity; int delaySamples; };
     FixedList<PendingStrumNote, 64> pendingStrumNotes;

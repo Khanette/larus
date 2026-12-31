@@ -214,12 +214,12 @@ public:
         };
         addAndMakeVisible(toggleFavBtn);
 
-        // Categorized Factory Preset Browser (32+ Studio Presets!)
+        // Categorized Factory Preset Browser (200+ Studio Presets!)
         categoryBox.addItem("All Categories", 1);
         {
             juce::StringArray cats;
             for (const auto& fp : FactoryPresets::getAll())
-                if (!cats.contains(fp.category)) cats.add(fp.category);
+                if (fp.category != "Vektor 7" && !cats.contains(fp.category)) cats.add(fp.category);
             cats.sort(true);
             for (int i = 0; i < cats.size(); ++i)
                 categoryBox.addItem(cats[i], i + 2);
@@ -228,7 +228,7 @@ public:
         categoryBox.onChange = [this]() { refreshFactoryCategoryList(); };
         addAndMakeVisible(categoryBox);
 
-        factoryBrowserBox.setTextWhenNothingSelected("Browse 32 Factory Presets...");
+        factoryBrowserBox.setTextWhenNothingSelected("Browse 465 Iconic Presets (31 Synths)...");
         factoryBrowserBox.onChange = [this]()
         {
             int idx = factoryBrowserBox.getSelectedItemIndex();
@@ -680,10 +680,12 @@ private:
         int itemId = 1;
         for (int i = 0; i < static_cast<int>(all.size()); ++i)
         {
+            if (all[static_cast<size_t>(i)].category == "Vektor 7") continue; // DX7 DSP temporarily shelved!
             if (chosenCat.isNotEmpty() && all[static_cast<size_t>(i)].category != chosenCat)
                 continue;
             filteredFactoryIndices.push_back(i);
-            factoryBrowserBox.addItem(all[static_cast<size_t>(i)].category + " | " + all[static_cast<size_t>(i)].name, itemId++);
+            const auto& fp = all[static_cast<size_t>(i)];
+            factoryBrowserBox.addItem(fp.category + " | [" + fp.soundType.toUpperCase() + "] " + fp.name, itemId++);
         }
     }
 
@@ -698,15 +700,17 @@ private:
         audioChooser = std::make_unique<juce::FileChooser>(
             "Select Reference Audio (.wav, .aiff, .mp3, .ogg, .flac, .m4a)",
             juce::File(), "*.wav;*.wave;*.aif;*.aiff;*.mp3;*.ogg;*.flac;*.m4a");
+        juce::Component::SafePointer<AIStudioPage> safeThis(this);
         audioChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                                  [this](const juce::FileChooser& fc)
+                                  [safeThis](const juce::FileChooser& fc)
                                   {
+                                      if (!safeThis) return;
                                       auto file = fc.getResult();
-                                      if (file.existsAsFile() && callbacks.onAudioToSynth)
+                                      if (file.existsAsFile() && safeThis->callbacks.onAudioToSynth)
                                       {
-                                          lastDroppedAudioName = file.getFileName();
-                                          repaint();
-                                          callbacks.onAudioToSynth(file, promptEditor.getText().trim());
+                                          safeThis->lastDroppedAudioName = file.getFileName();
+                                          safeThis->repaint();
+                                          safeThis->callbacks.onAudioToSynth(file, safeThis->promptEditor.getText().trim());
                                       }
                                   });
     }

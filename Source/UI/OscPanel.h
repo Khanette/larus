@@ -248,14 +248,16 @@ private:
     {
         chooser = std::make_unique<juce::FileChooser>("Load Granular Audio Sample (.wav, .mp3, .ogg, .flac)",
                                                       juce::File(), "*.wav;*.aiff;*.mp3;*.flac;*.ogg");
+        juce::Component::SafePointer<OscPanel> safeThis(this);
         chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                             [this](const juce::FileChooser& fc)
+                             [safeThis](const juce::FileChooser& fc)
                              {
+                                 if (!safeThis) return;
                                  auto file = fc.getResult();
                                  if (file.existsAsFile())
                                  {
-                                     engine.getGranularBank().loadFromFile(oscA ? 0 : 1, file);
-                                     wtDisplay.repaint();
+                                     safeThis->engine.getGranularBank().loadFromFile(safeThis->oscA ? 0 : 1, file);
+                                     safeThis->wtDisplay.repaint();
                                  }
                              });
     }

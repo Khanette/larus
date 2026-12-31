@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 cmake_policy(SET CMP0141 NEW)
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "Embedded")
-project(Larus VERSION 1.3.0 LANGUAGES C CXX)
+project(Larus VERSION 1.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -151,6 +151,13 @@ juce_add_binary_data(LarusHardwareAssets
     SOURCES ${LARUS_HARDWARE_PNGS}
 )
 
+file(GLOB LARUS_TEXTURE_JPGS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Assets/Textures/*.jpg")
+juce_add_binary_data(LarusTextureAssets
+    HEADER_NAME "LarusTextureAssets.h"
+    NAMESPACE LarusTexAssets
+    SOURCES ${LARUS_TEXTURE_JPGS}
+)
+
 juce_add_plugin(Larus
     COMPANY_NAME "Larus Audio"
     BUNDLE_ID "com.larusaudio.larus"
@@ -239,6 +246,7 @@ target_link_libraries(Larus
     PRIVATE
         LarusButtonAssets
         LarusHardwareAssets
+        LarusTextureAssets
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_dsp
@@ -323,7 +331,7 @@ target_compile_definitions(LarusTests PRIVATE
     JucePlugin_Name="Larus"
     JucePlugin_Desc="Larus AI Wavetable Synthesizer"
     JucePlugin_Manufacturer="Larus Audio"
-    JucePlugin_VersionString="1.3.0"
+    JucePlugin_VersionString="1.4.0"
 )
 target_include_directories(LarusTests PRIVATE
     "${LARUS_SIGNALSMITH_DSP_INC}"
@@ -337,6 +345,7 @@ target_include_directories(LarusTests PRIVATE
 target_link_libraries(LarusTests PRIVATE
     LarusButtonAssets
     LarusHardwareAssets
+    LarusTextureAssets
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_dsp
@@ -355,15 +364,15 @@ if(MSVC)
     target_compile_options(LarusTests PRIVATE $<$<CONFIG:Release>:/O2 /Oi /Ot /fp:fast>)
 endif()
 
-# Self-contained Windows GUI Setup Installer (Larus-v1.3.0-Windows-Setup.exe)
+# Self-contained Windows GUI Setup Installer (Larus-v1.4.0-Windows-Setup.exe)
 set(LARUS_PAYLOAD_ZIP "${CMAKE_BINARY_DIR}/LarusPayload.zip")
 if(WIN32 AND EXISTS "${LARUS_PAYLOAD_ZIP}")
     configure_file("${CMAKE_SOURCE_DIR}/Installer/LarusSetup.rc.in" "${CMAKE_BINARY_DIR}/LarusSetup.rc" @ONLY)
     juce_add_gui_app(LarusSetup
-        PRODUCT_NAME "Larus-v1.3.0-Windows-Setup"
+        PRODUCT_NAME "Larus-v1.4.0-Windows-Setup"
         COMPANY_NAME "Larus Audio"
         BUNDLE_ID "com.larusaudio.setup"
-        VERSION "1.3.0"
+        VERSION "1.4.0"
     )
     target_sources(LarusSetup PRIVATE
         Installer/LarusSetup.cpp
@@ -391,7 +400,7 @@ if(WIN32 AND EXISTS "${LARUS_PAYLOAD_ZIP}")
         COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_SOURCE_DIR}/dist/Release"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:LarusSetup>"
-            "${CMAKE_SOURCE_DIR}/dist/Release/Larus-v1.3.0-Windows-Setup.exe"
-        COMMENT "Copying Larus-v1.3.0-Windows-Setup.exe to dist/Release"
+            "${CMAKE_SOURCE_DIR}/dist/Release/Larus-v1.4.0-Windows-Setup.exe"
+        COMMENT "Copying Larus-v1.4.0-Windows-Setup.exe to dist/Release"
     )
 endif()
