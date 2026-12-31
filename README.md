@@ -4,7 +4,7 @@
 
 Every synthesizer features **photorealistic 3D desktop hardware UIs** combining **Blender 4.3 Cycles (OptiX GPU) ray-traced 3D hardware sprites** (**56 ray-traced 3D buttons**, **11 rotary knob families × 31-frame 270° filmstrips**, **9 sculpted concave faders**, **8 chrome-bezel jewel dome LEDs**, **3D Phillips chassis screws**, and **Switchcraft / Eurorack patchbay jacks**) with **photogrammetry PBR hardwood, brushed aluminum, powder-coat steel & pebbled Tolex textures** at **0% idle UI CPU**. Every instrument's DSP is verified against its **official hardware owner's / service manual** and natively integrated with **Google Gemini AI** (automatic instrument selection, authentic per-synth init baselines, closed-loop acoustic auditioning & DAW drag-and-drop **Audio-to-Synth**).
 
-![Larus Subharmonix — Semi-Modular Analog Polyrhythmic Synthesizer](docs/screenshots/subharmonix.png)
+![Larus Velotron D4 — Compact Swedish Dual-Bank Master-Tape Replay Synthesizer](docs/screenshots/velotron_d4.png)
 
 ---
 
