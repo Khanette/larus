@@ -35,7 +35,7 @@ inline void appendPart2(std::vector<PresetData>& list)
     pushPreset(list, Model_Viper20, "Bass", "Industrial Ring-Mod Bass",
         "Nasty Nine Inch Nails / EBM MS-20 VCO-2 Ring Modulator + screaming Korg35 metallic bass.",
         { "RING MOD", "LPF CUT", "ESP DRV", "PEAK" }, {
-            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"oscb_oct", -1.0f}, {"oscb_wt", 3.0f}, {"oscb_semi", 7.0f},
+            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"oscb_oct", -1.0f}, {"oscb_wt_pos", 0.92f}, {"oscb_semi", 7.0f},
             {"flt_mode", 0.0f}, {"flt_cutoff", 680.0f}, {"flt_res", 0.58f}, {"flt_drive", 0.72f}, {"mod1_amt", 0.60f},
             {"env1_attack", 0.002f}, {"env1_decay", 0.34f}, {"env1_sustain", 0.54f}, {"env1_release", 0.12f}, {"fx_reverb_on", 0.0f}
         });
@@ -58,7 +58,7 @@ inline void appendPart2(std::vector<PresetData>& list)
     pushPreset(list, Model_Viper20, "Keys", "Ring-Mod Metallic Clavi",
         "Percussive MS-20 VCO-2 Ring-Mod metallic harpsichord/clavi keys with edgy Korg35 bite.",
         { "RING", "LPF CUT", "DECAY", "ECHO" }, {
-            {"poly_mode", 0.0f}, {"oscb_wt", 3.0f}, {"oscb_semi", 12.0f}, {"flt_cutoff", 2600.0f}, {"flt_res", 0.32f}, {"mod1_amt", 0.50f},
+            {"poly_mode", 0.0f}, {"oscb_wt_pos", 0.92f}, {"oscb_semi", 12.0f}, {"flt_cutoff", 2600.0f}, {"flt_res", 0.32f}, {"mod1_amt", 0.50f},
             {"env1_attack", 0.003f}, {"env1_decay", 0.85f}, {"env1_sustain", 0.18f}, {"env1_release", 0.45f},
             {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.20f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.22f}
         });
@@ -117,7 +117,7 @@ inline void appendPart2(std::vector<PresetData>& list)
     pushPreset(list, Model_Viper20, "Lead", "Ring-Mod Experimental Lead",
         "Wild Korg MS-20 Ring-Modulated sci-fi solo with biting Korg35 resonant sweep.",
         { "RING MOD", "LPF CUT", "ESP DRV", "ECHO" }, {
-            {"poly_mode", 1.0f}, {"glide_time", 0.05f}, {"oscb_wt", 3.0f}, {"oscb_semi", 7.0f},
+            {"poly_mode", 1.0f}, {"glide_time", 0.05f}, {"oscb_wt_pos", 0.92f}, {"oscb_semi", 7.0f},
             {"flt_cutoff", 2600.0f}, {"flt_res", 0.56f}, {"flt_drive", 0.58f}, {"mod1_amt", 0.50f},
             {"env1_attack", 0.004f}, {"env1_decay", 0.48f}, {"env1_sustain", 0.76f}, {"env1_release", 0.28f},
             {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.26f}
@@ -130,32 +130,32 @@ inline void appendPart2(std::vector<PresetData>& list)
     pushPreset(list, Model_Acidline303, "Bass", "Phuture 87 Acid Squelch",
         "The birth of Acid House: 1987 Phuture 'Acid Tracks' 18dB diode-ladder squelching sawtooth 303!",
         { "CUTOFF", "RES", "ENV MOD", "ACCENT" }, {
-            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt", 0.0f}, {"flt_cutoff", 360.0f}, {"flt_res", 0.74f},
+            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt_pos", 0.45f}, {"flt_cutoff", 360.0f}, {"flt_res", 0.74f},
             {"mod1_amt", 0.82f}, {"flt_drive", 0.38f}, {"env2_decay", 0.24f}, {"fx_dist_on", 0.0f}, {"fx_reverb_on", 0.0f}
         });
     pushPreset(list, Model_Acidline303, "Bass", "Hollow Square 303 Bass",
         "Iconic Roland TB-303 asymmetric hollow square wave classic Detroit techno & Chicago house bass.",
         { "CUTOFF", "RES", "ENV MOD", "DECAY" }, {
-            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt", 1.0f}, {"flt_cutoff", 380.0f}, {"flt_res", 0.62f},
+            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt_pos", 0.92f}, {"flt_cutoff", 380.0f}, {"flt_res", 0.62f},
             {"mod1_amt", 0.74f}, {"flt_drive", 0.30f}, {"env2_decay", 0.26f}, {"fx_dist_on", 0.0f}, {"fx_reverb_on", 0.0f}
         });
     pushPreset(list, Model_Acidline303, "Bass", "Hardfloor Overdriven Acid",
         "Cranked 1992 German rave TB-303 pushed through screaming analog overdrive for maximum squelch!",
         { "DRIVE", "CUTOFF", "RES", "ENV MOD" }, {
-            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt", 0.0f}, {"flt_cutoff", 420.0f}, {"flt_res", 0.78f},
+            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt_pos", 0.45f}, {"flt_cutoff", 420.0f}, {"flt_res", 0.78f},
             {"mod1_amt", 0.86f}, {"flt_drive", 0.82f}, {"env2_decay", 0.28f},
             {"fx_dist_on", 1.0f}, {"fx_dist_drive", 0.44f}, {"fx_dist_mix", 0.42f}, {"fx_reverb_on", 0.0f}
         });
     pushPreset(list, Model_Acidline303, "Bass", "Liquid Deep Acid Sub",
         "Hypnotic, rounded low-cutoff TB-303 square bass for deep minimal house & dub techno.",
         { "CUTOFF", "RES", "DECAY", "WARMTH" }, {
-            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt", 1.0f}, {"flt_cutoff", 260.0f}, {"flt_res", 0.48f},
+            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt_pos", 0.92f}, {"flt_cutoff", 260.0f}, {"flt_res", 0.48f},
             {"mod1_amt", 0.54f}, {"flt_drive", 0.22f}, {"env2_decay", 0.32f}, {"fx_dist_on", 0.0f}, {"fx_reverb_on", 0.0f}
         });
     pushPreset(list, Model_Acidline303, "Bass", "Rubber Minimal 303 Bass",
         "Tight, snappy ultra-short decay Roland TB-303 rubbery percussive bassline.",
         { "CUTOFF", "DECAY", "RES", "ACCENT" }, {
-            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt", 0.0f}, {"flt_cutoff", 320.0f}, {"flt_res", 0.68f},
+            {"poly_mode", 1.0f}, {"osca_oct", -1.0f}, {"osca_wt_pos", 0.45f}, {"flt_cutoff", 320.0f}, {"flt_res", 0.68f},
             {"mod1_amt", 0.78f}, {"flt_drive", 0.34f}, {"env1_decay", 0.24f}, {"env2_decay", 0.14f}, {"fx_reverb_on", 0.0f}
         });
     // --- KEYS (5) ---
@@ -199,35 +199,35 @@ inline void appendPart2(std::vector<PresetData>& list)
     pushPreset(list, Model_Acidline303, "Lead", "Screaming 303 Acid Lead",
         "Classic 1990s rave & Goa psytrance screaming high-resonance TB-303 solo lead with glide!",
         { "CUTOFF", "RES", "DRIVE", "DELAY" }, {
-            {"poly_mode", 2.0f}, {"glide_time", 0.065f}, {"osca_oct", 0.0f}, {"osca_wt", 0.0f}, {"flt_cutoff", 950.0f}, {"flt_res", 0.82f},
+            {"poly_mode", 2.0f}, {"glide_time", 0.065f}, {"osca_oct", 0.0f}, {"osca_wt_pos", 0.45f}, {"flt_cutoff", 950.0f}, {"flt_res", 0.82f},
             {"mod1_amt", 0.82f}, {"flt_drive", 0.68f}, {"env1_sustain", 0.72f}, {"env2_decay", 0.30f},
             {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.26f}
         });
     pushPreset(list, Model_Acidline303, "Lead", "Psytrance Slide Lead",
         "Hypnotic liquid-glide TB-303 sawtooth trance lead with fast snapping diode resonance.",
         { "CUTOFF", "RES", "GLIDE", "ECHO" }, {
-            {"poly_mode", 2.0f}, {"glide_time", 0.08f}, {"osca_oct", 0.0f}, {"osca_wt", 0.0f}, {"flt_cutoff", 780.0f}, {"flt_res", 0.76f},
+            {"poly_mode", 2.0f}, {"glide_time", 0.08f}, {"osca_oct", 0.0f}, {"osca_wt_pos", 0.45f}, {"flt_cutoff", 780.0f}, {"flt_res", 0.76f},
             {"mod1_amt", 0.86f}, {"flt_drive", 0.54f}, {"env1_sustain", 0.68f}, {"env2_decay", 0.20f},
             {"fx_delay_on", 1.0f}, {"fx_delay_fb", 0.48f}, {"fx_delay_mix", 0.28f}
         });
     pushPreset(list, Model_Acidline303, "Lead", "Distorted Rave Acid Lead",
         "Fierce Prodigy / Chemical Brothers overdriven TB-303 distortion-pedal screamer lead.",
         { "DIST", "CUTOFF", "RES", "ACCENT" }, {
-            {"poly_mode", 1.0f}, {"glide_time", 0.055f}, {"osca_oct", 0.0f}, {"osca_wt", 0.0f}, {"flt_cutoff", 1100.0f}, {"flt_res", 0.78f},
+            {"poly_mode", 1.0f}, {"glide_time", 0.055f}, {"osca_oct", 0.0f}, {"osca_wt_pos", 0.45f}, {"flt_cutoff", 1100.0f}, {"flt_res", 0.78f},
             {"mod1_amt", 0.78f}, {"flt_drive", 0.90f}, {"env1_sustain", 0.76f},
             {"fx_dist_on", 1.0f}, {"fx_dist_drive", 0.52f}, {"fx_dist_mix", 0.48f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.20f}
         });
     pushPreset(list, Model_Acidline303, "Lead", "High-Octave Bubbling Lead",
         "Playful, squelchy +1 octave hollow-square TB-303 acid lead dancing over stereo delay.",
         { "CUTOFF", "RES", "ENV MOD", "DELAY" }, {
-            {"poly_mode", 1.0f}, {"glide_time", 0.05f}, {"osca_oct", 1.0f}, {"osca_wt", 1.0f}, {"flt_cutoff", 850.0f}, {"flt_res", 0.74f},
+            {"poly_mode", 1.0f}, {"glide_time", 0.05f}, {"osca_oct", 1.0f}, {"osca_wt_pos", 0.92f}, {"flt_cutoff", 850.0f}, {"flt_res", 0.74f},
             {"mod1_amt", 0.80f}, {"flt_drive", 0.40f}, {"env1_sustain", 0.60f}, {"env2_decay", 0.22f},
             {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.26f}
         });
     pushPreset(list, Model_Acidline303, "Lead", "Diode Whistle Acid Solo",
         "Singing near-self-oscillating TB-303 legato solo with glassy resonant whistle harmonics.",
         { "CUTOFF", "WHISTLE", "GLIDE", "HALL" }, {
-            {"poly_mode", 2.0f}, {"glide_time", 0.095f}, {"osca_oct", 0.0f}, {"osca_wt", 1.0f}, {"flt_cutoff", 1450.0f}, {"flt_res", 0.84f},
+            {"poly_mode", 2.0f}, {"glide_time", 0.095f}, {"osca_oct", 0.0f}, {"osca_wt_pos", 0.92f}, {"flt_cutoff", 1450.0f}, {"flt_res", 0.84f},
             {"mod1_amt", 0.56f}, {"flt_drive", 0.34f}, {"env1_sustain", 0.82f},
             {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.22f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.24f}
         });
@@ -407,7 +407,7 @@ inline void appendPart2(std::vector<PresetData>& list)
             {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.32f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.90f}, {"fx_reverb_mix", 0.40f}
         });
     pushPreset(list, Model_ModelV, "Keys", "Singing Lyrics Synth Keys",
-        "Polyphonic lyric-singing CHIMERA physical airway synthesizer — play chords to sing custom words!",
+        "Polyphonic lyric-singing CHIMERA physical airway synthesizer - play chords to sing custom words!",
         { "TONGUE", "JAW", "VIBRATO", "HALL" }, {
             {"poly_mode", 0.0f}, {"osca_wt", 1.0f}, {"oscb_wt", 1.0f},
             {"osca_wt_pos", 0.52f}, {"osca_detune", 0.64f}, {"lfo1_rate", 5.4f}, {"mod1_amt", 0.22f},

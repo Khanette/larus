@@ -168,7 +168,7 @@ inline void appendPart1(std::vector<PresetData>& list)
             {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.76f}, {"fx_reverb_mix", 0.26f}
         });
     pushPreset(list, Model_LarusDefault, "Lead", "Init Clean Analog Lead",
-        "Pure, uncolored single-oscillator PolyBLEP sawtooth analog lead — ideal starting point for custom sound design.",
+        "Pure, uncolored single-oscillator PolyBLEP sawtooth analog lead - ideal starting point for custom sound design.",
         { "CUTOFF", "RES", "GLIDE", "SPACE" }, {
             {"poly_mode", 0.0f},
             {"osca_on", 1.0f}, {"osca_engine", 0.0f}, {"osca_wt_pos", 0.67f}, {"osca_unison", 1.0f}, {"osca_level", 0.78f},

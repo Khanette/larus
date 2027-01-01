@@ -380,6 +380,23 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
         screwMetal = juce::Colour(0xFFD2D5D8);
         keybedFelt = juce::Colour(0xFF6E1A1E); // Studio bass-case deep burgundy velvet felt!
     }
+    else if (activeSynthModel == Model_Bratty)
+    {
+        // Bratty (BR-1 Modern Physical Modeling Brass & Woodwind Workstation): Matte Obsidian-Graphite, Titanium & Champagne Gold/Cyan LED!
+        headerTop  = juce::Colour(0xFF1A1F2B);
+        headerBot  = juce::Colour(0xFF0E1118);
+        deckTop    = juce::Colour(0xFF151922);
+        deckBot    = juce::Colour(0xFF0B0E14);
+        bgDeep     = juce::Colour(0xFF0B0D13);
+        bgPanel    = juce::Colour(0xFF131720);
+        bgCard     = juce::Colour(0xFF1D2330);
+        bgInset    = juce::Colour(0xFF06090F);
+        borderDim  = juce::Colour(0xFF2D3648);
+        borderGlow = juce::Colour(0xFFE8BE6A); // Satin champagne-gold modern brass LED accent!
+        chassisRim = juce::Colour(0xFF434E64); // Anodized brushed titanium rim!
+        screwMetal = juce::Colour(0xFFD8DEE8);
+        keybedFelt = juce::Colour(0xFF1B3A4B); // Deep modern sapphire-slate keybed felt!
+    }
     else if (activeSynthModel == Model_Clav)
     {
         // Clav (1971 Hohner Clavinet D6): Warm American Walnut, Pebbled Black Tolex, Vintage Ivory & Burnt Amber Studio Bridge!
@@ -451,11 +468,14 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
     else
     {
         // Japanese / Modular aluminum & black-steel classics (Jupiter-8, Juno-106, ARP 2600, MS-20, SH-101, Meridian M1)
-        const bool matteBlack = (activeSynthModel == Model_Patchwerk2600 || activeSynthModel == Model_Viper20 || activeSynthModel == Model_MeridianM1);
-        headerTop  = matteBlack ? juce::Colour(0xFF1E2025) : faceTop.darker(0.18f);
-        headerBot  = matteBlack ? juce::Colour(0xFF111216) : faceBot.darker(0.28f);
-        deckTop    = matteBlack ? juce::Colour(0xFF191B20) : faceTop.darker(0.22f);
-        deckBot    = matteBlack ? juce::Colour(0xFF0F1014) : faceBot.darker(0.32f);
+        // Light-faceplate instruments (Velotron D4, Chroma Plane, Putney VCS3, Page IIx) use dark machined charcoal headers
+        // so the top LARUS toolbar title & controls always maintain high legibility!
+        const bool darkHeader = prof.isLightFace
+                             || (activeSynthModel == Model_Patchwerk2600 || activeSynthModel == Model_Viper20 || activeSynthModel == Model_MeridianM1);
+        headerTop  = darkHeader ? juce::Colour(0xFF1E2025) : faceTop.darker(0.18f);
+        headerBot  = darkHeader ? juce::Colour(0xFF111216) : faceBot.darker(0.28f);
+        deckTop    = darkHeader ? juce::Colour(0xFF191B20) : faceTop.darker(0.22f);
+        deckBot    = darkHeader ? juce::Colour(0xFF0F1014) : faceBot.darker(0.32f);
         bgDeep     = juce::Colour(0xFF101217);
         bgPanel    = juce::Colour(0xFF181B22);
         bgCard     = juce::Colour(0xFF242832);
@@ -464,7 +484,8 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
         borderGlow = juce::Colour(0xFF5A6375);
         chassisRim = juce::Colour(0xFF4F5766);
         screwMetal = juce::Colour(0xFFA8B0BC);
-        keybedFelt = matteBlack ? juce::Colour(0xFF2A1818)
+        keybedFelt = (activeSynthModel == Model_Patchwerk2600 || activeSynthModel == Model_Viper20 || activeSynthModel == Model_MeridianM1)
+                                ? juce::Colour(0xFF2A1818)
                                 : (activeSynthModel == Model_Pulse101 ? juce::Colour(0xFF8C1D24) : juce::Colour(0xFF8E1A22));
     }
 

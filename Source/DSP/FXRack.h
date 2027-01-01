@@ -1024,13 +1024,13 @@ public:
         for (int i = 0; i < numSamples; ++i)
         {
             // Transparent 18 Hz DC blocker keeps waveforms centered and maximizes clean bass headroom!
-            float xL = chL[i];
+            float xL = std::isfinite(chL[i]) ? chL[i] : 0.0f;
             float yL = xL - dcX1L + dcR * dcY1L;
-            dcX1L = xL; dcY1L = yL;
+            dcX1L = xL; dcY1L = std::isfinite(yL) ? yL : 0.0f;
 
-            float xR = chR[i];
+            float xR = std::isfinite(chR[i]) ? chR[i] : 0.0f;
             float yR = xR - dcX1R + dcR * dcY1R;
-            dcX1R = xR; dcY1R = yR;
+            dcX1R = xR; dcY1R = std::isfinite(yR) ? yR : 0.0f;
 
             if (hasAir)
             {
@@ -1061,6 +1061,7 @@ public:
 private:
     static inline float softCeiling(float x) noexcept
     {
+        if (!std::isfinite(x)) return 0.0f;
         constexpr float knee = 0.85f;
         constexpr float range = 0.12f; // asymptote = 0.97
         float ax = std::abs(x);

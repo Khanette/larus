@@ -382,6 +382,13 @@ inline const SynthModelProfile& getSynthModelProfile(int modelIndex) noexcept
             8, 0.04f, 0.06f, 0.14f, 0.24f, 0.20f, 0.0f, 0.08f,
             0xFF1E2124u, 0xFF111316u, 0xFF171A1Du, 0xFF7B4A27u, 0xFF3A1E0Cu,
             0xFF34F58Cu, 0xFFF5A623u, 0xFFF2EFE8u, 0xFFA4A8AEu, true, false
+        },
+        // 40: Bratty (Modern Flagship Physical Modeling Brass & Woodwind Acoustic Workstation w/ 3D Photorealistic OLED Display!)
+        {
+            Model_Bratty, "Bratty", "BR-1", "PHYSICAL MODELING BRASS & WOODWIND WORKSTATION (12 INSTRUMENTS + 3D OLED)",
+            12, 0.03f, 0.05f, 0.10f, 0.22f, 0.42f, 0.0f, 0.10f,
+            0xFF151820u, 0xFF0C0E14u, 0xFF11141Cu, 0xFF323744u, 0xFF14171Eu,
+            0xFFE8BE6Au, 0xFF38D9F5u, 0xFFF4F6FAu, 0xFF9AA3B5u, true, false
         }
     }};
 
@@ -1578,7 +1585,7 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
                 {"flt_on", 1.0f}, {"flt_mode", 0.0f}, {"flt_cutoff", 3400.0f}, {"flt_res", 0.24f}, {"flt_keytrack", 0.50f},
                 {"flt2_drive", 0.0f},     // Filter TYPE (Multi-Mode 0=LP..0.5=BP..1=HP / Legacy <0.5 LP >=0.5 HP / Comb LPF / EQ Q)
                 {"flt2_cutoff", 24.0f},   // Base-Width Filter BASE (HPF 20..8000 Hz)
-                {"flt2_res", 0.96f},      // Base-Width Filter WIDTH (LPF 0..1 -> 250..19500 Hz)
+                {"flt2_res", 0.90f},      // Base-Width Filter WIDTH (LPF 0..0.90 -> 280..19500 Hz / Bypass)
                 {"flt2_parallel", 0.0f},  // Per-Voice FX Routing: 0=PRE-FILTER, 1=POST-FILTER!
                 // Per-Voice FX (Overdrive, Bit Reduction, Sample Rate Reduction)
                 {"flt_drive", 0.16f},     // OVER (Per-voice Overdrive!)
@@ -1631,6 +1638,38 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
                 {"flt_on", 0.0f},         // ENV FILTER (Mu-Tron funk auto-wah)
                 {"sub_direct", 0.0f},     // 80s CRT Phosphor Color: 0=P31 GREEN, 1=AMBER EL
                 {"fx_reverb_on", 0.0f}, {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}
+            };
+            break;
+
+        case Model_Bratty: // Bratty (BR-1) - Modern Physical Modeling Brass & Woodwind Workstation (Bb Trumpet Init!)
+            p = {
+                {"synth_model", 40.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.025f}, {"vintage_drift", 0.06f},
+                {"osca_on", 1.0f}, {"osca_engine", 3.0f}, {"oscb_engine", 3.0f},
+                // Instrument Selection: oscb_on=0 (BRASS) / 1 (WOODWIND), osca_wt=0..5 (exact instrument!)
+                {"oscb_on", 0.0f},        // 0 = BRASS FAMILY (1 = WOODWIND FAMILY)
+                {"osca_wt", 0.0f},        // 0 = Bb Trumpet
+                {"osca_oct", 0.0f}, {"osca_semi", 0.0f}, {"osca_fine", 0.0f},
+                // Embouchure & Physical Exciter Controls
+                {"osca_wt_pos", 0.68f},   // BREATH PRESSURE (drives brass shockwave / reed bite / flute overblow)
+                {"osca_warp_amt", 0.56f}, // BRATTY / BITE (nonlinear shockwave steepening / reed stiffness)
+                {"osca_detune", 0.48f},   // EMBOUCHURE (lip tension / oral formant shift)
+                {"noise_level", 0.14f},   // AIR / CHIFF (band-shaped labium chiff & embouchure air)
+                // Articulation & Expression
+                {"osca_blend", 0.0f},     // GROWL (uvular / flutter-tongue 26-38 Hz AM+FM)
+                {"flt_drive", 0.52f},     // TONGUE (attack tonguing articulation: soft breath -> crisp staccato)
+                {"oscb_wt_pos", 0.24f},   // VIB DEPTH (delayed diaphragm / lip vibrato)
+                {"lfo1_rate", 5.4f},      // VIB RATE (Hz)
+                // Bore / Mute / Ensemble
+                {"flt_on", 1.0f},
+                {"flt_mode", 0.0f},       // MUTE / BORE: 0=OPEN, 1=STRAIGHT, 2=HARMON/SUBTONE, 3=CUP/VELVET
+                {"flt_cutoff", 9200.0f},  // BELL TONE (acoustic radiation cutoff)
+                {"flt_res", 0.32f},       // FORMANT Q (body & bell formant prominence)
+                {"oscb_detune", 0.0f},    // ENSEMBLE (solo -> multi-player stereo section)
+                // Envelope & Studio Room
+                {"env1_attack", 0.022f}, {"env1_decay", 0.45f}, {"env1_sustain", 0.92f}, {"env1_release", 0.14f},
+                {"sub_level", 0.34f},     // BODY ROOM (built-in scoring stage early reflections)
+                {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.72f}, {"fx_reverb_damp", 0.38f}, {"fx_reverb_mix", 0.22f},
+                {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}
             };
             break;
 

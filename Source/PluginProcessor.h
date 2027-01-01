@@ -11,11 +11,12 @@
 namespace larus
 {
 
-class LarusAudioProcessor : public juce::AudioProcessor
+class LarusAudioProcessor : public juce::AudioProcessor,
+                            private juce::AsyncUpdater
 {
 public:
     LarusAudioProcessor();
-    ~LarusAudioProcessor() override = default;
+    ~LarusAudioProcessor() override;
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -90,6 +91,7 @@ public:
     int getMidiLearnCCForParam(const juce::String& paramId) const;
     juce::String getMidiLearnPendingParam() const;
     bool commitPendingMidiLearn();
+    void flushPendingMidiCc();
     void saveMidiLearnConfig();
     void loadMidiLearnConfig();
 
@@ -114,10 +116,13 @@ private:
     std::array<juce::String, 4> macroNames { "MACRO 1", "MACRO 2", "MACRO 3", "MACRO 4" };
 
     // Wait-free realtime-safe MIDI CC Learn table (CC 0..127 -> RangedAudioParameter*)
-    // Audio thread ONLY touches atomic midiCcParams / pendingLearnParamPtr / pendingLearnCapturedCc / midiLearnWaiting!
+    // Audio thread ONLY touches atomic midiCcParams / pendingMidiCc* / pendingLearn* / midiLearnWaiting!
+    void handleAsyncUpdate() override;
     mutable juce::SpinLock midiLearnLock;
     std::array<juce::String, 128> midiCcParamIds;
     std::array<std::atomic<juce::RangedAudioParameter*>, 128> midiCcParams {};
+    std::array<std::atomic<float>, 128> pendingMidiCcVal {};
+    std::array<std::atomic<bool>, 128>  pendingMidiCcDirty {};
     juce::String pendingLearnParamId;
     std::atomic<juce::RangedAudioParameter*> pendingLearnParamPtr { nullptr };
     std::atomic<int> pendingLearnCapturedCc { -1 };

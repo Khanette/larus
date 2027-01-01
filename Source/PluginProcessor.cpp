@@ -24,7 +24,36 @@ LarusAudioProcessor::LarusAudioProcessor()
     }
     for (auto& slot : midiCcParams)
         slot.store(nullptr, std::memory_order_relaxed);
+    for (auto& d : pendingMidiCcDirty)
+        d.store(false, std::memory_order_relaxed);
     loadMidiLearnConfig();
+}
+
+LarusAudioProcessor::~LarusAudioProcessor()
+{
+    cancelPendingUpdate();
+}
+
+void LarusAudioProcessor::flushPendingMidiCc()
+{
+    // Flush hardware MIDI CC -> APVTS updates safely on the Message Thread (zero host callback locks on audio thread!)
+    for (int cc = 0; cc < 128; ++cc)
+    {
+        if (pendingMidiCcDirty[static_cast<size_t>(cc)].exchange(false, std::memory_order_acq_rel))
+        {
+            if (auto* target = midiCcParams[static_cast<size_t>(cc)].load(std::memory_order_acquire))
+                target->setValueNotifyingHost(pendingMidiCcVal[static_cast<size_t>(cc)].load(std::memory_order_relaxed));
+        }
+    }
+}
+
+void LarusAudioProcessor::handleAsyncUpdate()
+{
+    flushPendingMidiCc();
+    // Prepare lazy per-synth DSP pools off the audio thread if DAW automation switched synth_model directly!
+    const int pm = engine.consumePendingModelPrepare();
+    if (pm >= 0)
+        engine.ensureModelResourcesPrepared(pm);
 }
 
 void LarusAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
@@ -80,8 +109,12 @@ void LarusAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
                     }
                     else
                     {
-                        if (auto* target = midiCcParams[static_cast<size_t>(cc)].load(std::memory_order_acquire))
-                            target->setValueNotifyingHost(normVal);
+                        if (midiCcParams[static_cast<size_t>(cc)].load(std::memory_order_acquire) != nullptr)
+                        {
+                            pendingMidiCcVal[static_cast<size_t>(cc)].store(normVal, std::memory_order_relaxed);
+                            pendingMidiCcDirty[static_cast<size_t>(cc)].store(true, std::memory_order_release);
+                            triggerAsyncUpdate();
+                        }
                     }
                 }
             }
@@ -102,6 +135,8 @@ void LarusAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     }
 
     engine.renderBlock(buffer, midiMessages, apvts, bpm, ppqPos, hostPlaying);
+    if (!engine.isModelResourceReady(getActiveSynthModel()))
+        triggerAsyncUpdate();
 }
 
 juce::AudioProcessorEditor* LarusAudioProcessor::createEditor()
@@ -717,6 +752,20 @@ void LarusAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
         const juce::ScopedLock sl(metaLock);
         state.setProperty("patchName", currentPatchName, nullptr);
         state.setProperty("patchDesc", currentPatchDesc, nullptr);
+        state.setProperty("factoryPresetActive", factoryPresetActive, nullptr);
+        state.setProperty("currentPresetIdx", currentPresetIdx, nullptr);
+        for (int m = 0; m < 4; ++m)
+            state.setProperty("macroName" + juce::String(m), macroNames[static_cast<size_t>(m)], nullptr);
+    }
+
+    // Persist Custom Draw MSEG LFO curves (LFO 1..3) in DAW project state!
+    for (int l = 0; l < 3; ++l)
+    {
+        const auto pts = engine.getCustomLfoCurve(l).getPoints();
+        juce::StringArray ptToks;
+        for (const auto& pt : pts)
+            ptToks.add(juce::String(pt.x, 4) + ":" + juce::String(pt.y, 4));
+        state.setProperty("customLfo" + juce::String(l), ptToks.joinIntoString(";"), nullptr);
     }
 
     auto vecToCsv = [](const std::vector<float>& v)
@@ -769,6 +818,39 @@ void LarusAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
             const juce::ScopedLock sl(metaLock);
             currentPatchName = tree.getProperty("patchName", "Loaded Patch").toString();
             currentPatchDesc = tree.getProperty("patchDesc", "").toString();
+            factoryPresetActive = static_cast<bool>(tree.getProperty("factoryPresetActive", false));
+            if (tree.hasProperty("currentPresetIdx"))
+                currentPresetIdx = static_cast<int>(tree.getProperty("currentPresetIdx", 0));
+            for (int m = 0; m < 4; ++m)
+            {
+                const juce::String key = "macroName" + juce::String(m);
+                if (tree.hasProperty(key))
+                    macroNames[static_cast<size_t>(m)] = tree.getProperty(key, "MACRO " + juce::String(m + 1)).toString();
+                else
+                    macroNames[static_cast<size_t>(m)] = "MACRO " + juce::String(m + 1);
+            }
+        }
+
+        // Restore Custom Draw MSEG LFO curves (LFO 1..3) from DAW project state!
+        for (int l = 0; l < 3; ++l)
+        {
+            const juce::String key = "customLfo" + juce::String(l);
+            if (tree.hasProperty(key))
+            {
+                juce::StringArray ptToks;
+                ptToks.addTokens(tree.getProperty(key, "").toString(), ";", "");
+                std::vector<CustomLfoCurve::Point> pts;
+                for (const auto& tok : ptToks)
+                {
+                    juce::StringArray xy;
+                    xy.addTokens(tok, ":", "");
+                    if (xy.size() >= 2)
+                        pts.push_back({ juce::jlimit(0.0f, 1.0f, xy[0].getFloatValue()),
+                                        juce::jlimit(0.0f, 1.0f, xy[1].getFloatValue()) });
+                }
+                if (pts.size() >= 2)
+                    engine.getCustomLfoCurve(l).setPoints(std::move(pts));
+            }
         }
 
         auto csvToVec = [](const juce::String& csv)

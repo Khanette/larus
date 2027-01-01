@@ -33,6 +33,7 @@ public:
         KnobOm1White,          // Onde Magnetique OM-1 tall all-white 10-flute Davies pointer knob with black top line!
         KnobSwiftyBig,         // Novation Bass Station II Swifty Edition oversized matte-black + amber-gold Filter Frequency knob!
         KnobVcs3Vernier,       // 1969 EMS VCS 3 iconic Bourns-style multiturn chrome vernier dial + inner black silver-cap knob!
+        KnobModernLed,         // Flagship modern CNC anodized rotary encoder with glowing 270-deg LED value ring (Bratty!)
         VerticalFader,         // Roland / Yamaha / ARP sculpted concave saddle fader
         HorizontalFader,       // ARP 2600 horizontal ivory-white cap slider!
         FaderSH101             // Roland SH-101 / ARP Odyssey matte-black fader with vivid colored inlaid center stripe!
@@ -62,6 +63,7 @@ public:
         slider.setDoubleClickReturnValue(true, 0.5);
         slider.setMouseCursor(juce::MouseCursor::PointingHandCursor);
         slider.setInterceptsMouseClicks(true, false);
+        slider.addMouseListener(this, false);
         slider.onValueChange = [this]() { repaint(); };
         slider.setAlpha(0.0f);
         addAndMakeVisible(slider);
@@ -72,13 +74,18 @@ public:
             slider.setDoubleClickReturnValue(true, p->convertFrom0to1(p->getDefaultValue()));
     }
 
+    ~VintageHardwareControl() override
+    {
+        slider.removeMouseListener(this);
+    }
+
     void setLabelText(const juce::String& t) { labelText = t; repaint(); }
     void setLabelColour(juce::Colour c) { labelCol = c; repaint(); }
     void paint(juce::Graphics& g) override;
     void resized() override { slider.setBounds(getLocalBounds()); }
     void mouseDown(const juce::MouseEvent& e) override
     {
-        if (e.mods.isRightButtonDown())
+        if (e.mods.isPopupMenu() || e.mods.isRightButtonDown())
         {
             if (auto* host = findParentComponentOfClass<KnobContextMenuHost>())
                 host->showKnobContextMenu(paramId, paramIdToModDest(paramId), this);
@@ -103,7 +110,8 @@ class VintageHardwareSwitch : public juce::Component
 {
 public:
     enum SwitchStyle { RockerMoog = 0, ChicletRoland, ToggleMetal, ProphetButton, JupiterChiclet, Cs80ToneButton,
-                       ButtonTB303, ButtonSH101, SlideSH101, ButtonDx7Membrane, ButtonOrkRed, ButtonRoundLed, ButtonCursorM1, ButtonPillVL1, ButtonPpgWhite };
+                       ButtonTB303, ButtonSH101, SlideSH101, ButtonDx7Membrane, ButtonOrkRed, ButtonRoundLed, ButtonCursorM1, ButtonPillVL1, ButtonPpgWhite,
+                       ButtonModernPad };
 
     VintageHardwareSwitch(const juce::String& labelIn,
                           SwitchStyle styleIn,
@@ -121,6 +129,7 @@ public:
 
     void setLabelText(const juce::String& t) { labelText = t; repaint(); }
     void setLabelColour(juce::Colour c) { textCol = c; repaint(); }
+    void setLedColour(juce::Colour c) { ledCol = c; repaint(); }
     void paint(juce::Graphics& g) override;
     void mouseEnter(const juce::MouseEvent&) override { hovered = true; repaint(); }
     void mouseExit(const juce::MouseEvent&) override  { hovered = false; pressed = false; repaint(); }
@@ -151,6 +160,7 @@ public:
     {
         setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
     }
+    ~ExpressiveRibbonStrip() override { releaseTouch(); }
 
     void setAccentColour(juce::Colour c, bool alsoModWheel = false)
     {
@@ -162,16 +172,20 @@ public:
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override { updateTouch(e.position.x, true); }
     void mouseDrag(const juce::MouseEvent& e) override { updateTouch(e.position.x, true); }
-    void mouseUp(const juce::MouseEvent&) override
+    void mouseUp(const juce::MouseEvent&) override { releaseTouch(); }
+    void visibilityChanged() override { if (!isVisible()) releaseTouch(); }
+    void focusLost(FocusChangeType) override { releaseTouch(); }
+
+private:
+    void releaseTouch()
     {
+        if (!touching) return;
         touching = false;
         touchNorm = 0.5f;
         engine.setUiPitchBend(0.0f);
         if (driveModWheel) engine.setUiModWheel(0.0f);
         repaint();
     }
-
-private:
     void updateTouch(float x, bool down)
     {
         touching = down;
@@ -328,6 +342,55 @@ private:
     int   lastStateKey = -1;
 };
 
+// Modern Flush-Glass LED/OLED 3D Instrument Showcase for Bratty (12 Photorealistic 3D Brass & Woodwind Instruments!)
+class BrattyOled3DMonitor : public juce::Component
+{
+public:
+    BrattyOled3DMonitor(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engRef)
+        : apvts(apvtsRef), engine(engRef)
+    {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        refreshFrame(true);
+    }
+
+    void refreshFrame(bool forceRepaint = false);
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseMove(const juce::MouseEvent& e) override;
+    void mouseExit(const juce::MouseEvent&) override;
+
+private:
+    float getParamRaw(const juce::String& id) const;
+    void setParamRaw(const juce::String& id, float rawVal);
+    static juce::Image getInstrumentRender(int instId);
+    static juce::Image getTromboneBodyRender();
+    static juce::Image getTromboneSlideRender();
+    static juce::Image getTrumpetBodyRender();
+    static juce::Image getTrumpetPistonRender(int idx);
+    static juce::Image getFlugelBodyRender();
+    static juce::Image getFlugelPistonRender(int idx);
+
+    juce::AudioProcessorValueTreeState& apvts;
+    LarusSynthEngine& engine;
+    std::array<float, 12> smBars {};
+    std::array<float, 12> peakBars {};
+    std::array<float, 6>  smValves {};
+    std::array<float, 32> smWave {};
+    float smBreath     = 0.0f;
+    float smGlow       = 0.0f;
+    float smChiff      = 0.0f;
+    float smVib        = 0.0f;
+    float smSlidePos   = 0.0f;
+    float animPhase    = 0.0f;
+    int   lastInstId   = -1;
+    int   lastMuteMode = -1;
+    int   lastMidiNote = -1;
+    int   hoverZone    = 0; // 0=none, 1=left arrow, 2=right arrow, 3=mute pill
+    juce::Rectangle<float> leftArrowRect;
+    juce::Rectangle<float> rightArrowRect;
+    juce::Rectangle<float> mutePillRect;
+};
+
 // Photorealistic 1987 Roland D-50 3D Recessed Circular XY Vector / Partial Balance Joystick!
 // Drag X = Partial 1 (PCM Attack) <-> Partial 2 (Warm Synth Pad); Drag Y = Digital 24dB TVF Cutoff/Brilliance!
 class Linear50Joystick : public juce::Component
@@ -337,14 +400,17 @@ public:
     {
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
     }
+    ~Linear50Joystick() override { finishDrag(); }
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override { applyPos(e.position); }
     void mouseUp(const juce::MouseEvent&) override;
     void mouseDoubleClick(const juce::MouseEvent&) override;
+    void visibilityChanged() override { if (!isVisible()) finishDrag(); }
 
 private:
+    void finishDrag();
     void applyPos(juce::Point<float> pt);
     juce::AudioProcessorValueTreeState& apvts;
     bool dragging = false;
@@ -359,14 +425,17 @@ public:
     {
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
     }
+    ~MeridianM1Joystick() override { finishDrag(); }
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override { applyPos(e.position); }
     void mouseUp(const juce::MouseEvent&) override;
     void mouseDoubleClick(const juce::MouseEvent&) override;
+    void visibilityChanged() override { if (!isVisible()) finishDrag(); }
 
 private:
+    void finishDrag();
     void applyPos(juce::Point<float> pt);
     LarusSynthEngine& engine;
     juce::AudioProcessorValueTreeState& apvts;
@@ -385,14 +454,17 @@ public:
     {
         setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
     }
+    ~VirtuosoVL1Wheels() override { finishDrag(); }
 
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent&) override;
     void mouseDoubleClick(const juce::MouseEvent& e) override;
+    void visibilityChanged() override { if (!isVisible()) finishDrag(); }
 
 private:
+    void finishDrag();
     void applyWheelDrag(float curY);
     LarusSynthEngine& engine;
     juce::AudioProcessorValueTreeState& apvts;
@@ -410,19 +482,38 @@ public:
     {
         setMouseCursor(juce::MouseCursor::CrosshairCursor);
     }
+    ~PolyBruteMorpheePad() override { releaseTouch(); }
 
     void paint(juce::Graphics& g) override;
-    void mouseDown(const juce::MouseEvent& e) override { applyTouch(e.position, true); }
-    void mouseDrag(const juce::MouseEvent& e) override { applyTouch(e.position, true); }
-    void mouseUp(const juce::MouseEvent&) override
+    void mouseDown(const juce::MouseEvent& e) override
     {
-        pressed = false;
-        if (auto* p = apvts.getParameter(ParamID::macro(3)))
-            p->setValueNotifyingHost(0.0f);
-        repaint();
+        if (!pressed)
+        {
+            if (auto* p = apvts.getParameter(ParamID::oscABlend)) p->beginChangeGesture();
+            if (auto* p = apvts.getParameter(ParamID::macro(2)))  p->beginChangeGesture();
+            if (auto* p = apvts.getParameter(ParamID::macro(3)))  p->beginChangeGesture();
+        }
+        applyTouch(e.position, true);
     }
+    void mouseDrag(const juce::MouseEvent& e) override { applyTouch(e.position, true); }
+    void mouseUp(const juce::MouseEvent&) override { releaseTouch(); }
+    void visibilityChanged() override { if (!isVisible()) releaseTouch(); }
+    void focusLost(FocusChangeType) override { releaseTouch(); }
 
 private:
+    void releaseTouch()
+    {
+        if (!pressed) return;
+        pressed = false;
+        if (auto* p = apvts.getParameter(ParamID::macro(3)))
+        {
+            p->setValueNotifyingHost(0.0f);
+            p->endChangeGesture();
+        }
+        if (auto* p = apvts.getParameter(ParamID::macro(2)))  p->endChangeGesture();
+        if (auto* p = apvts.getParameter(ParamID::oscABlend)) p->endChangeGesture();
+        repaint();
+    }
     void applyTouch(juce::Point<float> pt, bool down)
     {
         pressed = down;
@@ -526,20 +617,42 @@ public:
     {
         setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
     }
+    ~Om1PitchRibbon() override { releaseTouch(true); }
 
     void paint(juce::Graphics& g) override;
-    void mouseDown(const juce::MouseEvent& e) override { touching = true; applyX(e.position.x); }
-    void mouseDrag(const juce::MouseEvent& e) override { applyX(e.position.x); }
-    void mouseUp(const juce::MouseEvent& e) override
+    void mouseDown(const juce::MouseEvent& e) override
     {
-        touching = false;
-        if (!e.mods.isShiftDown())
-            setVal(0.5f);
+        if (!touching)
+        {
+            touching = true;
+            if (auto* p = apvts.getParameter(ParamID::macro(2))) p->beginChangeGesture();
+        }
+        applyX(e.position.x);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override { applyX(e.position.x); }
+    void mouseUp(const juce::MouseEvent& e) override { releaseTouch(!e.mods.isShiftDown()); }
+    void visibilityChanged() override { if (!isVisible()) releaseTouch(true); }
+    void focusLost(FocusChangeType) override { releaseTouch(true); }
+    void mouseDoubleClick(const juce::MouseEvent&) override
+    {
+        if (auto* p = apvts.getParameter(ParamID::macro(2)))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost(0.5f);
+            p->endChangeGesture();
+        }
         repaint();
     }
-    void mouseDoubleClick(const juce::MouseEvent&) override { setVal(0.5f); repaint(); }
 
 private:
+    void releaseTouch(bool resetCenter)
+    {
+        if (!touching) return;
+        touching = false;
+        if (resetCenter) setVal(0.5f);
+        if (auto* p = apvts.getParameter(ParamID::macro(2))) p->endChangeGesture();
+        repaint();
+    }
     float getVal() const;
     void  setVal(float v);
     void  applyX(float x);
@@ -624,6 +737,17 @@ public:
     {
         setMouseCursor(juce::MouseCursor::CrosshairCursor);
     }
+    ~ChromaPlaneSurface() override { releasePickups(); }
+    void visibilityChanged() override { if (!isVisible()) releasePickups(); }
+    void releasePickups()
+    {
+        if (activePickup >= 0 && !latched)
+        {
+            if (activePickup == 0) engine.setChromaPickupA(pickAX, pickAY, 0.0f);
+            if (activePickup == 1) engine.setChromaPickupB(pickBX, pickBY, 0.0f);
+        }
+        activePickup = -1;
+    }
 
     void setLatched(bool latchedIn);
     bool isLatched() const noexcept { return latched; }
@@ -658,10 +782,12 @@ class ClassicSynthDeck : public juce::Component
 public:
     ClassicSynthDeck(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef,
                      juce::MidiKeyboardState* kbStateIn = nullptr);
+    ~ClassicSynthDeck() override { releaseActiveInteractions(); }
 
     void setSynthModel(int modelIdx);
     int getSynthModel() const noexcept { return currentModel; }
     void refreshLiveTelemetry();
+    void releaseActiveInteractions();
     // Supplies the processor's currently loaded patch name so hardware LCDs show the real preset (not a stale panel slot)!
     void setPatchNameProvider(std::function<juce::String()> fn)
     {
@@ -675,6 +801,8 @@ public:
     void mouseDown(const juce::MouseEvent& e) override;
     void mouseDrag(const juce::MouseEvent& e) override;
     void mouseUp(const juce::MouseEvent& e) override;
+    void visibilityChanged() override { if (!isVisible()) releaseActiveInteractions(); }
+    void focusLost(FocusChangeType) override { releaseActiveInteractions(); }
 
 private:
     struct ControlSlot
@@ -779,6 +907,7 @@ private:
     std::unique_ptr<ChimeraAnatomyCRT> anatomyCrt;
     std::unique_ptr<FairlightCrtMonitor> fairlightCrt;
     std::unique_ptr<SlapCrt3DMonitor> slapCrt;
+    std::unique_ptr<BrattyOled3DMonitor> brattyOled;
     std::unique_ptr<Linear50Joystick> linear50Joy;
     std::unique_ptr<MeridianM1Joystick> meridianM1Joy;
     std::unique_ptr<VirtuosoVL1Wheels> virtuosoVL1Wheels;
@@ -867,6 +996,7 @@ private:
     int      lastOpBoxStateKey  = -1;
     float    lastOpBoxEnv       = -1.0f;
     int      lastSlapStateKey   = -1;
+    int      lastBrattyStateKey = -1;
     int   lastClavStateKey = -1;
     float lastClavStrEnv = -1.0f;
     float lastClavWahNorm = -1.0f;
@@ -877,6 +1007,8 @@ private:
     juce::Rectangle<float> oracle5LedBounds;
     juce::Rectangle<float> helios8LcdBounds;
     juce::Rectangle<float> juno60LedBounds;
+    bool  lastMs20MgLit  = false;
+    bool  lastMs20EspLit = false;
     juce::Image faceCache;
 };
 

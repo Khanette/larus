@@ -2235,7 +2235,7 @@ inline void appendPart4(std::vector<PresetData>& list)
         "Crystalline signature OpBox II chime piano (FM Tone Algo 3 + bipolar HARM sparkle + Panoramic Chorus + Supervoid)!",
         { "HARM", "X/Y MIX", "CHORUS", "SUPERVOID" }, {
             {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_warp_mode", 2.0f}, {"osca_oct", 0.0f},
-            {"osca_semi", 12.0f}, {"oscb_semi", 19.0f}, {"osca_wt_pos", 0.68f}, {"osca_warp_amt", 0.22f}, {"osca_blend", 0.42f},
+            {"osca_semi", 12.0f}, {"oscb_oct", 1.0f}, {"oscb_semi", 7.0f}, {"osca_wt_pos", 0.68f}, {"osca_warp_amt", 0.22f}, {"osca_blend", 0.42f},
             {"osca_detune", 0.22f}, {"osca_level", 0.76f}, {"oscb_level", 0.64f},
             {"flt_mode", 0.0f}, {"flt_cutoff", 4400.0f}, {"flt_res", 0.16f}, {"flt2_drive", 0.0f}, {"flt_drive", 0.10f},
             {"mod1_amt", 0.36f}, {"env1_attack", 0.004f}, {"env1_decay", 0.92f}, {"env1_sustain", 0.34f}, {"env1_release", 0.68f},
@@ -2285,7 +2285,7 @@ inline void appendPart4(std::vector<PresetData>& list)
         "Woody melodic percussion keys built on FM Drum tuned marimba harmonics, crisp click transient & Saturator Delay!",
         { "FOLD", "NOISE", "FREQ", "DELAY" }, {
             {"poly_mode", 0.0f}, {"osca_wt", 1.0f}, {"osca_oct", 0.0f},
-            {"osca_semi", 19.0f}, {"oscb_semi", 24.0f}, {"osca_wt_pos", 0.72f}, {"osca_detune", 0.08f}, {"osca_warp_amt", 0.14f},
+            {"osca_semi", 7.0f}, {"oscb_oct", 1.0f}, {"oscb_semi", 12.0f}, {"osca_wt_pos", 0.72f}, {"osca_detune", 0.08f}, {"osca_warp_amt", 0.14f},
             {"osca_blend", 0.24f}, {"osca_level", 0.68f}, {"oscb_level", 0.52f}, {"noise_level", 0.18f}, {"noise_pitch", 0.72f},
             {"flt_mode", 0.0f}, {"flt_cutoff", 3800.0f}, {"flt_res", 0.22f}, {"flt2_drive", 0.08f}, {"flt_drive", 0.16f},
             {"mod1_amt", 0.38f}, {"env1_attack", 0.002f}, {"env1_decay", 0.54f}, {"env1_sustain", 0.08f}, {"env1_release", 0.34f},
@@ -2311,7 +2311,7 @@ inline void appendPart4(std::vector<PresetData>& list)
         "Aggressive Autechre / Aphex 4-Op FM Tone lead (Algo 1 stack + high FDBK + Bit Reduction + Lowpass 4 squelch)!",
         { "FDBK", "HARM", "BR", "LP4 FREQ" }, {
             {"poly_mode", 2.0f}, {"glide_time", 0.042f}, {"osca_wt", 0.0f}, {"osca_warp_mode", 0.0f}, {"osca_oct", 0.0f},
-            {"osca_semi", 7.0f}, {"oscb_semi", 19.0f}, {"osca_wt_pos", 0.82f}, {"osca_warp_amt", 0.68f}, {"osca_blend", 0.22f},
+            {"osca_semi", 7.0f}, {"oscb_oct", 1.0f}, {"oscb_semi", 7.0f}, {"osca_wt_pos", 0.82f}, {"osca_warp_amt", 0.68f}, {"osca_blend", 0.22f},
             {"osca_detune", 0.24f}, {"osca_level", 0.84f}, {"oscb_level", 0.72f},
             {"flt_mode", 1.0f}, {"flt_cutoff", 1850.0f}, {"flt_res", 0.44f}, {"flt_drive", 0.42f}, {"oscb_detune", 0.28f},
             {"mod1_amt", 0.58f}, {"env1_attack", 0.004f}, {"env1_decay", 0.48f}, {"env1_sustain", 0.78f}, {"env1_release", 0.26f},
@@ -2488,6 +2488,166 @@ inline void appendPart4(std::vector<PresetData>& list)
             {"osca_wt_pos", 0.20f}, {"osca_detune", 0.34f}, {"oscb_detune", 0.18f}, {"env1_decay", 1.10f}, {"env1_release", 0.10f},
             {"osca_blend", 0.64f}, {"flt_cutoff", 4400.0f}, {"flt_res", 0.26f}, {"oscb_level", 0.38f}, {"sub_level", 0.46f},
             {"flt_fat", 0.40f}, {"flt2_drive", 0.28f}, {"sub_on", 0.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 1.0f}
+        });
+
+    // =========================================================================
+    // 40. BRATTY (BR-1 - Modern Physical Modeling Brass & Woodwind Workstation)
+    //     12 Acoustic Instruments: 6 Brass + 6 Woodwind | 15 Iconic Presets!
+    // =========================================================================
+    // --- BASS (5) ---
+    pushPreset(list, Model_Bratty, "Bass", "Concert Tuba Orchestral Sub",
+        "Massive wide-conical Concert Tuba brass bass with deep chesty lip-reed weight and scoring-stage room air.",
+        { "BREATH", "BRATTY", "ROOM", "HALL" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.030f}, {"oscb_on", 0.0f}, {"osca_wt", 4.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.72f}, {"osca_warp_amt", 0.42f}, {"osca_detune", 0.34f}, {"noise_level", 0.10f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.50f}, {"oscb_wt_pos", 0.14f}, {"lfo1_rate", 4.6f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.36f}, {"oscb_detune", 0.0f},
+            {"env1_attack", 0.035f}, {"env1_release", 0.20f}, {"sub_level", 0.42f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.78f}, {"fx_reverb_mix", 0.24f}
+        });
+    pushPreset(list, Model_Bratty, "Bass", "Funky Tenor Trombone Bass",
+        "Punchy cylindrical slide Tenor Trombone with crisp brassy shockwave bite, subtle growl and legato slide.",
+        { "BREATH", "BITE", "GROWL", "SLIDE" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.068f}, {"oscb_on", 0.0f}, {"osca_wt", 2.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.78f}, {"osca_warp_amt", 0.72f}, {"osca_detune", 0.52f}, {"noise_level", 0.12f},
+            {"osca_blend", 0.18f}, {"flt_drive", 0.74f}, {"oscb_wt_pos", 0.18f}, {"lfo1_rate", 5.2f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 6200.0f}, {"flt_res", 0.34f}, {"oscb_detune", 0.0f},
+            {"env1_attack", 0.016f}, {"env1_release", 0.13f}, {"sub_level", 0.28f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.58f}, {"fx_reverb_mix", 0.16f}
+        });
+    pushPreset(list, Model_Bratty, "Bass", "Smoky Tenor Sax Subtone Bass",
+        "Late-night jazz club Tenor Saxophone in warm Subtone chamber mode with breathy reed air and husky growl.",
+        { "BREATH", "SUBTONE", "AIR", "GROWL" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.044f}, {"oscb_on", 1.0f}, {"osca_wt", 1.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.72f}, {"osca_warp_amt", 0.58f}, {"osca_detune", 0.48f}, {"noise_level", 0.34f},
+            {"osca_blend", 0.12f}, {"flt_drive", 0.44f}, {"oscb_wt_pos", 0.34f}, {"lfo1_rate", 5.1f},
+            {"flt_mode", 2.0f}, {"flt_cutoff", 6200.0f}, {"flt_res", 0.34f}, {"oscb_detune", 0.0f},
+            {"env1_attack", 0.024f}, {"env1_release", 0.18f}, {"sub_level", 0.40f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.68f}, {"fx_reverb_mix", 0.24f}
+        });
+    pushPreset(list, Model_Bratty, "Bass", "Chalumeau Dark Clarinet Low",
+        "Rich woody grenadilla Bb Clarinet in its iconic hollow odd-harmonic Chalumeau low register.",
+        { "BREATH", "ODD BITE", "EMBOUCHURE", "ROOM" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.034f}, {"oscb_on", 1.0f}, {"osca_wt", 2.0f}, {"osca_oct", -1.0f},
+            {"osca_wt_pos", 0.68f}, {"osca_warp_amt", 0.54f}, {"osca_detune", 0.42f}, {"noise_level", 0.22f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.42f}, {"oscb_wt_pos", 0.22f}, {"lfo1_rate", 5.0f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 5200.0f}, {"flt_res", 0.30f}, {"oscb_detune", 0.0f},
+            {"env1_attack", 0.030f}, {"env1_release", 0.18f}, {"sub_level", 0.42f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.74f}, {"fx_reverb_mix", 0.26f}
+        });
+    pushPreset(list, Model_Bratty, "Bass", "Cinematic Low Brass Pedals",
+        "Epic film-score ensemble low brass stacking coiled French Horn warmth with brassy fortissimo power.",
+        { "BREATH", "BRATTY", "ENSEMBLE", "HALL" }, {
+            {"poly_mode", 0.0f}, {"glide_time", 0.020f}, {"oscb_on", 0.0f}, {"osca_wt", 3.0f}, {"osca_oct", -1.0f},
+            {"osca_wt_pos", 0.80f}, {"osca_warp_amt", 0.68f}, {"osca_detune", 0.42f}, {"noise_level", 0.10f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.40f}, {"oscb_wt_pos", 0.12f}, {"lfo1_rate", 4.8f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3800.0f}, {"flt_res", 0.34f}, {"oscb_detune", 0.62f},
+            {"env1_attack", 0.065f}, {"env1_release", 0.32f}, {"sub_level", 0.48f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.88f}, {"fx_reverb_mix", 0.34f}
+        });
+
+    // --- KEYS (5) ---
+    pushPreset(list, Model_Bratty, "Keys", "Hollywood Brass Section Swell",
+        "Widescreen studio Brass Section ensemble blending Trumpet, Horn and Trombone players in stereo.",
+        { "BREATH", "BRATTY", "ENSEMBLE", "HALL" }, {
+            {"poly_mode", 0.0f}, {"glide_time", 0.015f}, {"oscb_on", 0.0f}, {"osca_wt", 5.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.76f}, {"osca_warp_amt", 0.64f}, {"osca_detune", 0.50f}, {"noise_level", 0.12f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.58f}, {"oscb_wt_pos", 0.16f}, {"lfo1_rate", 5.3f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 8800.0f}, {"flt_res", 0.32f}, {"oscb_detune", 0.74f},
+            {"env1_attack", 0.048f}, {"env1_release", 0.24f}, {"sub_level", 0.44f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.84f}, {"fx_reverb_mix", 0.30f}
+        });
+    pushPreset(list, Model_Bratty, "Keys", "Noble French Horn Choir",
+        "Lush polyphonic orchestral French Horn choir with warm hand-in-bell conical depth and cathedral hall.",
+        { "BREATH", "TONE", "ENSEMBLE", "HALL" }, {
+            {"poly_mode", 0.0f}, {"glide_time", 0.018f}, {"oscb_on", 0.0f}, {"osca_wt", 3.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.66f}, {"osca_warp_amt", 0.44f}, {"osca_detune", 0.40f}, {"noise_level", 0.10f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.32f}, {"oscb_wt_pos", 0.18f}, {"lfo1_rate", 4.9f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 3600.0f}, {"flt_res", 0.36f}, {"oscb_detune", 0.58f},
+            {"env1_attack", 0.085f}, {"env1_release", 0.36f}, {"sub_level", 0.48f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.88f}, {"fx_reverb_mix", 0.34f}
+        });
+    pushPreset(list, Model_Bratty, "Keys", "Velvet Flugelhorn Jazz Chords",
+        "Warm rose-gold conical Flugelhorn ballad voicings in Cup Mute velvet mode with silky intimate room.",
+        { "BREATH", "CUP MUTE", "VIBRATO", "ROOM" }, {
+            {"poly_mode", 0.0f}, {"glide_time", 0.022f}, {"oscb_on", 0.0f}, {"osca_wt", 1.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.60f}, {"osca_warp_amt", 0.34f}, {"osca_detune", 0.42f}, {"noise_level", 0.14f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.30f}, {"oscb_wt_pos", 0.24f}, {"lfo1_rate", 5.1f},
+            {"flt_mode", 3.0f}, {"flt_cutoff", 4400.0f}, {"flt_res", 0.28f}, {"oscb_detune", 0.32f},
+            {"env1_attack", 0.055f}, {"env1_release", 0.26f}, {"sub_level", 0.40f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.72f}, {"fx_reverb_mix", 0.26f}
+        });
+    pushPreset(list, Model_Bratty, "Keys", "Woodwind Chamber Clarinet",
+        "Warm polyphonic Bb Clarinet woodwind ensemble with authentic cylindrical odd-harmonic clarity.",
+        { "BREATH", "CLARITY", "ENSEMBLE", "HALL" }, {
+            {"poly_mode", 0.0f}, {"glide_time", 0.014f}, {"oscb_on", 1.0f}, {"osca_wt", 2.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.66f}, {"osca_warp_amt", 0.48f}, {"osca_detune", 0.46f}, {"noise_level", 0.20f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.40f}, {"oscb_wt_pos", 0.22f}, {"lfo1_rate", 5.2f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 6200.0f}, {"flt_res", 0.30f}, {"oscb_detune", 0.46f},
+            {"env1_attack", 0.044f}, {"env1_release", 0.24f}, {"sub_level", 0.44f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.80f}, {"fx_reverb_mix", 0.28f}
+        });
+    pushPreset(list, Model_Bratty, "Keys", "Breathless Concert Flute Pad",
+        "Expressive silver Concert Flute with Verge-Fabre octave-chiff attack, warm H2 shimmer and shimmering hall.",
+        { "BREATH", "AIR CHIFF", "ENSEMBLE", "HALL" }, {
+            {"poly_mode", 0.0f}, {"glide_time", 0.022f}, {"oscb_on", 1.0f}, {"osca_wt", 4.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.68f}, {"osca_warp_amt", 0.44f}, {"osca_detune", 0.54f}, {"noise_level", 0.46f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.42f}, {"oscb_wt_pos", 0.30f}, {"lfo1_rate", 5.2f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 9200.0f}, {"flt_res", 0.26f}, {"oscb_detune", 0.36f},
+            {"env1_attack", 0.048f}, {"env1_release", 0.34f}, {"sub_level", 0.46f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.86f}, {"fx_reverb_mix", 0.32f}
+        });
+
+    // --- LEAD (5) ---
+    pushPreset(list, Model_Bratty, "Lead", "Golden Bb Trumpet Solo",
+        "Expressive solo Bb Trumpet with authentic lip-reed shockwave brassiness, crisp tongue and natural vibrato.",
+        { "BREATH", "BRATTY", "TONGUE", "VIBRATO" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.024f}, {"oscb_on", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.74f}, {"osca_warp_amt", 0.66f}, {"osca_detune", 0.54f}, {"noise_level", 0.14f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.64f}, {"oscb_wt_pos", 0.28f}, {"lfo1_rate", 5.6f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 9800.0f}, {"flt_res", 0.34f}, {"oscb_detune", 0.0f},
+            {"env1_attack", 0.018f}, {"env1_release", 0.14f}, {"sub_level", 0.34f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.74f}, {"fx_reverb_mix", 0.24f}
+        });
+    pushPreset(list, Model_Bratty, "Lead", "Miles Harmon Jazz Trumpet",
+        "Iconic stem-out Harmon Mute jazz Bb Trumpet with intimate metallic buzz resonance and smoky club air.",
+        { "BREATH", "HARMON", "VIBRATO", "ROOM" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.036f}, {"oscb_on", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.66f}, {"osca_warp_amt", 0.58f}, {"osca_detune", 0.56f}, {"noise_level", 0.18f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.48f}, {"oscb_wt_pos", 0.22f}, {"lfo1_rate", 5.2f},
+            {"flt_mode", 2.0f}, {"flt_cutoff", 8400.0f}, {"flt_res", 0.36f}, {"oscb_detune", 0.0f},
+            {"env1_attack", 0.026f}, {"env1_release", 0.16f}, {"sub_level", 0.36f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.68f}, {"fx_reverb_mix", 0.26f}
+        });
+    pushPreset(list, Model_Bratty, "Lead", "Soulful Alto Saxophone Lead",
+        "Singing conical single-reed Alto Saxophone solo with rich vocal formants, expressive growl and jazz vibrato!",
+        { "BREATH", "GROWL", "VIBRATO", "HALL" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.042f}, {"oscb_on", 1.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.74f}, {"osca_warp_amt", 0.62f}, {"osca_detune", 0.52f}, {"noise_level", 0.28f},
+            {"osca_blend", 0.18f}, {"flt_drive", 0.52f}, {"oscb_wt_pos", 0.38f}, {"lfo1_rate", 5.4f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 7400.0f}, {"flt_res", 0.34f}, {"oscb_detune", 0.0f},
+            {"env1_attack", 0.020f}, {"env1_release", 0.16f}, {"sub_level", 0.38f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.72f}, {"fx_reverb_mix", 0.24f}
+        });
+    pushPreset(list, Model_Bratty, "Lead", "Pastoral Concert Oboe Solo",
+        "Expressive double-reed Concert Oboe solo with signature twin pastoral nasal formants and lyrical vibrato.",
+        { "BREATH", "NASAL Q", "VIBRATO", "HALL" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.022f}, {"oscb_on", 1.0f}, {"osca_wt", 3.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.70f}, {"osca_warp_amt", 0.54f}, {"osca_detune", 0.52f}, {"noise_level", 0.16f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.44f}, {"oscb_wt_pos", 0.34f}, {"lfo1_rate", 5.6f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 8200.0f}, {"flt_res", 0.44f}, {"oscb_detune", 0.0f},
+            {"env1_attack", 0.030f}, {"env1_release", 0.18f}, {"sub_level", 0.44f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.82f}, {"fx_reverb_mix", 0.28f}
+        });
+    pushPreset(list, Model_Bratty, "Lead", "Sparkling Piccolo Flute Solo",
+        "Crisp +1 octave orchestral Piccolo solo with delicate silver-headjoint air-jet chiff and bright brilliance.",
+        { "BREATH", "AIR CHIFF", "VIBRATO", "HALL" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.016f}, {"oscb_on", 1.0f}, {"osca_wt", 5.0f}, {"osca_oct", 0.0f},
+            {"osca_wt_pos", 0.66f}, {"osca_warp_amt", 0.44f}, {"osca_detune", 0.52f}, {"noise_level", 0.46f},
+            {"osca_blend", 0.0f}, {"flt_drive", 0.58f}, {"oscb_wt_pos", 0.28f}, {"lfo1_rate", 5.8f},
+            {"flt_mode", 0.0f}, {"flt_cutoff", 13500.0f}, {"flt_res", 0.26f}, {"oscb_detune", 0.0f},
+            {"env1_attack", 0.016f}, {"env1_release", 0.16f}, {"sub_level", 0.38f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_size", 0.80f}, {"fx_reverb_mix", 0.26f}
         });
 }
 

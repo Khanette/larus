@@ -43,7 +43,7 @@ public:
                                      const WavetableBank& bank,
                                      const ArpChordEngine& arp)
     {
-        auto jsonVar = FactoryPresets::serializeCurrentStateToJson(apvts, bank, name.trim());
+        auto jsonVar = FactoryPresets::serializeCurrentStateToJson(apvts, bank, name.trim(), true);
         if (auto* obj = jsonVar.getDynamicObject())
         {
             obj->setProperty("category", category.isNotEmpty() ? category : "User");
@@ -129,7 +129,7 @@ public:
     {
         if (!file.existsAsFile()) return false;
         auto parsed = juce::JSON::parse(file.loadFileAsString());
-        if (!FactoryPresets::applyFromJson(parsed, apvts, bank, outName, outDesc))
+        if (!FactoryPresets::applyFromJson(parsed, apvts, bank, outName, outDesc, false, false))
             return false;
 
         auto stepsVar = parsed.getProperty("arpSteps", juce::var());

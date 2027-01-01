@@ -32,13 +32,15 @@ public:
                             WavetableBank& bank);
     static juce::var serializeCurrentStateToJson(juce::AudioProcessorValueTreeState& apvts,
                                                  const WavetableBank& bank,
-                                                 const juce::String& name);
+                                                 const juce::String& name,
+                                                 bool fullExactSerialization = false);
     static bool applyFromJson(const juce::var& json,
                               juce::AudioProcessorValueTreeState& apvts,
                               WavetableBank& bank,
                               juce::String& outPresetName,
                               juce::String& outDescription,
-                              bool preserveExistingState = false);
+                              bool preserveExistingState = false,
+                              bool applyAiSafetyClamps = true);
 };
 
 } // namespace larus

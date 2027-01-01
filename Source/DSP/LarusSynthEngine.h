@@ -10,6 +10,7 @@
 #include "ArpChordEngine.h"
 #include "FXRack.h"
 #include "ChimeraVocalBridge.h"
+#include "BrattyWindEngine.h"
 #include <array>
 #include <atomic>
 #include <memory>
@@ -240,6 +241,23 @@ public:
     // Real-time interactive 3D Pickup Coils & Electromagnetic Tuner telemetry for Chroma Plane!
     void ensureChromaPlanePrepared() { chromaPlane.prepare(); }
     void ensureJuno60Prepared()      { juno60Bbd.prepare(); }
+    bool isModelResourceReady(int modelIndex) const noexcept
+    {
+        if (modelIndex == Model_ChromaPlane) return chromaPlane.isReady();
+        if (modelIndex == Model_Aurelia106)  return juno60Bbd.isReady();
+        if (modelIndex == Model_Hexa6)       return polysixBbd.isReady();
+        if (modelIndex == Model_GrandM || modelIndex == Model_PutneyVCS3 || modelIndex == Model_Patchwerk2600)
+            return moog905Spring.isReady();
+        if (modelIndex == Model_MatrixII)    return matrixIIFx.isReady();
+        if (modelIndex == Model_Cosmograph)  return cosmoFx.isReady();
+        if (modelIndex == Model_OpBoxII)     return opBoxComb.isReady();
+        if (modelIndex == Model_ModelV)      return chimeraVocal.isInitialized();
+        return true;
+    }
+    int consumePendingModelPrepare() noexcept
+    {
+        return pendingModelPrepare.exchange(-1, std::memory_order_acq_rel);
+    }
     void ensureModelResourcesPrepared(int modelIndex)
     {
         if (modelIndex == Model_ChromaPlane) chromaPlane.prepare();
@@ -250,6 +268,7 @@ public:
         else if (modelIndex == Model_Cosmograph) cosmoFx.ensurePrepared();
         else if (modelIndex == Model_OpBoxII)    opBoxComb.ensurePrepared();
         else if (modelIndex == Model_Slap)       slapStrings.ensurePrepared();
+        else if (modelIndex == Model_ModelV)     chimeraVocal.ensureInitialized();
     }
     // Real-time 3D Physical Model CRT telemetry getters for Model_Slap (0 allocs, lock-free!)
     float getSlapMeshNode(int idx) const noexcept
@@ -266,6 +285,16 @@ public:
         if (s < 0 || s >= 4) return -1;
         return slapStrFret[static_cast<size_t>(s)].load(std::memory_order_relaxed);
     }
+    // Real-time Modern OLED telemetry getters for Model_Bratty (BR-1 Brass & Woodwind Engine - 0 allocs, lock-free!)
+    float    getBrattyBreathEnv()   const noexcept { return brattyWind.getBreathEnv(); }
+    float    getBrattyBellGlow()    const noexcept { return brattyWind.getBellGlow(); }
+    float    getBrattyChiffFlash()  const noexcept { return brattyWind.getChiffFlash(); }
+    float    getBrattyVibVal()      const noexcept { return brattyWind.getVibVal(); }
+    float    getBrattyActiveMidi()  const noexcept { return brattyWind.getActiveMidi(); }
+    float    getBrattyContMidi()    const noexcept { return brattyWind.getContMidi(); }
+    uint32_t getBrattyValveMask()   const noexcept { return brattyWind.getValveMask(); }
+    float    getBrattyHarmonicBar(int idx) const noexcept { return brattyWind.getHarmonicBar(idx); }
+    float    getBrattyWaveSample(int idx)  const noexcept { return brattyWind.getWaveSample(idx); }
     float getSlapStringAmp(int s) const noexcept
     {
         if (s < 0 || s >= 4) return 0.0f;
@@ -442,6 +471,10 @@ private:
     std::atomic<float> livePitchBend { 0.0f }; // Unified global/Ch 1 Pitch Wheel (-1..+1)
     std::atomic<float> liveModWheel  { 0.0f }; // Unified MIDI CC #1 + UI Mod Wheel (0..1)
     float modWheelSmooth = 0.0f;
+    std::atomic<float> liveBreathCc  { -1.0f }; // MIDI CC #2 Breath Controller (-1 = inactive, 0..1 when received!)
+    std::atomic<float> liveExprCc    { 1.0f };  // MIDI CC #11 Expression (0..1, defaults to 1.0!)
+    float breathCcSmooth = -1.0f;
+    float exprCcSmooth   = 1.0f;
     float modVibPhase = 0.0f;
     float p5LfoPhase = 0.0f; // Global Prophet-5 LFO (0.022 Hz .. 500 Hz, shared across all 5 voices!)
     float jp8LfoPhase = 0.0f; // Global Roland Jupiter-8 / JUPITER-08 LFO (6 waveforms + S&H + Chaos!)
@@ -539,15 +572,28 @@ private:
         float apR[6] {};
         float phFbL = 0.0f;
         float phFbR = 0.0f;
+        std::atomic<bool> ready { false };
+        juce::SpinLock initLock;
+
+        bool isReady() const noexcept { return ready.load(std::memory_order_acquire); }
 
         void prepare()
         {
-            if (delayLine.size() != static_cast<size_t>(kBufSize))
-                delayLine.assign(static_cast<size_t>(kBufSize), 0.0f);
-            reset();
+            if (ready.load(std::memory_order_acquire)) return;
+            const juce::SpinLock::ScopedLockType sl(initLock);
+            if (ready.load(std::memory_order_relaxed)) return;
+            delayLine.assign(static_cast<size_t>(kBufSize), 0.0f);
+            resetInternal();
+            ready.store(true, std::memory_order_release);
         }
 
         void reset()
+        {
+            if (!ready.load(std::memory_order_acquire)) return;
+            resetInternal();
+        }
+
+        void resetInternal()
         {
             std::fill(delayLine.begin(), delayLine.end(), 0.0f);
             writeIdx = 0;
@@ -558,7 +604,7 @@ private:
         void process(float* outL, float* outR, int numSamples, float sr, int mode, float speed01, float mix01)
         {
             if (mode <= 0 || mix01 <= 0.002f) return;
-            if (delayLine.size() != static_cast<size_t>(kBufSize))
+            if (!ready.load(std::memory_order_acquire))
                 return;
 
             const float invSr = 1.0f / std::max(8000.0f, sr);
@@ -712,15 +758,28 @@ private:
         float rc1L = 0.0f, rc2L = 0.0f, rc1R = 0.0f, rc2R = 0.0f;
         float deLpL = 0.0f, deLpR = 0.0f;
         float wetSmooth = 0.0f;
+        std::atomic<bool> ready { false };
+        juce::SpinLock initLock;
+
+        bool isReady() const noexcept { return ready.load(std::memory_order_acquire); }
 
         void prepare()
         {
-            if (line.size() != static_cast<size_t>(kBufSize))
-                line.assign(static_cast<size_t>(kBufSize), 0.0f);
-            reset();
+            if (ready.load(std::memory_order_acquire)) return;
+            const juce::SpinLock::ScopedLockType sl(initLock);
+            if (ready.load(std::memory_order_relaxed)) return;
+            line.assign(static_cast<size_t>(kBufSize), 0.0f);
+            resetInternal();
+            ready.store(true, std::memory_order_release);
         }
 
         void reset() noexcept
+        {
+            if (!ready.load(std::memory_order_acquire)) return;
+            resetInternal();
+        }
+
+        void resetInternal() noexcept
         {
             if (!line.empty()) std::fill(line.begin(), line.end(), 0.0f);
             writeIdx = 0; lfoPh = 0.0f;
@@ -731,7 +790,7 @@ private:
 
         void process(float* outL, float* outR, int numSamples, float sr, int mode, float condition) noexcept
         {
-            if (line.size() != static_cast<size_t>(kBufSize)) return;
+            if (!ready.load(std::memory_order_acquire)) return;
             const int m = juce::jlimit(0, 3, mode);
             const float tgtWet = (m == 0) ? 0.0f : ((m == 1) ? 0.54f : ((m == 2) ? 0.66f : 0.60f));
             if (m == 0 && wetSmooth < 1e-5f) return;
@@ -1336,16 +1395,29 @@ private:
         float outDcXL = 0.0f, outDcYL = 0.0f, outDcXR = 0.0f, outDcYR = 0.0f;
         float flutterPhase = 0.0f;
         std::atomic<float> liveSpringEnv { 0.0f };
+        std::atomic<bool> ready { false };
+        juce::SpinLock initLock;
+
+        bool isReady() const noexcept { return ready.load(std::memory_order_acquire); }
 
         void prepare()
         {
+            if (ready.load(std::memory_order_acquire)) return;
+            const juce::SpinLock::ScopedLockType sl(initLock);
+            if (ready.load(std::memory_order_relaxed)) return;
             for (auto& l : line)
-                if (l.size() != static_cast<size_t>(kMaxSpringBuf))
-                    l.assign(static_cast<size_t>(kMaxSpringBuf), 0.0f);
-            reset();
+                l.assign(static_cast<size_t>(kMaxSpringBuf), 0.0f);
+            resetInternal();
+            ready.store(true, std::memory_order_release);
         }
 
         void reset() noexcept
+        {
+            if (!ready.load(std::memory_order_acquire)) return;
+            resetInternal();
+        }
+
+        void resetInternal() noexcept
         {
             for (auto& l : line) if (!l.empty()) std::fill(l.begin(), l.end(), 0.0f);
             wIdx.fill(0);
@@ -1363,7 +1435,7 @@ private:
                      bool darkPreFilter = false, bool fullWetAtMax = false) noexcept
         {
             const float mix = juce::jlimit(0.0f, 1.0f, mix01);
-            if (mix < 0.002f || numSamples <= 0 || line[0].size() != static_cast<size_t>(kMaxSpringBuf))
+            if (mix < 0.002f || numSamples <= 0 || !ready.load(std::memory_order_acquire))
             {
                 const float prev = liveSpringEnv.load(std::memory_order_relaxed);
                 liveSpringEnv.store(prev * 0.85f, std::memory_order_relaxed);
@@ -1522,15 +1594,28 @@ private:
         std::atomic<float> liveEnvFol  { 0.0f };
         std::atomic<float> livePitchHz { 0.0f };
         std::array<std::atomic<float>, 10> liveCoilGlow {};
+        std::atomic<bool> ready { false };
+        juce::SpinLock initLock;
+
+        bool isReady() const noexcept { return ready.load(std::memory_order_acquire); }
 
         void prepare()
         {
-            if (ptBuf.size() != static_cast<size_t>(kMaxDelayBuf))
-                ptBuf.assign(static_cast<size_t>(kMaxDelayBuf), 0.0f);
-            reset();
+            if (ready.load(std::memory_order_acquire)) return;
+            const juce::SpinLock::ScopedLockType sl(initLock);
+            if (ready.load(std::memory_order_relaxed)) return;
+            ptBuf.assign(static_cast<size_t>(kMaxDelayBuf), 0.0f);
+            resetInternal();
+            ready.store(true, std::memory_order_release);
         }
 
         void reset() noexcept
+        {
+            if (!ready.load(std::memory_order_acquire)) return;
+            resetInternal();
+        }
+
+        void resetInternal() noexcept
         {
             if (!ptBuf.empty()) std::fill(ptBuf.begin(), ptBuf.end(), 0.0f);
             ptWrite = 0; ptTimeSmooth = 0.20f;
@@ -1560,7 +1645,7 @@ private:
                      float activeMidiHz) noexcept
         {
             if (numSamples <= 0) return;
-            const bool hasPtBuf = (ptBuf.size() == static_cast<size_t>(kMaxDelayBuf));
+            const bool hasPtBuf = ready.load(std::memory_order_acquire);
 
             const float safeSr = std::max(8000.0f, sr);
             const float invSr  = 1.0f / safeSr;
@@ -1902,21 +1987,31 @@ private:
         float tiltLpL = 0.0f, tiltLpR = 0.0f;
         std::array<float, 4> fdnLp { 0.0f, 0.0f, 0.0f, 0.0f };
         float dcXL = 0.0f, dcYL = 0.0f, dcXR = 0.0f, dcYR = 0.0f;
-        bool prepared = false;
+        std::atomic<bool> ready { false };
+        juce::SpinLock initLock;
+
+        bool isReady() const noexcept { return ready.load(std::memory_order_acquire); }
 
         void ensurePrepared()
         {
-            if (prepared) return;
+            if (ready.load(std::memory_order_acquire)) return;
+            const juce::SpinLock::ScopedLockType sl(initLock);
+            if (ready.load(std::memory_order_relaxed)) return;
             dlyL.assign(kDlySize, 0.0f);
             dlyR.assign(kDlySize, 0.0f);
             for (auto& b : fdn) b.assign(kFdnSize, 0.0f);
-            prepared = true;
-            reset();
+            resetInternal();
+            ready.store(true, std::memory_order_release);
         }
 
         void reset()
         {
-            if (!prepared) return;
+            if (!ready.load(std::memory_order_acquire)) return;
+            resetInternal();
+        }
+
+        void resetInternal()
+        {
             std::fill(dlyL.begin(), dlyL.end(), 0.0f);
             std::fill(dlyR.begin(), dlyR.end(), 0.0f);
             for (auto& b : fdn) std::fill(b.begin(), b.end(), 0.0f);
@@ -1933,7 +2028,7 @@ private:
                      float timeParam, float feedbackParam, float wetLevel,
                      float tiltParam) noexcept
         {
-            if (!prepared) return;
+            if (!ready.load(std::memory_order_acquire)) return;
             const float safeSr = std::max(8000.0f, sr);
             const float invSr = 1.0f / safeSr;
             const float wet = juce::jlimit(0.0f, 1.0f, wetLevel);
@@ -1952,6 +2047,7 @@ private:
             const float tiltAlpha = 1.0f - std::exp(-6.2831853f * 950.0f * invSr);
             const float lpCutoff = bbdMode ? 2900.0f : 7200.0f;
             const float lpA = 1.0f - std::exp(-6.2831853f * lpCutoff * invSr);
+            const float fdnDampA = 1.0f - std::exp(-6.2831853f * (bbdMode ? 2600.0f : 6400.0f) * invSr);
             const float hpA = std::exp(-6.2831853f * 65.0f * invSr);
             const float dcA = std::exp(-6.2831853f * 18.0f * invSr);
             const float smA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.018f * safeSr));
@@ -1960,6 +2056,7 @@ private:
             static constexpr float kFdnBaseSec[4] = { 0.0297f, 0.0371f, 0.0439f, 0.0531f };
             const float wowHz = bbdMode ? 0.85f : 0.42f;
             const float wowDepthSec = bbdMode ? 0.00055f : 0.00110f;
+            const auto& trig = FastTrigLUT::get();
 
             for (int i = 0; i < numSamples; ++i)
             {
@@ -1968,7 +2065,7 @@ private:
                 timeSmooth += smA * (tNorm - timeSmooth);
                 wowPhase += wowHz * invSr;
                 if (wowPhase >= 1.0f) wowPhase -= 1.0f;
-                const float wowSin = std::sin(6.2831853f * wowPhase);
+                const float wowSin = trig.sin01(wowPhase);
 
                 float wetL = 0.0f, wetR = 0.0f;
                 if (wet > 0.001f)
@@ -2006,7 +2103,7 @@ private:
                         // 112dB-STYLE MODULATED 4-LINE HADAMARD FDN REVERB (feedback -> infinite drone loop @ high FB!)
                         const float roomScale = 0.50f + timeSmooth * 1.15f;
                         const float fdnFb = 0.48f + fb * 0.485f; // up to 0.965 = lush frozen drone loop!
-                        const float dampA = 1.0f - std::exp(-6.2831853f * (bbdMode ? 2600.0f : 6400.0f) * invSr);
+                        const float dampA = fdnDampA;
                         float x[4];
                         for (int k = 0; k < 4; ++k)
                         {
@@ -2088,24 +2185,34 @@ private:
         float envIn = 0.0f, gateHoldSec = 0.0f, gateGain = 0.0f;
         std::array<float, 4> fdnLp { 0.0f, 0.0f, 0.0f, 0.0f };
         float dcXL = 0.0f, dcYL = 0.0f, dcXR = 0.0f, dcYR = 0.0f;
-        bool prepared = false;
+        std::atomic<bool> ready { false };
+        juce::SpinLock initLock;
         bool hasAudioA = false, hasAudioB = false;
+
+        bool isReady() const noexcept { return ready.load(std::memory_order_acquire); }
 
         void ensurePrepared()
         {
-            if (prepared) return;
+            if (ready.load(std::memory_order_acquire)) return;
+            const juce::SpinLock::ScopedLockType sl(initLock);
+            if (ready.load(std::memory_order_relaxed)) return;
             dlyL.assign(kDlySize, 0.0f);
             dlyR.assign(kDlySize, 0.0f);
             for (auto& b : fdn) b.assign(kFdnSize, 0.0f);
             reelAL.assign(kReelSize, 0.0f); reelAR.assign(kReelSize, 0.0f);
             reelBL.assign(kReelSize, 0.0f); reelBR.assign(kReelSize, 0.0f);
-            prepared = true;
-            reset();
+            resetInternal();
+            ready.store(true, std::memory_order_release);
         }
 
         void clearLoops() noexcept
         {
-            if (!prepared) return;
+            if (!ready.load(std::memory_order_acquire)) return;
+            clearLoopsInternal();
+        }
+
+        void clearLoopsInternal() noexcept
+        {
             std::fill(reelAL.begin(), reelAL.end(), 0.0f);
             std::fill(reelAR.begin(), reelAR.end(), 0.0f);
             std::fill(reelBL.begin(), reelBL.end(), 0.0f);
@@ -2116,11 +2223,16 @@ private:
 
         void reset() noexcept
         {
-            if (!prepared) return;
+            if (!ready.load(std::memory_order_acquire)) return;
+            resetInternal();
+        }
+
+        void resetInternal() noexcept
+        {
             std::fill(dlyL.begin(), dlyL.end(), 0.0f);
             std::fill(dlyR.begin(), dlyR.end(), 0.0f);
             for (auto& b : fdn) std::fill(b.begin(), b.end(), 0.0f);
-            clearLoops();
+            clearLoopsInternal();
             dlyWrite = 0;
             fdnWrite.fill(0);
             reelPosA = reelPosB = 0.0f;
@@ -2136,7 +2248,7 @@ private:
                      bool recA, bool recB, float loopALvl, float loopBLvl,
                      bool reverseLoop, float loopDrift01) noexcept
         {
-            if (!prepared) return;
+            if (!ready.load(std::memory_order_acquire)) return;
             const float safeSr = std::max(8000.0f, sr);
             const float invSr = 1.0f / safeSr;
             const float safeBpm = juce::jlimit(40.0f, 240.0f, bpm);
@@ -2186,6 +2298,8 @@ private:
             const float dcA = std::exp(-6.2831853f * 16.0f * invSr);
             const float envAtkA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.008f * safeSr));
             const float envRelA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.160f * safeSr));
+            const float gateAtkA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.00028f * safeSr)); // SR-invariant ~0.28ms gate open
+            const float gateRelA = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.0056f * safeSr));  // SR-invariant ~5.6ms gate close
 
             // 3. Dual-Reel Looper Length (4 beats capped to kReelSize) & Hoisted Block-Invariant Delay/FDN Tap Offsets!
             const int reelLen = juce::jlimit(4096, kReelSize - 8, static_cast<int>(beatSec * 2.0f * safeSr));
@@ -2215,6 +2329,14 @@ private:
             const bool anyLoop = (recA || hasAudioA || recB || hasAudioB);
             const float blissScale = 0.48f * diff;
 
+            float* __restrict dL = dlyL.data();
+            float* __restrict dR = dlyR.data();
+            float* __restrict f0 = fdn[0].data();
+            float* __restrict f1 = fdn[1].data();
+            float* __restrict f2 = fdn[2].data();
+            float* __restrict f3 = fdn[3].data();
+            float* fPtr[4] = { f0, f1, f2, f3 };
+
             for (int i = 0; i < numSamples; ++i)
             {
                 const float dryL = outL[i];
@@ -2228,14 +2350,14 @@ private:
                 {
                     const int r0L = (dlyWrite - dIntL) & kDlyMask;
                     const int r1L = (r0L - 1) & kDlyMask;
-                    const float tapL = dlyL[static_cast<size_t>(r0L)] + dFracL * (dlyL[static_cast<size_t>(r1L)] - dlyL[static_cast<size_t>(r0L)]);
+                    const float tapL = dL[r0L] + dFracL * (dL[r1L] - dL[r0L]);
                     const int r0R = (dlyWrite - dIntR) & kDlyMask;
                     const int r1R = (r0R - 1) & kDlyMask;
-                    const float tapR = dlyR[static_cast<size_t>(r0R)] + dFracR * (dlyR[static_cast<size_t>(r1R)] - dlyR[static_cast<size_t>(r0R)]);
+                    const float tapR = dR[r0R] + dFracR * (dR[r1R] - dR[r0R]);
                     ksLpL += ksDampA * (tapL - ksLpL);
                     ksLpR += ksDampA * (tapR - ksLpR);
-                    dlyL[static_cast<size_t>(dlyWrite)] = fastTanh(dryL + (ksLpL * keep + ksLpR * cross) * dlyFb);
-                    dlyR[static_cast<size_t>(dlyWrite)] = fastTanh(dryR + (ksLpR * keep + ksLpL * cross) * dlyFb);
+                    dL[dlyWrite] = fastTanh(dryL + (ksLpL * keep + ksLpR * cross) * dlyFb);
+                    dR[dlyWrite] = fastTanh(dryR + (ksLpR * keep + ksLpL * cross) * dlyFb);
                     dlyWrite = (dlyWrite + 1) & kDlyMask;
                     postDlyL += ksLpL * dlyWetScale;
                     postDlyR += ksLpR * dlyWetScale;
@@ -2250,8 +2372,8 @@ private:
                     {
                         const int r0 = (fdnWrite[static_cast<size_t>(k)] - fdnInt[k]) & kFdnMask;
                         const int r1 = (r0 - 1) & kFdnMask;
-                        const auto& b = fdn[static_cast<size_t>(k)];
-                        float sVal = b[static_cast<size_t>(r0)] + fdnFrac[k] * (b[static_cast<size_t>(r1)] - b[static_cast<size_t>(r0)]);
+                        const float* b = fPtr[k];
+                        float sVal = b[r0] + fdnFrac[k] * (b[r1] - b[r0]);
                         if (rMode == 1)
                             sVal = sVal * 0.74f + (sVal * sVal - 0.12f) * blissScale;
                         fdnLp[static_cast<size_t>(k)] += fdnDampA * (sVal - fdnLp[static_cast<size_t>(k)]);
@@ -2261,10 +2383,10 @@ private:
                     const float h1 = 0.5f * (x[0] - x[1] + x[2] - x[3]);
                     const float h2 = 0.5f * (x[0] + x[1] - x[2] - x[3]);
                     const float h3 = 0.5f * (x[0] - x[1] - x[2] + x[3]);
-                    fdn[0][static_cast<size_t>(fdnWrite[0])] = fastTanh(postDlyL * 0.62f + h0 * fdnFb);
-                    fdn[1][static_cast<size_t>(fdnWrite[1])] = fastTanh(postDlyR * 0.62f + h1 * fdnFb);
-                    fdn[2][static_cast<size_t>(fdnWrite[2])] = fastTanh(postDlyL * 0.62f + h2 * fdnFb);
-                    fdn[3][static_cast<size_t>(fdnWrite[3])] = fastTanh(postDlyR * 0.62f + h3 * fdnFb);
+                    f0[fdnWrite[0]] = fastTanh(postDlyL * 0.62f + h0 * fdnFb);
+                    f1[fdnWrite[1]] = fastTanh(postDlyR * 0.62f + h1 * fdnFb);
+                    f2[fdnWrite[2]] = fastTanh(postDlyL * 0.62f + h2 * fdnFb);
+                    f3[fdnWrite[3]] = fastTanh(postDlyR * 0.62f + h3 * fdnFb);
                     for (int k = 0; k < 4; ++k)
                         fdnWrite[static_cast<size_t>(k)] = (fdnWrite[static_cast<size_t>(k)] + 1) & kFdnMask;
 
@@ -2276,7 +2398,7 @@ private:
                         if (inMag > 0.015f) gateHoldSec = 0.04f + diff * 0.60f;
                         else gateHoldSec = std::max(0.0f, gateHoldSec - invSr);
                         const float tgtG = (gateHoldSec > 0.0f) ? 1.0f : 0.0f;
-                        gateGain += ((tgtG > gateGain) ? 0.08f : 0.004f) * (tgtG - gateGain);
+                        gateGain += ((tgtG > gateGain) ? gateAtkA : gateRelA) * (tgtG - gateGain);
                         rWet *= gateGain;
                     }
                     sumL += 0.58f * (x[0] + x[2]) * rWet;
@@ -2288,16 +2410,22 @@ private:
                 {
                     auto stepReel = [&](std::vector<float>& rL, std::vector<float>& rR, float& pos, bool rec, bool& hasA, float lvl) noexcept
                     {
+                        const float reelLenF = static_cast<float>(reelLen);
+                        if (pos >= reelLenF || pos < 0.0f)
+                        {
+                            pos = std::fmod(pos, reelLenF);
+                            if (pos < 0.0f) pos += reelLenF;
+                        }
                         const int idxL = juce::jlimit(0, reelLen - 1, static_cast<int>(pos));
-                        float posR = pos * driftStep;
-                        if (posR >= static_cast<float>(reelLen)) posR -= static_cast<float>(reelLen);
+                        float posR = std::fmod(pos * driftStep, reelLenF);
+                        if (posR < 0.0f) posR += reelLenF;
                         const int idxR = juce::jlimit(0, reelLen - 1, static_cast<int>(posR));
                         const float playL = hasA ? rL[static_cast<size_t>(idxL)] : 0.0f;
                         const float playR = hasA ? rR[static_cast<size_t>(idxR)] : 0.0f;
                         if (rec)
                         {
                             rL[static_cast<size_t>(idxL)] = fastTanh(playL * 0.88f + sumL);
-                            rR[static_cast<size_t>(idxL)] = fastTanh(playR * 0.88f + sumR);
+                            rR[static_cast<size_t>(idxR)] = fastTanh(playR * 0.88f + sumR);
                             hasA = true;
                         }
                         if (hasA && lvl > 0.002f)
@@ -2306,8 +2434,8 @@ private:
                             sumR += playR * lvl * 0.82f;
                         }
                         pos += reelDir;
-                        if (pos >= static_cast<float>(reelLen)) pos -= static_cast<float>(reelLen);
-                        else if (pos < 0.0f) pos += static_cast<float>(reelLen);
+                        if (pos >= reelLenF) pos -= reelLenF;
+                        else if (pos < 0.0f) pos += reelLenF;
                     };
                     stepReel(reelAL, reelAR, reelPosA, recA, hasAudioA, loopALvl);
                     stepReel(reelBL, reelBR, reelPosB, recB, hasAudioB, loopBLvl);
@@ -2340,25 +2468,34 @@ private:
         std::vector<float> buf;
         std::array<int, kVoices> wr {};
         std::array<float, kVoices> lp {};
-        bool prepared = false;
+        std::atomic<bool> ready { false };
+        juce::SpinLock initLock;
+
+        bool isReady() const noexcept { return ready.load(std::memory_order_acquire); }
 
         void ensurePrepared()
         {
-            if (prepared) return;
+            if (ready.load(std::memory_order_acquire)) return;
+            const juce::SpinLock::ScopedLockType sl(initLock);
+            if (ready.load(std::memory_order_relaxed)) return;
             buf.assign(static_cast<size_t>(kVoices * kLen), 0.0f);
-            prepared = true;
-            reset();
+            resetInternal();
+            ready.store(true, std::memory_order_release);
         }
         void reset() noexcept
         {
-            if (!prepared) return;
+            if (!ready.load(std::memory_order_acquire)) return;
+            resetInternal();
+        }
+        void resetInternal() noexcept
+        {
             std::fill(buf.begin(), buf.end(), 0.0f);
             wr.fill(0);
             lp.fill(0.0f);
         }
         inline void resetVoice(int vIdx) noexcept
         {
-            if (!prepared || vIdx < 0 || vIdx >= kVoices) return;
+            if (!ready.load(std::memory_order_acquire) || vIdx < 0 || vIdx >= kVoices) return;
             float* ptr = buf.data() + static_cast<size_t>(vIdx * kLen);
             std::fill(ptr, ptr + kLen, 0.0f);
             wr[static_cast<size_t>(vIdx)] = 0;
@@ -2366,7 +2503,7 @@ private:
         }
         inline float processSample(int vIdx, float x, float delaySamp, float fbSigned, float lpAlpha) noexcept
         {
-            if (!prepared || vIdx < 0 || vIdx >= kVoices) return x;
+            if (!ready.load(std::memory_order_acquire) || vIdx < 0 || vIdx >= kVoices) return x;
             float* ptr = buf.data() + static_cast<size_t>(vIdx * kLen);
             const int w = wr[static_cast<size_t>(vIdx)];
             const float d = juce::jlimit(2.0f, static_cast<float>(kLen - 4), delaySamp);
@@ -2717,8 +2854,16 @@ private:
             const float drv      = juce::jlimit(0.0f, 1.0f, ampDrive);
             const float drvGain  = 1.0f + drv * 2.20f;
             const float drvComp  = 1.0f / (1.0f + drv * 0.92f);
+            const float drvBias  = 0.03f * drv;
+            const float drvBiasTanh = (drv > 0.02f) ? std::tanh(drvBias) : 0.0f;
             const float bodyGain = juce::jlimit(0.0f, 1.0f, bodyMix) * 0.48f;
             const float comp     = juce::jlimit(0.0f, 1.0f, compAmt);
+            auto fastTanPi = [](float nf) noexcept -> float
+            {
+                const float x = juce::jlimit(0.0001f, 0.445f, nf) * 3.14159265f;
+                const float x2 = x * x;
+                return x * (15.0f - x2) / (15.0f - 6.0f * x2);
+            };
 
             float bodyEnergyAcc = 0.0f;
             for (int i = 0; i < numSamples; ++i)
@@ -2763,7 +2908,7 @@ private:
                     envFol += (det > envFol ? envAtkA : envRelA) * (det - envFol);
                     const float envNorm = juce::jlimit(0.0f, 1.0f, envFol * 3.8f);
                     const float fc = 200.0f * std::pow(16.0f, envNorm);
-                    const float g  = std::tan(3.14159265f * std::min(fc, sr * 0.42f) * invSr);
+                    const float g  = fastTanPi(std::min(fc, sr * 0.42f) * invSr);
                     const float k  = 0.40f;
                     const float a1 = 1.0f / (1.0f + g * (g + k));
                     const float a2 = g * a1, a3 = g * a2;
@@ -2795,11 +2940,10 @@ private:
                 // E. Optional Warm SVT Tube Preamp (100% BYPASSED when DRIVE <= 0.02 -> pure clean headroom!)
                 if (drv > 0.02f)
                 {
-                    const float bias = 0.03f * drv;
-                    const float dL = xL * drvGain + bias;
-                    const float dR = xR * drvGain + bias;
-                    xL = (std::tanh(dL) - std::tanh(bias)) * drvComp;
-                    xR = (std::tanh(dR) - std::tanh(bias)) * drvComp;
+                    const float dL = xL * drvGain + drvBias;
+                    const float dR = xR * drvGain + drvBias;
+                    xL = (std::tanh(dL) - drvBiasTanh) * drvComp;
+                    xR = (std::tanh(dR) - drvBiasTanh) * drvComp;
                 }
 
                 // F. Clean Studio 4x10 / B-15 Bass Cabinet Voicing (zero distortion!)
@@ -2834,6 +2978,7 @@ private:
 
     SlapStringBank     slapStrings;
     SlapMasterBus      slapMasterBus;
+    BrattyWindEngine   brattyWind;
     std::array<std::atomic<float>, 32> slapMeshY {};
     std::atomic<float> slapFretFlash  { 0.0f };
     std::atomic<float> slapBodyEnergy { 0.0f };
@@ -2841,6 +2986,7 @@ private:
     std::atomic<int>   slapLastArtic  { 0 };
     std::array<std::atomic<int>, 4>   slapStrFret { -1, -1, -1, -1 };
     std::array<std::atomic<float>, 4> slapStrAmp  { 0.0f, 0.0f, 0.0f, 0.0f };
+    std::atomic<int> pendingModelPrepare { -1 };
 };
 
 } // namespace larus

@@ -225,6 +225,7 @@ enum SynthModelId
     Model_Leviathan8,       // Modern 8-Voice Advanced Wavemorphing Synthesizer: Dual 8-Slot WaveScan Oscillators + Osc 3 + BitRedux + 8 Signature Mutant Processors (FM-Lin / WavStack 5-Copy / OSC Sync w/ Hann Window / PW-Orig / PW-Sqeez / PW-Warp / Harmonic / PhazDiff) + Ring Mod & Colored Noise + Dual Series/Parallel Filters (Filter 1: 8 Models incl. Compensated/Uncompensated Ladder, MS20 LP/HP, LPG, 8-Pole, Vowel Formant; Filter 2: SEM 12dB Continuous Morph LP-BP/Notch-HP) + Analog Feel & Warm Mode + 8-Encoder OLED Macro Strip + 4-Octave Expressive Ribbon Controller
     Model_OpBoxII,          // Modern 16-Voice Multi-Machine Digital FM Synthesizer: 4 Swappable SYN Machines (FM Tone 4-Op 8-Algo w/ Bipolar HARM & X/Y Mix, FM Drum w/ Pitch Sweep & Wavefolder, Wavetone Dual PD/Ring/Sync, Swarmer 1+6 Detuned Animated Super-Cluster) + 6 Filter Machines (Multi-Mode, Lowpass 4, Legacy LP/HP, Comb-, Comb+, Equalizer) + Base-Width Filter + Per-Voice Pre/Post Overdrive, Bit Reduction & SRR + 3 Assignable LFOs + Panoramic Chorus, Saturator Delay & Supervoid Reverb
     Model_Slap,             // Lowline (LL-4): Real-Time Physical Modeling Electric Bass Synthesizer (28-Mode Coupled FTM + Dual Pickups + 1980s Macro Fretboard CRT)
+    Model_Bratty,           // Bratty (BR-1): Modern Physical Modeling Brass & Woodwind Synthesizer (12 Acoustic Instruments: Trumpet, Flugelhorn, Trombone, French Horn, Tuba, Brass Section, Alto/Tenor Sax, Clarinet, Oboe, Flute, Piccolo + 3D OLED Display)
     Model_Count
 };
 
@@ -270,7 +271,8 @@ inline juce::StringArray getSynthModelNames()
         "Cosmograph",
         "Leviathan 8",
         "OpBox II",
-        "Lowline"
+        "Lowline",
+        "Bratty"
     };
 }
 

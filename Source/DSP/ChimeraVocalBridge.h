@@ -140,7 +140,14 @@ public:
             chimera_ffi_destroy(handle);
             handle = chimera_ffi_create(clampedSr);
             preparedSr = clampedSr;
-            applyLyricsLocked();
+            hasLastParams = false;
+            lastPitchBend = 1.0;
+            if (handle != nullptr)
+            {
+                applyLyricsLocked();
+                chimera_ffi_beat_set_preset(handle, beatPresetIdx.load(std::memory_order_relaxed), -1.0, -1.0);
+                chimera_ffi_beat_set_playing(handle, beatPlaying.load(std::memory_order_relaxed) ? 1 : 0);
+            }
         }
         else
         {
@@ -161,14 +168,23 @@ public:
         }
     }
 
+    bool isInitialized() const noexcept { return initialized.load(std::memory_order_acquire); }
+
     void reset()
     {
         if (!initialized.load(std::memory_order_acquire)) return;
         const juce::GenericScopedTryLock<juce::SpinLock> tl(handleLock);
         if (tl.isLocked() && handle != nullptr)
         {
+            pendingMidiHead.store(0, std::memory_order_relaxed);
+            pendingMidiTail.store(0, std::memory_order_relaxed);
+            pendingResetFlag.store(false, std::memory_order_relaxed);
             chimera_ffi_reset(handle);
             beatPlaying.store(false, std::memory_order_relaxed);
+        }
+        else
+        {
+            pendingResetFlag.store(true, std::memory_order_release);
         }
     }
 
@@ -176,7 +192,7 @@ public:
     {
         const juce::GenericScopedLock<juce::SpinLock> sl(handleLock);
         currentLyrics = utf8Text.trim().isNotEmpty() ? utf8Text.trim() : juce::String("merhaba larus la ah oh");
-        currentLang = juce::jlimit(0, 3, langId);
+        currentLang.store(juce::jlimit(0, 3, langId), std::memory_order_relaxed);
         if (handle != nullptr)
             applyLyricsLocked();
     }
@@ -187,10 +203,9 @@ public:
         return currentLyrics;
     }
 
-    int getLang() const
+    int getLang() const noexcept
     {
-        const juce::GenericScopedLock<juce::SpinLock> sl(handleLock);
-        return currentLang;
+        return currentLang.load(std::memory_order_relaxed);
     }
 
     void setCreatureIndex(int idx) noexcept { creatureIdx.store(juce::jlimit(0, 5, idx), std::memory_order_relaxed); }
@@ -219,12 +234,13 @@ public:
     {
         ensureInitialized();
         const juce::GenericScopedLock<juce::SpinLock> sl(handleLock);
-        beatPresetIdx = juce::jlimit(0, 6, presetIdx);
+        const int clamped = juce::jlimit(0, 6, presetIdx);
+        beatPresetIdx.store(clamped, std::memory_order_relaxed);
         if (handle != nullptr)
-            chimera_ffi_beat_set_preset(handle, beatPresetIdx, bpm, swing);
+            chimera_ffi_beat_set_preset(handle, clamped, bpm, swing);
     }
 
-    int getBeatPreset() const noexcept { return beatPresetIdx; }
+    int getBeatPreset() const noexcept { return beatPresetIdx.load(std::memory_order_relaxed); }
 
     void setBeatPlaying(bool playing)
     {
@@ -293,12 +309,17 @@ public:
     void noteOnRT(int midiNote, float velocity01, int channel) noexcept
     {
         if (!initialized.load(std::memory_order_acquire))
-            ensureInitialized();
+            return;
         const juce::GenericScopedTryLock<juce::SpinLock> tl(handleLock);
         if (tl.isLocked() && handle != nullptr)
         {
+            flushPendingEventsLocked();
             chimera_ffi_note_on(handle, midiNote, velocity01, channel);
             lipPublishCounter = 0;
+        }
+        else
+        {
+            enqueuePendingMidi(true, midiNote, velocity01, channel);
         }
     }
 
@@ -307,7 +328,14 @@ public:
         if (!initialized.load(std::memory_order_acquire)) return;
         const juce::GenericScopedTryLock<juce::SpinLock> tl(handleLock);
         if (tl.isLocked() && handle != nullptr)
+        {
+            flushPendingEventsLocked();
             chimera_ffi_note_off(handle, midiNote, channel);
+        }
+        else
+        {
+            enqueuePendingMidi(false, midiNote, 0.0f, channel);
+        }
     }
 
     int renderRT(float* outL, float* outR, int numSamples) noexcept
@@ -317,6 +345,7 @@ public:
         const juce::GenericScopedTryLock<juce::SpinLock> tl(handleLock);
         if (!tl.isLocked() || handle == nullptr)
             return 0;
+        flushPendingEventsLocked();
         const int active = chimera_ffi_render(handle, outL, outR, static_cast<size_t>(numSamples));
         // Publish lightweight lock-free lip state every ~3 audio blocks (~90-120 Hz) while active, or once on voice-sleep!
         if (active > 0)
@@ -351,12 +380,59 @@ private:
             chimera_ffi_set_lyrics(handle, reinterpret_cast<const uint8_t*>(utf8), len, currentLang);
     }
 
+    struct PendingMidiEv { bool isNoteOn = false; int note = 0; float vel = 0.0f; int ch = 1; };
+    static constexpr uint32_t kPendingMask = 63u;
+
+    void enqueuePendingMidi(bool isNoteOn, int note, float vel, int ch) noexcept
+    {
+        const uint32_t tail = pendingMidiTail.load(std::memory_order_relaxed);
+        const uint32_t next = (tail + 1u) & kPendingMask;
+        if (next == pendingMidiHead.load(std::memory_order_acquire))
+            return; // Full (63 queued events during single lock window)
+        pendingMidiRing[tail] = { isNoteOn, note, vel, ch };
+        pendingMidiTail.store(next, std::memory_order_release);
+    }
+
+    void flushPendingEventsLocked() noexcept
+    {
+        if (handle == nullptr) return;
+        if (pendingResetFlag.exchange(false, std::memory_order_acq_rel))
+        {
+            pendingMidiHead.store(pendingMidiTail.load(std::memory_order_acquire), std::memory_order_release);
+            chimera_ffi_reset(handle);
+            beatPlaying.store(false, std::memory_order_relaxed);
+            return;
+        }
+        uint32_t head = pendingMidiHead.load(std::memory_order_relaxed);
+        const uint32_t tail = pendingMidiTail.load(std::memory_order_acquire);
+        while (head != tail)
+        {
+            const auto& ev = pendingMidiRing[head];
+            if (ev.isNoteOn)
+            {
+                chimera_ffi_note_on(handle, ev.note, ev.vel, ev.ch);
+                lipPublishCounter = 0;
+            }
+            else
+            {
+                chimera_ffi_note_off(handle, ev.note, ev.ch);
+            }
+            head = (head + 1u) & kPendingMask;
+        }
+        pendingMidiHead.store(head, std::memory_order_release);
+    }
+
+    std::array<PendingMidiEv, 64> pendingMidiRing {};
+    std::atomic<uint32_t> pendingMidiHead { 0 };
+    std::atomic<uint32_t> pendingMidiTail { 0 };
+    std::atomic<bool>     pendingResetFlag { false };
+
     mutable juce::SpinLock handleLock;
     void* handle = nullptr;
     std::atomic<bool> initialized { false };
     std::atomic<int> creatureIdx { 0 };
     std::atomic<bool> beatPlaying { false };
-    int beatPresetIdx = 0;
+    std::atomic<int> beatPresetIdx { 0 };
     double preparedSr = 44100.0;
     juce::String currentLyrics = "merhaba larus, sesin harika geliyor";
 
@@ -367,7 +443,7 @@ private:
     std::atomic<int> lipReadIdx { 0 };
     uint32_t lipPublishCounter = 0;
     bool wasActiveOnLastBlock = false;
-    int currentLang = 0; // 0=TR, 1=EN, 2=ES, 3=FI
+    std::atomic<int> currentLang { 0 }; // 0=TR, 1=EN, 2=ES, 3=FI
 };
 
 } // namespace larus

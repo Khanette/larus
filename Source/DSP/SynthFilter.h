@@ -75,6 +75,9 @@ public:
         cachedCircuit = -1;
         cachedFormantFc = -1.0f;
         cachedFormantRes = -1.0f;
+        cachedFormantSr = -1.0f;
+        cachedCombSr = -1.0f;
+        cachedSmoothSr = -1.0f;
         for (int b = 0; b < 3; ++b)
             fIc1L[b] = fIc2L[b] = fIc1R[b] = fIc2R[b] = 0.0f;
     }
@@ -647,10 +650,15 @@ public:
 
         const float sr = std::max(8000.0f, sampleRate);
         const float targetFc = juce::jlimit(24.0f, sr * 0.44f, cutoffHz);
+        if (sr != cachedSmoothSr)
+        {
+            cachedSmoothSr = sr;
+            cachedSmoothAlpha = 1.0f - std::exp(-1.0f / std::max(1.0f, 0.00059f * sr));
+        }
         if (cutoffSmooth < 0.0f)
             cutoffSmooth = targetFc;
         else
-            cutoffSmooth += 0.038f * (targetFc - cutoffSmooth); // Click-free parameter smoothing
+            cutoffSmooth += cachedSmoothAlpha * (targetFc - cutoffSmooth); // SR-invariant click-free parameter smoothing
 
         const float fc  = cutoffSmooth;
         const float res = juce::jlimit(0.0f, 0.90f, resonance01);
@@ -833,9 +841,13 @@ private:
         float delR = combBufR[static_cast<size_t>(r0)] + dFrac * (combBufR[static_cast<size_t>(r1)] - combBufR[static_cast<size_t>(r0)]);
 
         // Warm SR-invariant 1-pole loop damping eliminates harsh high-frequency ringing across 44.1..192 kHz
-        const float combDampAlpha = 1.0f - std::exp(-6.2831853f * 5500.0f / sr);
-        combLpL += combDampAlpha * (delL - combLpL);
-        combLpR += combDampAlpha * (delR - combLpR);
+        if (sr != cachedCombSr)
+        {
+            cachedCombSr = sr;
+            cachedCombDampAlpha = 1.0f - std::exp(-6.2831853f * 5500.0f / sr);
+        }
+        combLpL += cachedCombDampAlpha * (delL - combLpL);
+        combLpR += cachedCombDampAlpha * (delR - combLpR);
 
         float fb = 0.14f + 0.72f * res;
         float yL = fastTanh((inL + fb * combLpL) * (1.0f - 0.30f * fb));
@@ -853,11 +865,11 @@ private:
     inline void processFormant(float inL, float inR, float& outL, float& outR,
                                float sr, float fc, float res) noexcept
     {
-        if (std::abs(fc - cachedFormantFc) > (1.0f + fc * 0.005f) || std::abs(res - cachedFormantRes) > 1e-3f || sr != cachedSr)
+        if (std::abs(fc - cachedFormantFc) > (1.0f + fc * 0.005f) || std::abs(res - cachedFormantRes) > 1e-3f || sr != cachedFormantSr)
         {
             cachedFormantFc = fc;
             cachedFormantRes = res;
-            cachedSr = sr;
+            cachedFormantSr = sr;
 
             float morph = juce::jlimit(0.0f, 1.0f, std::log2(std::max(20.0f, fc) / 20.0f) * 0.1f);
             static constexpr float f1s[5] = { 730.0f, 530.0f, 270.0f, 570.0f, 300.0f };
@@ -921,7 +933,9 @@ private:
     std::vector<float> combBufR;
     float combLpL = 0.0f, combLpR = 0.0f;
     int combWrite = 0;
-    float cachedFormantFc = -1.0f, cachedFormantRes = -1.0f;
+    float cachedCombSr = -1.0f, cachedCombDampAlpha = 0.54f;
+    float cachedSmoothSr = -1.0f, cachedSmoothAlpha = 0.038f;
+    float cachedFormantFc = -1.0f, cachedFormantRes = -1.0f, cachedFormantSr = -1.0f;
     float cachedFormantA1[3] {}, cachedFormantA2[3] {}, cachedFormantA3[3] {};
     float fIc1L[3] {}, fIc2L[3] {}, fIc1R[3] {}, fIc2R[3] {};
 };

@@ -112,14 +112,20 @@ public:
             const int cur = getPbRangeIndex();
             for (int i = 0; i < names.size(); ++i)
                 menu.addItem(i + 1, "Pitch Bend Range: " + names[i], true, i == cur);
+            juce::Component::SafePointer<HardwareWheelsPanel> safeThis(this);
             menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this),
-                [this](int chosen)
+                [safeThis](int chosen)
                 {
-                    if (chosen >= 1 && chosen <= 5 && apvts != nullptr)
+                    if (!safeThis) return;
+                    if (chosen >= 1 && chosen <= 5 && safeThis->apvts != nullptr)
                     {
-                        if (auto* p = apvts->getParameter(ParamID::pbRange))
+                        if (auto* p = safeThis->apvts->getParameter(ParamID::pbRange))
+                        {
+                            p->beginChangeGesture();
                             p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(chosen - 1)));
-                        repaint();
+                            p->endChangeGesture();
+                        }
+                        safeThis->repaint();
                     }
                 });
             return;
@@ -152,6 +158,12 @@ public:
             repaint();
         }
         activeWheel = -1;
+    }
+
+    ~HardwareWheelsPanel() override
+    {
+        if (activeWheel == 0)
+            engine.setUiPitchBend(0.0f);
     }
 
 private:
@@ -239,23 +251,37 @@ public:
             return;
         }
         mouseHoldActive = true;
+        auto nv = getNoteAndVelocityAtPosition(e.position);
+        lastMouseNote = nv.note;
         juce::MidiKeyboardComponent::mouseDown(e);
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        if (mouseHoldActive)
+        {
+            auto nv = getNoteAndVelocityAtPosition(e.position);
+            if (nv.note >= 0 && nv.note != lastMouseNote)
+            {
+                if (lastMouseNote >= 0)
+                    kbdState.noteOff(getMidiChannel(), lastMouseNote, 0.0f);
+                lastMouseNote = nv.note;
+            }
+        }
+        juce::MidiKeyboardComponent::mouseDrag(e);
     }
 
     void mouseUp(const juce::MouseEvent& e) override
     {
         juce::MidiKeyboardComponent::mouseUp(e);
-        if (mouseHoldActive && !e.mods.isAnyMouseButtonDown())
+        if (mouseHoldActive)
         {
             mouseHoldActive = false;
-            // Ensure no orphaned mouse-click key remains latched in MidiKeyboardState!
-            bool anyKeyDown = false;
-            for (int n = kLowestNote; n <= kHighestNote; ++n)
-                if (kbdState.isNoteOnForChannels(0xFFFF, n)) { anyKeyDown = true; break; }
-            if (anyKeyDown)
+            // Release ONLY the mouse-triggered note (NEVER kill held external MIDI / QWERTY notes!)
+            if (lastMouseNote >= 0 && !juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
             {
-                // Release mouse-channel notes cleanly if no physical mouse button is down
-                kbdState.allNotesOff(getMidiChannel());
+                kbdState.noteOff(getMidiChannel(), lastMouseNote, 0.0f);
+                lastMouseNote = -1;
                 repaint();
             }
         }
@@ -264,10 +290,14 @@ public:
     void mouseExit(const juce::MouseEvent& e) override
     {
         juce::MidiKeyboardComponent::mouseExit(e);
-        if (mouseHoldActive && !e.mods.isAnyMouseButtonDown())
+        if (mouseHoldActive && !juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
         {
             mouseHoldActive = false;
-            kbdState.allNotesOff(getMidiChannel());
+            if (lastMouseNote >= 0)
+            {
+                kbdState.noteOff(getMidiChannel(), lastMouseNote, 0.0f);
+                lastMouseNote = -1;
+            }
             repaint();
         }
     }
@@ -294,6 +324,7 @@ public:
 private:
     juce::MidiKeyboardState& kbdState;
     bool mouseHoldActive = false;
+    int  lastMouseNote = -1;
 
 public:
 

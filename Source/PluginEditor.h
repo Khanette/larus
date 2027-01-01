@@ -50,12 +50,24 @@ public:
         g.drawText(ready ? "DRAG WAV" : "NO WAV", inner, juce::Justification::centred);
     }
 
+    void mouseDown(const juce::MouseEvent&) override
+    {
+        dragStarted = false;
+    }
+
     void mouseDrag(const juce::MouseEvent& e) override
     {
         if (!dragStarted && wavFile.existsAsFile() && e.getDistanceFromDragStart() > 4)
         {
             dragStarted = true;
-            juce::DragAndDropContainer::performExternalDragDropOfFiles({ wavFile.getFullPathName() }, false);
+            juce::Component::SafePointer<WavDragPill> safeThis(this);
+            juce::DragAndDropContainer::performExternalDragDropOfFiles(
+                { wavFile.getFullPathName() }, false, this,
+                [safeThis]()
+                {
+                    if (safeThis)
+                        safeThis->dragStarted = false;
+                });
         }
     }
 

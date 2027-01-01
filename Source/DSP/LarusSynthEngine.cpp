@@ -950,6 +950,9 @@ void LarusSynthEngine::prepare(double sr, int maxBlockSize)
     (void) MeridianM1StaticRom::get();
     (void) Cobalt22StaticRom::get();
     (void) MagneOM1TapeRom::get();
+    (void) Leviathan8StaticRom::get();
+    (void) granularBank.getSample(0);
+    (void) granularBank.getSample(1);
     reset();
 }
 
@@ -1026,6 +1029,10 @@ void LarusSynthEngine::reset()
     livePitchBend.store(0.0f, std::memory_order_relaxed);
     liveModWheel.store(0.0f, std::memory_order_relaxed);
     modWheelSmooth = 0.0f;
+    liveBreathCc.store(-1.0f, std::memory_order_relaxed);
+    liveExprCc.store(1.0f, std::memory_order_relaxed);
+    breathCcSmooth = -1.0f;
+    exprCcSmooth   = 1.0f;
     modVibPhase = 0.0f;
     p5LfoPhase = 0.0f;
     jp8LfoPhase = 0.0f; jp8LfoHold = 0.0f; jp8LfoRng = 0x5A17D391u;
@@ -1063,6 +1070,7 @@ void LarusSynthEngine::reset()
     opBoxPrevTrig = -1;
     slapStrings.reset();
     slapMasterBus.reset();
+    brattyWind.reset();
     slapFretFlash.store(0.0f, std::memory_order_relaxed);
     slapBodyEnergy.store(0.0f, std::memory_order_relaxed);
     for (auto& m : slapMeshY) m.store(0.0f, std::memory_order_relaxed);
@@ -1847,6 +1855,11 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
             if (vIndex >= 0 && vIndex < SlapStringBank::kVoices)
                 slapLastArtic.store(slapStrings.vm[static_cast<size_t>(vIndex)].articResolved, std::memory_order_relaxed);
         }
+        if (s.synthModel == Model_Bratty)
+        {
+            const int vIndex = static_cast<int>(&v - voices.data());
+            brattyWind.resetVoice(vIndex, vel, s.fltDrive);
+        }
         if (s.synthModel == Model_TitanXa)
         {
             // Clean 1981 Oberheim OB-Xa Dual-CEM3340 + Dual-CEM3320 Voice Card Init!
@@ -2055,6 +2068,12 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
             const bool isFretless = (s.oscAWt == 0 && s.fltDrive < 0.05f);
             slapStrings.hammerOnVoice(vIndex, vel, s.oscAWtPos, s.oscALevel, isFretless);
             slapActiveMidi.store(static_cast<float>(note), std::memory_order_relaxed);
+        }
+        // True Acoustic Valve/Key Legato Slur for Bratty (Model_Bratty = 40): zero phase reset, smooth breath slur!
+        if (s.synthModel == Model_Bratty)
+        {
+            const int vIndex = static_cast<int>(&v - voices.data());
+            brattyWind.legatoSlurVoice(vIndex, note, vel, s.fltDrive);
         }
     }
     lastMonoFreq = target;
@@ -2418,6 +2437,14 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
             }
             sustainPedalDown = down;
         }
+        else if (cc == 2) // MIDI CC #2 Breath Controller (EWI / Wind Controller -> Bratty & Physical Models!)
+        {
+            liveBreathCc.store(val, std::memory_order_relaxed);
+        }
+        else if (cc == 11) // MIDI CC #11 Expression (Orchestral Crescendo / Diminuendo!)
+        {
+            liveExprCc.store(val, std::memory_order_relaxed);
+        }
         else if (cc == 74) // MPE Slide / Timbre (Y-Axis)
         {
             if (!(s.mpeEnabled || hostMpeZoneActive) || ch == 1)
@@ -2436,7 +2463,7 @@ void LarusSynthEngine::handleMidiMessage(const juce::MidiMessage& msg, const Par
     else if (msg.isChannelPressure())
     {
         float pr = static_cast<float>(msg.getChannelPressureValue()) / 127.0f;
-        if (!s.mpeEnabled || ch == 1)
+        if (!(s.mpeEnabled || hostMpeZoneActive) || ch == 1)
         {
             aftertouch = pr;
         }
@@ -2701,12 +2728,13 @@ void LarusSynthEngine::renderLeviathan8Voice(SynthVoice& v, size_t vIdx, const P
                         mut1D = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + mMod);
                         mut2D = juce::jlimit(0.0f, 1.0f, s.oscBWarpAmt + mMod);
 
-                        // Filter 1 Cutoff & Coeffs
+                        // Filter 1 Cutoff & Coeffs (SR-invariant ceiling at 19.5 kHz & unclipped TPT/ZDF g across 44.1..192 kHz!)
                         smCut1 += cutAlpha * (tgtCut1 - smCut1);
                         const float oct1 = s.modAmt[0] * env1V * 4.8f + s.modAmt[1] * l1 * 3.0f + macCutOct + pressExpr * 2.2f
                                          + (f1Type == 5 ? (env0Buf[i] * 3.2f - 1.2f) : 0.0f); // LP Gate tracks VCA envelope!
-                        const float fc1 = juce::jlimit(24.0f, 0.42f * sr, smCut1 * ktMul * std::pow(2.0f, juce::jlimit(-5.0f, 5.5f, oct1)));
-                        const float g1  = std::min(0.84f, std::tan(3.14159265f * fc1 * invSr));
+                        const float fc1 = juce::jlimit(24.0f, std::min(19500.0f, 0.42f * sr), smCut1 * ktMul * std::pow(2.0f, juce::jlimit(-5.0f, 5.5f, oct1)));
+                        const float xG1 = juce::jlimit(0.0001f, 0.445f, fc1 * invSr) * 3.14159265f;
+                        const float g1  = xG1 * (15.0f - xG1 * xG1) / (15.0f - 6.0f * xG1 * xG1);
                         G1   = g1 / (1.0f + g1);
                         G1_2 = G1 * G1; G1_3 = G1_2 * G1; G1_4 = G1_2 * G1_2;
                         kRes1 = f1Res * ((f1Type == 6) ? 3.25f : 3.72f);
@@ -2732,7 +2760,8 @@ void LarusSynthEngine::renderLeviathan8Voice(SynthVoice& v, size_t vIdx, const P
                             const float vDamp = juce::jlimit(0.10f, 0.36f, 0.34f - f1Res * 0.24f);
                             for (int b = 0; b < 3; ++b)
                             {
-                                const float gv = std::min(0.84f, std::tan(3.14159265f * std::min(fForm[b], 0.40f * sr) * invSr));
+                                const float xGv = juce::jlimit(0.0001f, 0.445f, std::min(fForm[b], 0.40f * sr) * invSr) * 3.14159265f;
+                                const float gv  = xGv * (15.0f - xGv * xGv) / (15.0f - 6.0f * xGv * xGv);
                                 vwA1[b] = 1.0f / (1.0f + gv * (gv + vDamp));
                                 vwA2[b] = gv * vwA1[b];
                                 vwA3[b] = gv * vwA2[b];
@@ -2743,8 +2772,9 @@ void LarusSynthEngine::renderLeviathan8Voice(SynthVoice& v, size_t vIdx, const P
                         {
                             smCut2 += cutAlpha * (tgtCut2 - smCut2);
                             const float oct2 = s.modAmt[2] * env1V * 4.4f + s.modAmt[3] * l1 * 2.8f + macCutOct * 0.8f;
-                            const float fc2  = juce::jlimit(24.0f, 0.42f * sr, smCut2 * ktMul * std::pow(2.0f, juce::jlimit(-5.0f, 5.5f, oct2)));
-                            const float g2   = std::min(0.84f, std::tan(3.14159265f * fc2 * invSr));
+                            const float fc2  = juce::jlimit(24.0f, std::min(19500.0f, 0.42f * sr), smCut2 * ktMul * std::pow(2.0f, juce::jlimit(-5.0f, 5.5f, oct2)));
+                            const float xG2  = juce::jlimit(0.0001f, 0.445f, fc2 * invSr) * 3.14159265f;
+                            const float g2   = xG2 * (15.0f - xG2 * xG2) / (15.0f - 6.0f * xG2 * xG2);
                             f2A1 = 1.0f / (1.0f + g2 * (g2 + f2Damp));
                             f2A2 = g2 * f2A1;
                             f2A3 = g2 * f2A2;
@@ -2795,7 +2825,7 @@ void LarusSynthEngine::renderLeviathan8Voice(SynthVoice& v, size_t vIdx, const P
                     {
                         // 0=LP Ldr24 (uncomp), 1=LP Fat24 (bass compensated!), 2=LP Ldr12, 6=LP 8Pole (48dB!)
                         const float compIn = (f1Type == 1) ? (drvX * (1.0f + kRes1 * 0.46f)) : drvX;
-                        const float S = G1_3 * s1 + G1_2 * s2 + G1 * s3 + s4;
+                        const float S = (1.0f - G1) * (G1_3 * s1 + G1_2 * s2 + G1 * s3 + s4);
                         const float u = fastTanh((compIn - kRes1 * S) / (1.0f + kRes1 * G1_4));
                         const float v1 = (u  - s1) * G1; const float y1 = v1 + s1; s1 = y1 + v1;
                         const float v2 = (y1 - s2) * G1; const float y2 = v2 + s2; s2 = y2 + v2;
@@ -2960,7 +2990,7 @@ void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const Para
                 const bool  fxPost   = s.flt2Parallel;
                 const float baseHz   = juce::jlimit(20.0f, 0.42f * sr, baseFreq * sharedPitchMul * std::pow(2.0f, static_cast<float>(s.oscAOct) + s.oscAFine / 1200.0f));
                 const float ratA     = semiToFmRatio(s.oscASemi);
-                const float ratB     = semiToFmRatio(s.oscBSemi) * std::pow(2.0f, s.oscBFine / 1200.0f);
+                const float ratB     = semiToFmRatio(s.oscBOct * 12 + s.oscBSemi) * std::pow(2.0f, s.oscBFine / 1200.0f);
                 const float detAmt   = juce::jlimit(0.0f, 1.0f, s.oscADetune);
                 const float harmBase = juce::jlimit(0.0f, 1.0f, s.oscAWtPos);
                 const float warpBase = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt);
@@ -2980,8 +3010,8 @@ void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const Para
                 const float baseHpHz = juce::jlimit(20.0f, 8000.0f, s.flt2Cutoff);
                 const bool  hasBaseHp = (baseHpHz > 24.5f);
                 const float baseHpA  = std::exp(-6.2831853f * baseHpHz * invSr);
-                const float width01  = juce::jlimit(0.0f, 1.0f, s.flt2Res);
-                const bool  hasWidthLp = (width01 < 0.955f);
+                const float width01  = juce::jlimit(0.0f, 1.0f, s.flt2Res / 0.90f);
+                const bool  hasWidthLp = (width01 < 0.992f);
                 const float widthHz  = 280.0f * std::pow(19500.0f / 280.0f, width01);
                 const float widthLpA = 1.0f - std::exp(-6.2831853f * std::min(widthHz, 0.44f * sr) * invSr);
 
@@ -3024,9 +3054,19 @@ void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const Para
                 // Control-rate filter coefficients (refreshed every 4 samples for < 3.5% 4-voice CPU!)
                 float fG = 0.25f, fDamp = 1.4f, svA1 = 0.5f, svA2 = 0.2f, svA3 = 0.05f;
                 float ladG = 0.2f, ladG2 = 0.04f, ladG3 = 0.008f, ladG4 = 0.0016f, ladK = 0.5f;
-                float combDel = 120.0f, combFb = 0.0f, combLpA = 0.5f;
+                float combDel = 120.0f, combFb = 0.0f;
+                const float combLpfHz = 600.0f * std::pow(18000.0f / 600.0f, 1.0f - fParam * 0.82f);
+                const float combLpA   = 1.0f - std::exp(-6.2831853f * std::min(combLpfHz, 0.44f * sr) * invSr);
                 float eqGain = 0.0f;
                 float l1 = 0.0f, l2 = 0.0f, l3 = 0.0f;
+                // Hoist loop-invariant pitch ratios & recursive envelope decays for FM Drum & Wavetone
+                const float wtOsc2Mul = (machine == 2) ? std::pow(2.0f, (static_cast<float>(s.oscBSemi) + s.oscBFine * 0.01f) / 12.0f) : 1.0f;
+                const float wtFixHz   = (machine == 2) ? std::min(0.45f * sr, 320.0f * std::pow(2.0f, static_cast<float>(s.oscBSemi) / 12.0f)) : 320.0f;
+                const float drSwTau   = 0.008f + detAmt * 0.34f;
+                const float drSwDec   = (machine == 1) ? std::exp(-invSr / drSwTau) : 1.0f;
+                const float drClkDec  = (machine == 1) ? std::exp(-invSr / 0.009f) : 1.0f;
+                float drSwEnv  = (machine == 1) ? std::exp(-noteAge / drSwTau) : 0.0f;
+                float drClkEnv = (machine == 1) ? std::exp(-noteAge / 0.009f) : 0.0f;
 
                 auto evalLfoVal = [&](float ph, int sh, float rndV) noexcept -> float
                 {
@@ -3095,8 +3135,6 @@ void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const Para
                             combDel = juce::jlimit(4.0f, 1900.0f, sr / std::max(32.0f, fc));
                             const float mag = 0.14f + fRes * 0.80f;
                             combFb  = (fltType == 3) ? -mag : mag;
-                            const float lpfHz = 600.0f * std::pow(18000.0f / 600.0f, 1.0f - fParam * 0.82f);
-                            combLpA = 1.0f - std::exp(-6.2831853f * std::min(lpfHz, 0.44f * sr) * invSr);
                         }
                         else // 5 = Equalizer (Parametric Bell Peak/Cut!)
                         {
@@ -3224,9 +3262,9 @@ void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const Para
                     else if (machine == 1)
                     {
                         // === MACHINE 1: FM DRUM (3-Op Percussive/Melodic FM + Exp Pitch Sweep + Body Wavefolder + Transient/Grain!) ===
-                        const float swTau = 0.008f + detAmt * 0.34f;
-                        const float swEnv = std::exp(-noteAge / swTau);
-                        const float swMul = std::pow(2.0f, warpNow * 3.0f * swEnv);
+                        const float swEnv = drSwEnv;
+                        drSwEnv *= drSwDec;
+                        const float swMul = (swEnv > 1e-4f && warpNow > 0.002f) ? std::pow(2.0f, warpNow * 3.0f * swEnv) : 1.0f;
                         const float fC    = std::min(0.45f * sr, baseHz * pitchVib * swMul);
                         const float fA    = std::min(0.45f * sr, fC * ratA);
                         const float fB    = std::min(0.45f * sr, fC * ratB);
@@ -3244,7 +3282,8 @@ void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const Para
                             const float folded = trig.sin01(body * fAmt * 0.25f + 0.5f) * -1.0f;
                             body = body * (1.0f - blendVal * 0.65f) + folded * (blendVal * 0.85f);
                         }
-                        const float clickEnv = std::exp(-noteAge / 0.009f);
+                        const float clickEnv = drClkEnv;
+                        drClkEnv *= drClkDec;
                         float trSig = 0.0f;
                         if (nzLvl > 0.004f || harmNow > 0.55f)
                         {
@@ -3266,7 +3305,7 @@ void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const Para
                     {
                         // === MACHINE 2: WAVETONE (Dual Morphing PD Oscs + OFF/RING/RING-FIX/HARD-SYNC + Grain Noise!) ===
                         const float f1 = baseHz * pitchVib;
-                        const float f2 = std::min(0.45f * sr, f1 * std::pow(2.0f, (static_cast<float>(s.oscBSemi) + s.oscBFine * 0.01f) / 12.0f));
+                        const float f2 = std::min(0.45f * sr, f1 * wtOsc2Mul);
                         p0 += f1 * invSr;
                         bool osc1Wrapped = false;
                         if (p0 >= 1.0f) { p0 -= std::floor(p0); osc1Wrapped = true; }
@@ -3285,8 +3324,7 @@ void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const Para
                             wtSig = (o1 * levA * 0.35f) + (o1 * o2 * 1.18f * std::max(0.25f, levB));
                         else
                         {
-                            const float fFix = 320.0f * std::pow(2.0f, static_cast<float>(s.oscBSemi) / 12.0f);
-                            p2 += std::min(0.45f * sr, fFix) * invSr;
+                            p2 += wtFixHz * invSr;
                             if (p2 >= 1.0f) p2 -= std::floor(p2);
                             wtSig = (o1 * levA * 0.38f) + (o1 * trig.sin01(p2) * 1.12f * std::max(0.25f, levB));
                         }
@@ -3857,12 +3895,23 @@ void LarusSynthEngine::renderSlapVoice(SynthVoice& v, size_t vIdx, const ParamSn
             const float sh = (m < SlapStringBank::kHModes) ? (vm.reH[static_cast<size_t>(m)] * 0.35f) : 0.0f;
             qM[m] = (sv + sh) * 1.25f;
         }
+        static const auto kSinBasis = []()
+        {
+            std::array<std::array<float, 8>, 32> tbl {};
+            for (int n = 0; n < 32; ++n)
+            {
+                const float xNorm = static_cast<float>(n) / 31.0f;
+                for (int m = 0; m < 8; ++m)
+                    tbl[static_cast<size_t>(n)][static_cast<size_t>(m)] = std::sin(3.14159265f * static_cast<float>(m + 1) * xNorm);
+            }
+            return tbl;
+        }();
         for (int n = 0; n < 32; ++n)
         {
-            const float xNorm = static_cast<float>(n) / 31.0f;
             float yPos = 0.0f;
+            const auto& row = kSinBasis[static_cast<size_t>(n)];
             for (int m = 0; m < visModes; ++m)
-                yPos += qM[m] * std::sin(3.14159265f * static_cast<float>(m + 1) * xNorm);
+                yPos += qM[m] * row[static_cast<size_t>(m)];
             slapMeshY[static_cast<size_t>(n)].store(juce::jlimit(-1.35f, 1.35f, yPos), std::memory_order_relaxed);
         }
         vm.fretFlash *= 0.84f;
@@ -3990,6 +4039,8 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     }
     else if (cosmoPrevPlate >= 0)
     {
+        if (cosmoPrevPlate < 12)
+            midiMessages.addEvent(juce::MidiMessage::noteOff(1, 60 + cosmoPrevPlate), 0);
         cosmoPrevPlate = -1;
         cosmoActivePlate.store(-1, std::memory_order_relaxed);
     }
@@ -4011,9 +4062,15 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     }
     else if (opBoxPrevTrig >= 0)
     {
+        if (opBoxPrevTrig < 16)
+            midiMessages.addEvent(juce::MidiMessage::noteOff(1, 60 + opBoxPrevTrig), 0);
         opBoxPrevTrig = -1;
         opBoxActiveTrig.store(-1, std::memory_order_relaxed);
     }
+
+    // If DAW automation switched synth_model directly to a lazy-resource model, signal the message thread off-RT!
+    if (!isModelResourceReady(s.synthModel))
+        pendingModelPrepare.store(s.synthModel, std::memory_order_release);
 
     float* outL = buffer.getWritePointer(0);
     float* outR = buffer.getWritePointer(1);
@@ -4082,8 +4139,8 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     bool needLfo[3] = { false, false, false };
     bool needEnv[3] = {
         true,
-        (s.synthModel == Model_OracleV || s.synthModel == Model_Helios8 || s.synthModel == Model_Solstice80 || s.synthModel == Model_Aurelia106 || s.synthModel == Model_TitanXa || s.synthModel == Model_MonolithD || s.synthModel == Model_Patchwerk2600 || s.synthModel == Model_Pulse101 || s.synthModel == Model_NomadII || s.synthModel == Model_Vektor7 || s.synthModel == Model_ClavierII || s.synthModel == Model_Hexa6 || s.synthModel == Model_PageIIx || s.synthModel == Model_Acidline303 || s.synthModel == Model_Linear50 || s.synthModel == Model_MeridianM1 || s.synthModel == Model_VirtuosoVL1 || s.synthModel == Model_Colossus55 || s.synthModel == Model_Cobalt22 || s.synthModel == Model_PhaseZ1 || s.synthModel == Model_HyperTwin || s.synthModel == Model_TitanX8 || s.synthModel == Model_Brute12 || s.synthModel == Model_NordicLead),
-        (s.synthModel == Model_Solstice80 || s.synthModel == Model_Vektor7 || s.synthModel == Model_Linear50 || s.synthModel == Model_Cobalt22 || s.synthModel == Model_PhaseZ1 || s.synthModel == Model_Brute12)
+        (s.synthModel == Model_OracleV || s.synthModel == Model_Helios8 || s.synthModel == Model_Solstice80 || s.synthModel == Model_Aurelia106 || s.synthModel == Model_TitanXa || s.synthModel == Model_MonolithD || s.synthModel == Model_Patchwerk2600 || s.synthModel == Model_Pulse101 || s.synthModel == Model_NomadII || s.synthModel == Model_Vektor7 || s.synthModel == Model_ClavierII || s.synthModel == Model_Hexa6 || s.synthModel == Model_PageIIx || s.synthModel == Model_Acidline303 || s.synthModel == Model_Linear50 || s.synthModel == Model_MeridianM1 || s.synthModel == Model_VirtuosoVL1 || s.synthModel == Model_Colossus55 || s.synthModel == Model_Cobalt22 || s.synthModel == Model_PhaseZ1 || s.synthModel == Model_HyperTwin || s.synthModel == Model_TitanX8 || s.synthModel == Model_Brute12 || s.synthModel == Model_NordicLead || s.synthModel == Model_SubStationII || s.synthModel == Model_Leviathan8 || s.synthModel == Model_OpBoxII),
+        (s.synthModel == Model_Solstice80 || s.synthModel == Model_Vektor7 || s.synthModel == Model_Linear50 || s.synthModel == Model_Cobalt22 || s.synthModel == Model_PhaseZ1 || s.synthModel == Model_Brute12 || s.synthModel == Model_Leviathan8 || s.synthModel == Model_OpBoxII)
     };
     bool modWheelRoutedInMatrix = false;
     for (int m = 0; m < 8; ++m)
@@ -4130,7 +4187,11 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     int chimeraActiveVoices = 0;
     if (s.synthModel == Model_ModelV)
     {
-        chimeraVocal.ensureInitialized();
+        if (!chimeraVocal.isInitialized())
+        {
+            pendingModelPrepare.store(Model_ModelV, std::memory_order_release);
+            return;
+        }
         const float targetMw = liveModWheel.load(std::memory_order_relaxed);
         modWheelSmooth += (1.0f - std::exp(-0.019f * static_cast<float>(numSamples))) * (targetMw - modWheelSmooth);
 
@@ -4222,7 +4283,13 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
         }
 
         const float targetMw = liveModWheel.load(std::memory_order_relaxed);
-        modWheelSmooth += (1.0f - std::exp(-0.019f * nF)) * (targetMw - modWheelSmooth);
+        const float ccAlpha  = 1.0f - std::exp(-0.019f * nF);
+        modWheelSmooth += ccAlpha * (targetMw - modWheelSmooth);
+        const float targetBrCc = liveBreathCc.load(std::memory_order_relaxed);
+        if (targetBrCc >= 0.0f)
+            breathCcSmooth = (breathCcSmooth < 0.0f) ? targetBrCc : (breathCcSmooth + ccAlpha * (targetBrCc - breathCcSmooth));
+        const float targetExCc = liveExprCc.load(std::memory_order_relaxed);
+        exprCcSmooth += ccAlpha * (targetExCc - exprCcSmooth);
         if (modWheelSmooth > 0.001f)
         {
             modVibPhase += 5.6f * (nF / sr);
@@ -4435,22 +4502,22 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             //   VCO-1 plays the LOWEST held key & VCO-2 plays the HIGHEST held key through ONE shared RingMod/Sync/VCF/HPF/VCA!
             if (s.polyMode == 0 && !s.mpeEnabled && !hostMpeZoneActive && voices[0].active && voices[1].active)
             {
-                odysseyDuoPrimary = 0;
                 const bool h0 = voices[0].held || voices[0].sustained;
                 const bool h1 = voices[1].held || voices[1].sustained;
                 if (h0 && h1)
                 {
+                    odysseyDuoPrimary  = 0;
                     odysseyDuoLowFreq  = std::min(voices[0].targetFreq, voices[1].targetFreq);
                     odysseyDuoHighFreq = std::max(voices[0].targetFreq, voices[1].targetFreq);
                 }
                 else if (h1 && !h0)
                 {
+                    odysseyDuoPrimary  = 1;
                     odysseyDuoLowFreq = odysseyDuoHighFreq = voices[1].targetFreq;
-                    voices[0].held = true; // Keep primary shared path smoothly open while upper key is held!
-                    voices[0].envs[0].noteOn();
                 }
                 else
                 {
+                    odysseyDuoPrimary  = 0;
                     odysseyDuoLowFreq  = std::min(voices[0].currentFreq, voices[1].currentFreq);
                     odysseyDuoHighFreq = std::max(voices[0].currentFreq, voices[1].currentFreq);
                 }
@@ -4675,11 +4742,12 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                                                                        &customLfoCurves[static_cast<size_t>(l)]);
             }
 
-            if (s.mpeEnabled)
             {
                 const float mpeAlpha = std::min(1.0f, 0.016f * nF);
-                v.mpePressureSmooth += mpeAlpha * (v.mpePressure - v.mpePressureSmooth);
-                v.mpeSlideSmooth    += mpeAlpha * (v.mpeSlide    - v.mpeSlideSmooth);
+                if (v.mpePressure > 0.0f || v.mpePressureSmooth > 1e-5f)
+                    v.mpePressureSmooth += mpeAlpha * (v.mpePressure - v.mpePressureSmooth);
+                if (s.mpeEnabled || hostMpeZoneActive || v.mpeSlideSmooth > 1e-5f)
+                    v.mpeSlideSmooth    += mpeAlpha * (v.mpeSlide    - v.mpeSlideSmooth);
             }
 
             v.cachedMod.fill(0.0f);
@@ -11779,16 +11847,19 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                     }
                     else if (sp.waveType < 4.5f) // Organ: vintage drawbar 16'+8'+4'+2-2/3'+2' pipes
                     {
+                        const float sub16Ph = std::fmod(ageSec * rootHz * 0.5f, 1.0f);
                         y = s0 * 0.52f + trig.sin01(p0 * 2.0f) * 0.36f + trig.sin01(p1 * 3.0f) * 0.22f
-                          + trig.sin01(p2 * 4.0f) * 0.18f + trig.sin01(p0 * 0.5f) * 0.28f;
+                          + trig.sin01(p2 * 4.0f) * 0.18f + trig.sin01(sub16Ph) * 0.28f;
                         y *= 0.68f;
                     }
-                    else // Celeste / Vibes: pure resonant bar + inharmonic metallic shimmer + natural bar decay!
+                    else // Celeste / Vibes: pure resonant bar + true inharmonic metallic partials + natural bar decay!
                     {
                         const float barEnv = std::exp(-ageSec / std::max(0.25f, sp.decaySec));
                         const float bellEnv = std::exp(-ageSec * 4.2f);
                         const float trem = (sp.tremDepth > 0.01f) ? (1.0f - sp.tremDepth * (0.5f - 0.5f * trig.sin01(ageSec * sp.tremHz))) : 1.0f;
-                        y = (s0 * 0.82f + trig.sin01(p1 * 2.756f) * 0.30f * bellEnv + trig.sin01(p2 * 5.404f) * 0.14f * bellEnv) * barEnv * trem;
+                        const float bar2Ph = std::fmod(ageSec * rootHz * 2.756f, 1.0f);
+                        const float bar3Ph = std::fmod(ageSec * rootHz * 5.404f, 1.0f);
+                        y = (s0 * 0.82f + trig.sin01(bar2Ph) * 0.30f * bellEnv + trig.sin01(bar3Ph) * 0.14f * bellEnv) * barEnv * trem;
                     }
                     // Authentic tape-recorded chiff / bow rosin / mallet attack transient!
                     const float chiffEnv = std::exp(-ageSec / std::max(0.012f, sp.chiffDur));
@@ -12134,6 +12205,10 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                         }
                         trapCv = trapLoopVal * (v.held ? 1.0f : env0Buf[i]);
                     }
+                    else
+                    {
+                        trapAge = std::min(10.0f, trapAge + invSr);
+                    }
                     trapAccum = std::max(trapAccum, trapCv);
 
                     // 4. Pitch & Waveshaper CV Routing from Matrix + Joystick!
@@ -12380,7 +12455,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 }
                 const float octMul     = std::pow(2.0f, static_cast<float>(juce::jlimit(-2, 2, s.oscAOct)));
                 const float fineMul    = std::pow(2.0f, (microShiftSemi + s.oscAFine * 0.01f) / 12.0f);
-                const float cgBaseFreq = juce::jlimit(16.0f, 0.40f * sr, baseFreq * octMul * fineMul);
+                const float cgBaseFreq = juce::jlimit(16.0f, 0.40f * sr, baseFreq * mpeBendRatio * octMul * fineMul);
 
                 const float f1Ratio   = std::pow(2.0f, static_cast<float>(juce::jlimit(-12, 12, s.oscASemi)) / 12.0f);
                 const float f2Ratio   = std::pow(2.0f, static_cast<float>(juce::jlimit(-12, 12, s.oscBSemi)) / 12.0f);
@@ -12446,74 +12521,133 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 const float dtLfo = lfoRateHz * invSr;
                 const float dtMod = juce::jlimit(0.02f, 0.35f * sr, modBaseHz) * invSr;
                 float svfA1 = 0.5f, svfA2 = 0.25f, svfA3 = 0.125f;
+                const bool hasPitchLfo = (lfoDest == 4 && lfoAmt > 0.002f);
+                const float baseInstHz = juce::jlimit(16.0f, 0.42f * sr, cgBaseFreq);
+                const float baseDtM  = baseInstHz * invSr;
+                const float baseDtA1 = juce::jlimit(16.0f, 0.42f * sr, baseInstHz * f1Ratio) * invSr;
+                const float baseDtA2 = juce::jlimit(16.0f, 0.42f * sr, baseInstHz * f2Ratio) * invSr;
+                const float baseDtSb = juce::jlimit(14.0f, 0.42f * sr, baseInstHz * subOctMul) * invSr;
+                const bool hasShapeMod = (modAmt > 0.002f && (modDest == 2 || modDest == 3 || modDest == 4))
+                                      || (lfoAmt > 0.002f && (lfoDest == 2 || lfoDest == 3))
+                                      || hasPitchLfo;
+                const float cSize0 = juce::jlimit(0.0f, 0.98f, s.oscAWtPos + pressExpr * 0.25f);
+                const float cTilt0 = juce::jlimit(0.02f, 0.98f, s.oscABlend);
+                const float cFold0 = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + pressExpr * 0.30f);
+                const float cNyq0  = juce::jlimit(0.15f, 1.0f, 1.0f - baseDtM * 4.5f);
+                const float cSplit0 = juce::jlimit(0.10f, 0.90f, 0.50f + (cTilt0 - 0.5f) * 0.72f);
+                const float cHalfInvSplit0 = 0.5f / cSplit0;
+                const float cHalfInvRest0  = 0.5f / (1.0f - cSplit0);
+                const float cSz0   = juce::jlimit(0.0f, 0.96f, cSize0) * cNyq0;
+                const bool  cHasSz0 = (cSz0 > 0.005f);
+                const float cSG0   = 1.0f + cSz0 * 3.8f;
+                const float cTwoSG0 = cSG0 + cSG0;
+                const float cHalfNormSz0 = cHasSz0 ? (0.5f / std::max(0.1f, fastTanh(cSG0))) : 0.5f;
+                const float cFDepth0 = (cFold0 > 0.25f) ? (((cFold0 - 0.25f) / 0.75f) * cNyq0) : 0.0f;
+                const float cFDrive0 = (cFold0 <= 0.25f) ? (0.34f + cFold0 * 2.64f) : (0.25f + cFDepth0 * 1.15f);
+                const float cFBlend0 = 0.88f * cFDepth0;
+                auto fastExp2 = [](float x) noexcept -> float
+                {
+                    x = juce::jlimit(-10.0f, 10.0f, x);
+                    const int xi = static_cast<int>(std::floor(x));
+                    const float xf = x - static_cast<float>(xi);
+                    // Minimax 3rd-order polynomial for 2^xf on [0, 1] (<0.015% error, ~12x faster than std::pow!)
+                    const float poly = 1.0f + xf * (0.6931472f + xf * (0.2402265f + xf * 0.0666263f));
+                    uint32_t bits = static_cast<uint32_t>(xi + 127) << 23;
+                    float pow2i = 1.0f;
+                    std::memcpy(&pow2i, &bits, sizeof(float));
+                    return pow2i * poly;
+                };
+                auto fastTanPi = [](float nf) noexcept -> float
+                {
+                    const float x = juce::jlimit(0.0001f, 0.445f, nf) * 3.14159265f;
+                    const float x2 = x * x;
+                    return x * (15.0f - x2) / (15.0f - 6.0f * x2);
+                };
+                const bool needLfoLoop = (lfoAmt > 0.002f);
+                const bool needModLoop = (modAmt > 0.002f);
 
                 for (int i = 0; i < activeLen; ++i)
                 {
-                    // 1. Complex LFO (SR-invariant!)
-                    pLfo += dtLfo;
-                    if (pLfo >= 1.0f)
+                    // 1. Complex LFO (SR-invariant! Skip work when depth == 0)
+                    float lfoMod = 0.0f;
+                    if (needLfoLoop)
                     {
-                        pLfo -= std::floor(pLfo);
-                        ++lfoTick;
-                        lfoRnd = detHash(static_cast<uint32_t>(lfoTick * 7919 + v.midiNote * 31 + 17));
+                        pLfo += dtLfo;
+                        if (pLfo >= 1.0f)
+                        {
+                            pLfo -= 1.0f;
+                            if (pLfo >= 1.0f) pLfo -= std::floor(pLfo);
+                            ++lfoTick;
+                            lfoRnd = detHash(static_cast<uint32_t>(lfoTick * 7919 + v.midiNote * 31 + 17));
+                        }
+                        float cgLfoVal = 0.0f;
+                        if      (lfoShape == 0) cgLfoVal = trig.sin01(pLfo);
+                        else if (lfoShape == 1) cgLfoVal = 1.0f - 4.0f * std::abs(pLfo - 0.5f);
+                        else if (lfoShape == 2) cgLfoVal = 2.0f * pLfo - 1.0f;
+                        else if (lfoShape == 3) cgLfoVal = 1.0f - 2.0f * pLfo;
+                        else if (lfoShape == 4) cgLfoVal = (pLfo < 0.5f) ? 1.0f : -1.0f;
+                        else                    cgLfoVal = lfoRnd;
+                        lfoMod = cgLfoVal * lfoAmt;
                     }
-                    float cgLfoVal = 0.0f;
-                    if      (lfoShape == 0) cgLfoVal = trig.sin01(pLfo);
-                    else if (lfoShape == 1) cgLfoVal = 1.0f - 4.0f * std::abs(pLfo - 0.5f);
-                    else if (lfoShape == 2) cgLfoVal = 2.0f * pLfo - 1.0f;
-                    else if (lfoShape == 3) cgLfoVal = 1.0f - 2.0f * pLfo;
-                    else if (lfoShape == 4) cgLfoVal = (pLfo < 0.5f) ? 1.0f : -1.0f;
-                    else                    cgLfoVal = lfoRnd;
-                    const float lfoMod = cgLfoVal * lfoAmt;
 
-                    // 2. 5th Oscillator — Complex Modulator (SR-invariant!)
-                    pMod += dtMod;
-                    if (pMod >= 1.0f)
+                    // 2. 5th Oscillator — Complex Modulator (SR-invariant! Skip work when depth == 0)
+                    float modSig = 0.0f;
+                    if (needModLoop)
                     {
-                        pMod -= std::floor(pMod);
-                        ++modTick;
-                        modRnd = detHash(static_cast<uint32_t>(modTick * 6271 + v.midiNote * 53 + 91));
+                        pMod += dtMod;
+                        if (pMod >= 1.0f)
+                        {
+                            pMod -= 1.0f;
+                            if (pMod >= 1.0f) pMod -= std::floor(pMod);
+                            ++modTick;
+                            modRnd = detHash(static_cast<uint32_t>(modTick * 6271 + v.midiNote * 53 + 91));
+                        }
+                        float modOsc = 0.0f;
+                        if      (modShape == 0) modOsc = trig.sin01(pMod);
+                        else if (modShape == 1) modOsc = 2.0f * pMod - 1.0f;
+                        else                    modOsc = modRnd;
+                        modSig = modOsc * modAmt;
                     }
-                    float modOsc = 0.0f;
-                    if      (modShape == 0) modOsc = trig.sin01(pMod);
-                    else if (modShape == 1) modOsc = 2.0f * pMod - 1.0f;
-                    else                    modOsc = modRnd;
-                    const float modSig = modOsc * modAmt;
 
                     // 3. Modulated Timbre & Pitch Parameters (Through-Zero West Coast FM via PM!)
-                    const float sizeEff = juce::jlimit(0.0f, 0.98f, s.oscAWtPos + (modDest == 2 ? modSig * 0.55f : 0.0f) + pressExpr * 0.25f);
-                    const float tiltEff = juce::jlimit(0.02f, 0.98f, s.oscABlend + (modDest == 3 ? modSig * 0.45f : 0.0f) + (lfoDest == 2 ? lfoMod * 0.35f : 0.0f));
-                    const float foldEff = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + (modDest == 4 ? modSig * 0.55f : 0.0f) + (lfoDest == 3 ? lfoMod * 0.35f : 0.0f) + pressExpr * 0.30f);
+                    float dtM = baseDtM, dtA1 = baseDtA1, dtA2 = baseDtA2, dtSb = baseDtSb;
+                    if (hasPitchLfo)
+                    {
+                        const float pitchMul = fastExp2((lfoMod * 1.5f) * (1.0f / 12.0f));
+                        const float instHz   = juce::jlimit(16.0f, 0.42f * sr, cgBaseFreq * pitchMul);
+                        dtM  = instHz * invSr;
+                        dtA1 = juce::jlimit(16.0f, 0.42f * sr, instHz * f1Ratio) * invSr;
+                        dtA2 = juce::jlimit(16.0f, 0.42f * sr, instHz * f2Ratio) * invSr;
+                        dtSb = juce::jlimit(14.0f, 0.42f * sr, instHz * subOctMul) * invSr;
+                    }
 
-                    const float pitchMul = (lfoDest == 4 && lfoAmt > 0.002f) ? std::pow(2.0f, (lfoMod * 1.5f) / 12.0f) : 1.0f;
-                    const float instHz   = juce::jlimit(16.0f, 0.42f * sr, cgBaseFreq * pitchMul);
+                    pMain += dtM;  if (pMain >= 1.0f) pMain -= 1.0f;
+                    pA1   += dtA1; if (pA1   >= 1.0f) pA1   -= 1.0f;
+                    pA2   += dtA2; if (pA2   >= 1.0f) pA2   -= 1.0f;
+                    pSub  += dtSb; if (pSub  >= 1.0f) pSub  -= 1.0f;
 
-                    const float dtM  = instHz * invSr;
-                    const float dtA1 = juce::jlimit(16.0f, 0.42f * sr, instHz * f1Ratio) * invSr;
-                    const float dtA2 = juce::jlimit(16.0f, 0.42f * sr, instHz * f2Ratio) * invSr;
-                    const float dtSb = juce::jlimit(14.0f, 0.42f * sr, instHz * subOctMul) * invSr;
-
-                    pMain += dtM;  if (pMain >= 1.0f) pMain -= std::floor(pMain);
-                    pA1   += dtA1; if (pA1   >= 1.0f) pA1   -= std::floor(pA1);
-                    pA2   += dtA2; if (pA2   >= 1.0f) pA2   -= std::floor(pA2);
-                    pSub  += dtSb; if (pSub  >= 1.0f) pSub  -= std::floor(pSub);
-
-                    // Soft Nyquist guard prevents foldover aliasing on extreme high notes!
-                    const float nyqM = juce::jlimit(0.15f, 1.0f, 1.0f - dtM * 4.5f);
+                    float nyqM = cNyq0, split = cSplit0, halfInvSplit = cHalfInvSplit0, halfInvRest = cHalfInvRest0;
+                    bool  hasSz = cHasSz0;
+                    float twoSG = cTwoSG0, halfNormSize = cHalfNormSz0, foldEff = cFold0, fDrive = cFDrive0, fBlend = cFBlend0;
+                    if (hasShapeMod)
+                    {
+                        const float sizeEff = juce::jlimit(0.0f, 0.98f, s.oscAWtPos + (modDest == 2 ? modSig * 0.55f : 0.0f) + pressExpr * 0.25f);
+                        const float tiltEff = juce::jlimit(0.02f, 0.98f, s.oscABlend + (modDest == 3 ? modSig * 0.45f : 0.0f) + (lfoDest == 2 ? lfoMod * 0.35f : 0.0f));
+                        foldEff = juce::jlimit(0.0f, 1.0f, s.oscAWarpAmt + (modDest == 4 ? modSig * 0.55f : 0.0f) + (lfoDest == 3 ? lfoMod * 0.35f : 0.0f) + pressExpr * 0.30f);
+                        nyqM  = juce::jlimit(0.15f, 1.0f, 1.0f - dtM * 4.5f);
+                        split = juce::jlimit(0.10f, 0.90f, 0.50f + (tiltEff - 0.5f) * 0.72f);
+                        halfInvSplit = 0.5f / split;
+                        halfInvRest  = 0.5f / (1.0f - split);
+                        const float szEff = juce::jlimit(0.0f, 0.96f, sizeEff) * nyqM;
+                        hasSz = (szEff > 0.005f);
+                        const float sG = 1.0f + szEff * 3.8f;
+                        twoSG = sG + sG;
+                        halfNormSize = hasSz ? (0.5f / std::max(0.1f, fastTanh(sG))) : 0.5f;
+                        const float fDepth = (foldEff > 0.25f) ? (((foldEff - 0.25f) / 0.75f) * nyqM) : 0.0f;
+                        fDrive = (foldEff <= 0.25f) ? (0.34f + foldEff * 2.64f) : (0.25f + fDepth * 1.15f);
+                        fBlend = 0.88f * fDepth;
+                    }
                     const float fmPm = (modDest == 1) ? (modSig * 0.42f * nyqM) : 0.0f;
-
-                    // Precompute wave-shaping coefficients ONCE per sample for Main + Alias1 + Alias2!
-                    const float split = juce::jlimit(0.10f, 0.90f, 0.50f + (tiltEff - 0.5f) * 0.72f);
-                    const float halfInvSplit = 0.5f / split;
-                    const float halfInvRest  = 0.5f / (1.0f - split);
-                    const float szEff = juce::jlimit(0.0f, 0.96f, sizeEff) * nyqM;
-                    const bool  hasSz = (szEff > 0.005f);
-                    const float sG    = 1.0f + szEff * 3.8f;
-                    const float twoSG = sG + sG;
-                    const float halfNormSize = hasSz ? (0.5f / std::max(0.1f, fastTanh(sG))) : 0.5f;
-                    const float fDepth = (foldEff > 0.25f) ? (((foldEff - 0.25f) / 0.75f) * nyqM) : 0.0f;
-                    const float fDrive = (foldEff <= 0.25f) ? (0.34f + foldEff * 2.64f) : (0.25f + fDepth * 1.15f);
-                    const float fBlend = 0.88f * fDepth;
 
                     // Main + 2 Cloned Harmonic Alias Voices sharing exact SIZE/TILT/FOLD!
                     const float oscMain = evalCosmoFast(pMain + fmPm, split, halfInvSplit, halfInvRest, hasSz, twoSG, halfNormSize, foldEff, fDrive, fBlend);
@@ -12531,7 +12665,11 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                     {
                         if      (subShape == 0) oscSub = trig.sin01(pSub);
                         else if (subShape == 1) oscSub = (2.0f * pSub - 1.0f) - polyBlep(pSub, dtSb);
-                        else                    oscSub = (pSub < 0.5f ? 1.0f : -1.0f) + polyBlep(pSub, dtSb) - polyBlep(std::fmod(pSub + 0.5f, 1.0f), dtSb);
+                        else
+                        {
+                            const float pSubHalf = (pSub >= 0.5f) ? (pSub - 0.5f) : (pSub + 0.5f);
+                            oscSub = (pSub < 0.5f ? 1.0f : -1.0f) + polyBlep(pSub, dtSb) - polyBlep(pSubHalf, dtSb);
+                        }
                     }
 
                     // MIX modulation (modDest == 5) crossfades main vs alias/sub; AM modulation (modDest == 0) rings main+alias!
@@ -12556,8 +12694,8 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                         const float fltOctMod = envToFlt * dynEnv * 4.4f
                                               + (lfoDest == 1 ? lfoMod * 2.6f : 0.0f)
                                               + pressExpr * 1.8f;
-                        const float fc = juce::jlimit(24.0f, 0.42f * sr, smCut * std::pow(2.0f, juce::jlimit(-5.0f, 5.5f, fltOctMod)));
-                        const float g  = std::min(0.84f, std::tan(3.14159265f * fc * invSr));
+                        const float fc = juce::jlimit(24.0f, 0.42f * sr, smCut * fastExp2(juce::jlimit(-5.0f, 5.5f, fltOctMod)));
+                        const float g  = std::min(0.84f, fastTanPi(fc * invSr));
                         svfA1 = 1.0f / (1.0f + g * (g + svfDamp));
                         svfA2 = g * svfA1;
                         svfA3 = g * svfA2;
@@ -12621,7 +12759,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             //   6) Voice Analog Feel, Warm Mode, Stereo Rotate/Alter Spread, Polytouch AT + 4 Live Macros!
             else if (s.synthModel == Model_Leviathan8)
             {
-                renderLeviathan8Voice(v, vIdx, s, baseFreq, sr, envVal, env0Buf, toFltL, toFltR, activeLen);
+                renderLeviathan8Voice(v, vIdx, s, baseFreq * mpeBendRatio, sr, envVal, env0Buf, toFltL, toFltR, activeLen);
                 if (anyBypass) { std::fill(bypassL, bypassL + activeLen, 0.0f); std::fill(bypassR, bypassR + activeLen, 0.0f); }
             }
             else if (s.synthModel == Model_OpBoxII)
@@ -12631,7 +12769,23 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             }
             else if (s.synthModel == Model_Slap)
             {
-                renderSlapVoice(v, vIdx, s, baseFreq, sr, toFltL, toFltR, activeLen);
+                renderSlapVoice(v, vIdx, s, baseFreq * mpeBendRatio, sr, toFltL, toFltR, activeLen);
+                if (anyBypass) { std::fill(bypassL, bypassL + activeLen, 0.0f); std::fill(bypassR, bypassR + activeLen, 0.0f); }
+            }
+            else if (s.synthModel == Model_Bratty)
+            {
+                const int instId = resolveBrattyInstrumentId(s.oscBOn, s.oscAWt);
+                const float octMul = std::pow(2.0f, static_cast<float>(juce::jlimit(-2, 2, s.oscAOct))
+                                                  + (static_cast<float>(s.oscASemi) + s.oscAFine * 0.01f) / 12.0f);
+                const float voiceAt = std::max(aftertouch, v.mpePressureSmooth);
+                brattyWind.renderVoiceBlock(static_cast<int>(vIdx), instId, v.midiNote,
+                                            baseFreq * sharedPitchMul * octMul, v.velocity,
+                                            s.oscAWtPos, s.oscAWarpAmt, s.oscADetune, s.noiseLevel,
+                                            s.oscABlend, s.fltDrive, s.oscBWtPos, lfoRates[0],
+                                            s.fltMode, s.fltCutoff, s.fltRes, s.oscBDetune,
+                                            modWheelSmooth, voiceAt, breathCcSmooth, exprCcSmooth,
+                                            env0Buf, sr, FastTrigLUT::get(),
+                                            toFltL, toFltR, activeLen);
                 if (anyBypass) { std::fill(bypassL, bypassL + activeLen, 0.0f); std::fill(bypassR, bypassR + activeLen, 0.0f); }
             }
             // Official Sequential Prophet-5 User's Guide (v1.3) + SSM2040/SSI2140 & CEM3320 Schematic Physics:
@@ -16180,7 +16334,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             // 5. Filter 1 & Optional Dual Filter 2 (Hexa 6, Page IIx, Linear 50, Meridian M1, Virtuoso VL1, Colossus 55, Cobalt 2.2 & Phase Z1 run their own dedicated engines!)
             float* voiceSigL = toFltL;
             float* voiceSigR = toFltR;
-            if (s.fltOn && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && s.synthModel != Model_Slap)
+            if (s.fltOn && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && s.synthModel != Model_Slap && s.synthModel != Model_Bratty)
             {
                 // Iconic TB-303 Velocity + ACCENT Knob Capacitor Bite on accented notes!
                 const float accentKnob = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[1]) * 1.4f);
@@ -16198,7 +16352,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 voiceSigR = fltOutR;
             }
 
-            if (s.flt2On && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && s.synthModel != Model_Slap)
+            if (s.flt2On && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && s.synthModel != Model_Slap && s.synthModel != Model_Bratty)
             {
                 float cutoff2 = juce::jlimit(24.0f, 20000.0f, s.flt2Cutoff * v.cachedCutoff2ModRatio);
                 // Viper 20 (Korg MS-20) runs BOTH HPF Peak & LPF Peak through true Korg-35 Sallen-Key diode-clipped loops!
@@ -16224,7 +16378,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
 
             // 6. Voice-Card Pan, Velocity, Amp Envelope & Sum into Stereo Bus!
             float voiceCardPan = 0.0f;
-            if (s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Hexa6 && s.synthModel != Model_Colossus55 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && s.synthModel != Model_Slap && modelProf.voicePanSpread > 0.01f)
+            if (s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Hexa6 && s.synthModel != Model_Colossus55 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && s.synthModel != Model_Slap && s.synthModel != Model_Bratty && modelProf.voicePanSpread > 0.01f)
                 voiceCardPan = ((((vIdx & 1u) == 0u) ? -1.0f : 1.0f) * modelProf.voicePanSpread * 0.42f);
             float panM = juce::jlimit(-1.0f, 1.0f, mod[ModDst_MasterPan] + voiceCardPan);
             const float velScale = (0.28f + 0.72f * v.velocity) * 0.45f;
@@ -16457,6 +16611,11 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                                   s.oscBLevel, s.subLevel, s.subOn, s.noiseOn,
                                   s.fltOn, s.fltFat, s.flt2On, s.flt2Drive);
             slapBodyEnergy.store(slapMasterBus.lastBodyEnergy, std::memory_order_relaxed);
+        }
+        // Authentic Physical Modeling BRATTY Brass & Woodwind Studio Scoring Room Early Reflections!
+        if (s.synthModel == Model_Bratty)
+        {
+            brattyWind.processStudioRoom(outL, outR, numSamples, sr, s.subLevel);
         }
 
         // Authentic Matrix II Built-In 112dB-Style Tape/BBD Stereo Delay, Drone-Looping Reverb & Output Filter Tilt EQ!

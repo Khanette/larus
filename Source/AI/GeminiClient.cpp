@@ -25,7 +25,17 @@ GeminiClient::GeminiClient()
 GeminiClient::~GeminiClient()
 {
     state->alive.store(false);
-    threadPool.removeAllJobs(true, 1500);
+#if JUCE_WINDOWS
+    std::vector<void*> handlesToClose;
+    {
+        const juce::ScopedLock sl(state->lock);
+        handlesToClose.swap(state->activeHttpHandles);
+    }
+    for (void* h : handlesToClose)
+        if (h != nullptr)
+            WinHttpCloseHandle(static_cast<HINTERNET>(h));
+#endif
+    threadPool.removeAllJobs(true, 3000);
 }
 
 void GeminiClient::setApiKey(const juce::String& key)
@@ -106,11 +116,18 @@ HttpResponse GeminiClient::httpRequest(const juce::String& method,
                                        const juce::String& path,
                                        const juce::String& apiKey,
                                        const juce::String& jsonBody,
-                                       int timeoutMs)
+                                       int timeoutMs,
+                                       const std::shared_ptr<SharedState>& cancelState)
 {
     HttpResponse res;
 
 #if JUCE_WINDOWS
+    if (cancelState && !cancelState->alive.load())
+    {
+        res.networkError = "Cancelled";
+        return res;
+    }
+
     HINTERNET hSession = WinHttpOpen(L"LarusSynth/1.0",
                                      WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                      WINHTTP_NO_PROXY_NAME,
@@ -147,6 +164,40 @@ HttpResponse GeminiClient::httpRequest(const juce::String& method,
         return res;
     }
 
+    auto registerRequestHandle = [&]() -> bool
+    {
+        if (!cancelState) return true;
+        const juce::ScopedLock sl(cancelState->lock);
+        if (!cancelState->alive.load()) return false;
+        cancelState->activeHttpHandles.push_back(static_cast<void*>(hRequest));
+        return true;
+    };
+    auto closeRequestHandleOnce = [&]()
+    {
+        bool shouldClose = true;
+        if (cancelState)
+        {
+            const juce::ScopedLock sl(cancelState->lock);
+            auto& vec = cancelState->activeHttpHandles;
+            auto it = std::find(vec.begin(), vec.end(), static_cast<void*>(hRequest));
+            if (it != vec.end())
+                vec.erase(it);
+            else
+                shouldClose = false; // Already closed by ~GeminiClient() to unblock us!
+        }
+        if (shouldClose)
+            WinHttpCloseHandle(hRequest);
+    };
+
+    if (!registerRequestHandle())
+    {
+        res.networkError = "Cancelled";
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        return res;
+    }
+
     std::wstring headers = L"Content-Type: application/json; charset=utf-8\r\n";
     juce::String cleanKey = apiKey.trim().removeCharacters("\r\n");
     if (cleanKey.isNotEmpty())
@@ -163,7 +214,7 @@ HttpResponse GeminiClient::httpRequest(const juce::String& method,
     {
         DWORD err = GetLastError();
         res.networkError = "HTTP send error (Win32=" + juce::String((int)err) + ")";
-        WinHttpCloseHandle(hRequest);
+        closeRequestHandleOnce();
         WinHttpCloseHandle(hConnect);
         WinHttpCloseHandle(hSession);
         return res;
@@ -173,7 +224,7 @@ HttpResponse GeminiClient::httpRequest(const juce::String& method,
     {
         DWORD err = GetLastError();
         res.networkError = "HTTP timeout/receive error (Win32=" + juce::String((int)err) + ")";
-        WinHttpCloseHandle(hRequest);
+        closeRequestHandleOnce();
         WinHttpCloseHandle(hConnect);
         WinHttpCloseHandle(hSession);
         return res;
@@ -191,6 +242,7 @@ HttpResponse GeminiClient::httpRequest(const juce::String& method,
     DWORD available = 0;
     while (WinHttpQueryDataAvailable(hRequest, &available) && available > 0)
     {
+        if (cancelState && !cancelState->alive.load()) break;
         std::vector<char> chunk(available);
         DWORD readCount = 0;
         if (WinHttpReadData(hRequest, chunk.data(), available, &readCount) && readCount > 0)
@@ -200,7 +252,7 @@ HttpResponse GeminiClient::httpRequest(const juce::String& method,
     }
     res.body = juce::String::fromUTF8(responseBytes.data(), static_cast<int>(responseBytes.size()));
 
-    WinHttpCloseHandle(hRequest);
+    closeRequestHandleOnce();
     WinHttpCloseHandle(hConnect);
     WinHttpCloseHandle(hSession);
 #else
@@ -664,9 +716,9 @@ Users may write in English, Turkish, or any language. Translate their EXACT arti
 NEVER make lazy, generic, flat 1-oscillator presets ("Analog Saw + static LP + generic Reverb")!
 Every parameter you omit resets to clean neutral defaults (omitted modules are OFF), so ALWAYS explicitly program every oscillator, filter, envelope, LFO, modulation route, and FX pedal that creates your signature sound.
 
-Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..39 BEFORE choosing parameter numbers):
+Return ONLY valid JSON following this EXACT key order (ALWAYS architect the sound in 'soundDesignPlan' and choose the SINGLE BEST 'synth_model' from 0..40 BEFORE choosing parameter numbers):
 {
-  "soundDesignPlan": "2 concise sentences: FIRST explain WHICH of the 39 active Larus Lab synthesizers (0..39, excl. shelved 13) best matches the sound, THEN design a pro multi-layer architecture (Osc A+B, Filter 1+2, ENV/LFO motion, velocity, curated FX).",
+  "soundDesignPlan": "2 concise sentences: FIRST explain WHICH of the 40 active Larus Lab synthesizers (0..40, excl. shelved 13) best matches the sound, THEN design a pro multi-layer architecture (Osc A+B, Filter 1+2, ENV/LFO motion, velocity, curated FX).",
   "synth_model": 0,
   "name": "Evocative boutique preset name (2-4 words)",
   "description": "Short user-facing sound note in the SAME language as the user's prompt",
@@ -685,8 +737,8 @@ Return ONLY valid JSON following this EXACT key order (ALWAYS architect the soun
   "customLfo3": [optional 4-32 floats in 0..1 -> draws bespoke MSEG shape & sets lfo3_shape=8]
 }
 
-=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..39) - LIKE ARTURIA ANALOG LAB! ===
-Larus houses 40 distinct studio instruments (39 active, excl. shelved 13)! IGNORE whichever synth the user currently has open - ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
+=== 1. AUTOMATIC SYNTHESIZER SELECTION (synth_model: 0..40) - LIKE ARTURIA ANALOG LAB! ===
+Larus houses 41 distinct studio instruments (40 active, excl. shelved 13)! IGNORE whichever synth the user currently has open - ALWAYS actively choose the single best "synth_model" (put it BOTH at JSON root AND inside "params") that authentically matches the user's requested sound (the hardware UI will automatically transform on the studio desk to that instrument!):
 - 0 = Larus Default (Flagship 6-Engine Hybrid: BEST FOR modern Serum EDM, Dubstep, Future Bass, Physical Acoustic Guitar/Harp/Baglama/Kalimba, Additive Organ/Flute, Granular Ambient, Hyperpop, Neuro Cross-FM!)
 - 1 = Oracle V (Sequential Prophet-5 Rev 4 - 5-Voice Circuit-Accurate Analog Poly! BEST FOR Prophet-5 Rev 1/2/3/4 warm poly brass, organic Rev 2 SSM pads, Cars "Let's Go" Hard-Sync leads, Poly-Mod audio-rate metallic bells, 5-voice Unison bass, vintage 70s/80s poly keys!
    * Exact APVTS params for Oracle V (DEDICATED PROPHET-5 REV 1/2/3/4 CIRCUIT ENGINE!):
@@ -947,8 +999,18 @@ Larus houses 40 distinct studio instruments (39 active, excl. shelved 13)! IGNOR
    * Exact APVTS params for Lowline (28-MODE DUAL-POLARIZATION FTM STRING + FINITE-APERTURE PICKUPS + CLEAN 18V PREAMP!):
      - Articulation & String Physics: osca_wt (0=FINGERSTYLE pure clean organic electric bass, 1=AUTO SLAP velocity-driven finger/slap/pop, 2=THUMB SLAP, 3=INDEX POP, 4=PICK / MUTE!), osca_oct (-1=4-string Bass register, 0=Piccolo/Chords!), osca_level (PLUCK/SLAP FORCE 0..1!), flt_drive (FRET CLANK 0=clean fingerstyle .. 0.60=crisp woody slap clank!), osca_wt_pos (STRIKE POS 0.1..0.48!), osca_detune (STIFFNESS wound-steel inharmonicity 0..1!), oscb_detune (STRING AGE 0=fresh roundwound .. 1=vintage flatwound!), env1_decay (SUSTAIN 0.65..2.9s!), env1_release!
      - Dual Magnetic Pickups, Wood Body & 18V Active Preamp: osca_blend (PICKUP BLEND: 0=Neck P/J warm thump, 0.5=Dual J-Bass Scoop, 1=Bridge StingRay/Jaco bite!), flt_cutoff (COIL TONE 280..12500 Hz!), flt_res (COIL Q resonance!), oscb_level (BODY WOOD 4-mode Ash/Alder FTM resonator!), sub_level (BASS EQ +6.5dB @ 68Hz!), flt_fat (OPT COMP transparent optical leveler!), flt2_drive (AMP DRIVE: KEEP 0.0 for clean studio electric bass, 0.25..0.45 ONLY for rock tube growl!), sub_on (1=MID SCOOP -5.5dB @ 440Hz!), noise_on (1=BRIGHT +4.8dB!), flt2_on (1=AMP CAB!), flt_on (1=ENV FILTER Mu-Tron funk auto-wah!), sub_direct (0=P31 Green CRT, 1=Amber EL CRT!)
-DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, Lowline / LL-4 / slap bass / thumb slap / index pop / Marcus Miller / Larry Graham / Flea / Victor Wooten / Jaco / Stanley Clarke / Jazz Bass / P-Bass / StingRay / electric bass / funk bass / Mu-Tron bass, OpBox II / OP-16 / Elektron Digitone II / Digitone / FM Tone / FM Drum / Wavetone / Swarmer / Comb- / Comb+ / Supervoid Reverb / Scandinavian FM groovebox, Leviathan 8 / LV-08 / ASM Hydrasynth / Hydrasynth Keyboard / WaveScan / WavStack / PW-Sqeez / PW-ASM / PhazDiff / Mutant wavetable / Polytouch ribbon / LP Fat24 / LP 8-Pole / Vowel filter, Cosmograph / CG-01 / Uranograph / CLANK / u-tonal / microtonal / Maqam Hijaz / Hirajoshi / Pelog / Slendro / West Coast wavefolder / Karplus-Strong delay / Bliss shimmer / Frippertronics looper, Matrix II / MX-II / SYNTRX / SYNTRX II / Erica Synths / 16x16 matrix modular / sharkfin oscillator / looping trapezoid drone / 112dB tape reverb / S&H bitcrush, Velotron D4 / VT-4000 / Mellotron / M4000D / M4000D Micro / Chamberlin / Strawberry Fields flute / 3 Violins / 8 Voice Choir / half-speed tape strings / prog rock choir, Moog Subharmonicon / Subharmonix / polyrhythmic synth / Trautonium / subharmonic chords / Schillinger / Rhythmicon / self-oscillating kick / Bateria / percussive synth, Clavia Nord Lead / Nordic Lead / Nord Rack / Swedish virtual analog / Pitch Stick / Notch+LP / FM Morph / Sync Sweep / Sawbrass / 90s trance lead, KOMA Elektronik Chromaplane / Chroma Plane / Haloplane / Passepartout Duo / electromagnetic synthesizer / pickup coil / elektromanyetik synth / Sighing Delays / PT2399 lo-fi delay drone, EMS VCS 3 / VCS3 / Putney / Synthi AKS / Pink Floyd On The Run / Dark Side of the Moon / Jean-Michel Jarre Oxygene / BBC Radiophonic / pin matrix / trapezoid / ring mod sci-fi modular, Novation Bass Station II / Sub Station II / Swifty Edition / AFX Mode / Osc Filter Mod / UK rave bass / paraphonic bass, Onde Magnetique OM-1 / Magne OM-1 / cassette tape synth / kaset synth / AM/FM radio ghost / Cristal Baschet / Ondes Martenot / experimental tape drone, Arturia PolyBrute 12 / Brute 12 / Metalizer / Steiner-Parker / Brute Factor / Morphee / FullTouch analog morphing synth, Moog Grandmother / Grand M / CP3 mixer / 905 spring reverb / semi-modular Moog, Oberheim OB-X8 / Titan X8 / SEM 12dB / CEM3320 / OB-X8 brass/strings/notch pad, Hohner Clavinet D6 / funk clav / Superstition / auto-wah clavinet / reggae clav / harpsichord clav, DX7/FM piano/bell/slap bass, Synclavier II gong/glass harp, Fairlight CMI breath choir/orchestra hit/ARR1/ORCH5/shakuhachi flute, Roland D-50 Fantasia/Soundtrack/Staccato Heaven/Pizzagogo/LA bell pad, Korg M1 Piano 16'/Organ 2/Universe/Lore/90s house piano/house organ/pan flute workstation, Yamaha VL1 Virtual Acoustic saxophone/clarinet/solo trumpet/violin/flute/french horn/physical modeling wind, Moog System 55 modular/914 fixed filter bank/960 Berlin-School sequence/Wendy Carlos/Keith Emerson/Tangerine Dream/CP3A overdrive, PPG Wave 2.2 hybrid 8-bit wavetable/glass choir/metallic bell/SSM2044 wavetable sweep, Casio CZ-101 / CZ-1000 / CZ-5000 Phase Distortion brass/bell/electric piano/slap bass/DCW/ring-mod digital synth, UDO Super Gemini / Super 6 / Hyper Twin binaural super-wave dual-layer SSI2144 modern hybrid pad/brass/keys/bass, Korg Polysix ensemble strings/pad, ARP Odyssey duophonic/sync/S&H lead, OR human vocal/choir/singing/speaking/beatbox/creature voice - pick the exact matching synth (1..39)!
 )LARUS_P1A5";
+
+    p += R"LARUS_P1A6(
+- 40 = Bratty (BR-1 Modern Physical Modeling Brass & Woodwind Workstation w/ 12 Acoustic Instruments & 3D Photorealistic OLED Display! BEST FOR realistic solo Bb Trumpet, Miles Davis Harmon Mute Trumpet, warm Flugelhorn, funky slide Tenor Trombone, orchestral French Horn, Concert Tuba sub bass, Hollywood Brass Section chords, jazz Alto Saxophone, smoky Subtone Tenor Saxophone, woody odd-harmonic Bb Clarinet, pastoral double-reed Concert Oboe, breathy Concert Flute, and sparkling +1 oct Piccolo!)
+   * Exact APVTS params for Bratty (ALL 12 BRASS & WOODWIND ACOUSTIC MODELS):
+     - Instrument Selector: oscb_on (0=BRASS FAMILY, 1=WOODWIND FAMILY!), osca_wt (0..5 inside active family):
+       * BRASS (oscb_on=0): 0=Bb Trumpet, 1=Flugelhorn, 2=Tenor Trombone, 3=French Horn, 4=Concert Tuba, 5=Brass Section!
+       * WOODWIND (oscb_on=1): 0=Alto Saxophone, 1=Tenor Saxophone, 2=Bb Clarinet (odd-harmonic cylinder!), 3=Concert Oboe (double-reed!), 4=Concert Flute (air-jet chiff!), 5=Piccolo (+1 oct)!
+     - Embouchure & Expression: osca_wt_pos (BREATH PRESSURE 0.3..1.0!), osca_warp_amt (BRATTY / BITE shockwave steepening / reed stiffness 0..1!), osca_detune (EMBOUCHURE formant shift 0..1!), noise_level (AIR / CHIFF 0.08..0.55!), osca_blend (GROWL 26-38 Hz uvular/flutter-tongue 0..0.7!), flt_drive (TONGUE attack crispness 0..1!), oscb_wt_pos (VIB DEPTH 0..0.6!), lfo1_rate (VIB RATE 4.5..6.5 Hz!)
+     - Bore, Mute, Ensemble & Stage: flt_mode (MUTE/CHAMBER: 0=OPEN, 1=STRAIGHT/BRIGHT, 2=HARMON MUTE / JAZZ SUBTONE, 3=CUP MUTE / VELVET!), flt_cutoff (BELL TONE 1500..14000 Hz!), flt_res (FORMANT Q 0.2..0.55!), oscb_detune (ENSEMBLE 0=Solo .. 0.75=Multi-Player Section!), sub_level (BODY ROOM scoring-stage early reflections 0.2..0.55!), glide_time (SLIDE trombone/sax portamento!), poly_mode (0=Poly chords, 1=Mono, 2=Legato slide!), fx_reverb_on/mix!
+DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, synthwave lead, 80s brass, acid line, lo-fi keys, Bratty / BR-1 / trumpet / trompet / trombone / trombon / flugelhorn / french horn / korno / tuba / brass section / horn section / saxophone / saksafon / alto sax / tenor sax / clarinet / klarnet / oboe / obua / flute / flut / piccolo / pikolo / harmon mute / woodwind / uflemeli, Lowline / LL-4 / slap bass / thumb slap / index pop / Marcus Miller / Larry Graham / Flea / Victor Wooten / Jaco / Stanley Clarke / Jazz Bass / P-Bass / StingRay / electric bass / funk bass / Mu-Tron bass, OpBox II / OP-16 / Elektron Digitone II / Digitone / FM Tone / FM Drum / Wavetone / Swarmer / Comb- / Comb+ / Supervoid Reverb / Scandinavian FM groovebox, Leviathan 8 / LV-08 / ASM Hydrasynth / Hydrasynth Keyboard / WaveScan / WavStack / PW-Sqeez / PW-ASM / PhazDiff / Mutant wavetable / Polytouch ribbon / LP Fat24 / LP 8-Pole / Vowel filter, Cosmograph / CG-01 / Uranograph / CLANK / u-tonal / microtonal / Maqam Hijaz / Hirajoshi / Pelog / Slendro / West Coast wavefolder / Karplus-Strong delay / Bliss shimmer / Frippertronics looper, Matrix II / MX-II / SYNTRX / SYNTRX II / Erica Synths / 16x16 matrix modular / sharkfin oscillator / looping trapezoid drone / 112dB tape reverb / S&H bitcrush, Velotron D4 / VT-4000 / Mellotron / M4000D / M4000D Micro / Chamberlin / Strawberry Fields flute / 3 Violins / 8 Voice Choir / half-speed tape strings / prog rock choir, Moog Subharmonicon / Subharmonix / polyrhythmic synth / Trautonium / subharmonic chords / Schillinger / Rhythmicon / self-oscillating kick / Bateria / percussive synth, Clavia Nord Lead / Nordic Lead / Nord Rack / Swedish virtual analog / Pitch Stick / Notch+LP / FM Morph / Sync Sweep / Sawbrass / 90s trance lead, KOMA Elektronik Chromaplane / Chroma Plane / Haloplane / Passepartout Duo / electromagnetic synthesizer / pickup coil / elektromanyetik synth / Sighing Delays / PT2399 lo-fi delay drone, EMS VCS 3 / VCS3 / Putney / Synthi AKS / Pink Floyd On The Run / Dark Side of the Moon / Jean-Michel Jarre Oxygene / BBC Radiophonic / pin matrix / trapezoid / ring mod sci-fi modular, Novation Bass Station II / Sub Station II / Swifty Edition / AFX Mode / Osc Filter Mod / UK rave bass / paraphonic bass, Onde Magnetique OM-1 / Magne OM-1 / cassette tape synth / kaset synth / AM/FM radio ghost / Cristal Baschet / Ondes Martenot / experimental tape drone, Arturia PolyBrute 12 / Brute 12 / Metalizer / Steiner-Parker / Brute Factor / Morphee / FullTouch analog morphing synth, Moog Grandmother / Grand M / CP3 mixer / 905 spring reverb / semi-modular Moog, Oberheim OB-X8 / Titan X8 / SEM 12dB / CEM3320 / OB-X8 brass/strings/notch pad, Hohner Clavinet D6 / funk clav / Superstition / auto-wah clavinet / reggae clav / harpsichord clav, DX7/FM piano/bell/slap bass, Synclavier II gong/glass harp, Fairlight CMI breath choir/orchestra hit/ARR1/ORCH5/shakuhachi flute, Roland D-50 Fantasia/Soundtrack/Staccato Heaven/Pizzagogo/LA bell pad, Korg M1 Piano 16'/Organ 2/Universe/Lore/90s house piano/house organ/pan flute workstation, Yamaha VL1 Virtual Acoustic saxophone/clarinet/solo trumpet/violin/flute/french horn/physical modeling wind, Moog System 55 modular/914 fixed filter bank/960 Berlin-School sequence/Wendy Carlos/Keith Emerson/Tangerine Dream/CP3A overdrive, PPG Wave 2.2 hybrid 8-bit wavetable/glass choir/metallic bell/SSM2044 wavetable sweep, Casio CZ-101 / CZ-1000 / CZ-5000 Phase Distortion brass/bell/electric piano/slap bass/DCW/ring-mod digital synth, UDO Super Gemini / Super 6 / Hyper Twin binaural super-wave dual-layer SSI2144 modern hybrid pad/brass/keys/bass, Korg Polysix ensemble strings/pad, ARP Odyssey duophonic/sync/S&H lead, OR human vocal/choir/singing/speaking/beatbox/creature voice - pick the exact matching synth (1..40)!
+)LARUS_P1A6";
 
     p += R"LARUS_P1B(
 === 2. PRO COMMERCIAL SOUND DESIGN CRAFT (WHAT SEPARATES PRO PRESETS FROM AMATEUR ONES) ===
@@ -974,7 +1036,7 @@ DO NOT default lazily to 0 when the user asks for an analog bass, vintage pad, s
     p += R"LARUS_P2(
 === 3. COMPLETE PARAMETER ENCYCLOPEDIA (EXACT IDs, RANGES & DSP MATH) ===
 [VOICING & GLOBAL]
-- master_gain (0..1, ~0.75) | synth_model (0..38, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
+- master_gain (0..1, ~0.75) | synth_model (0..40, auto-selects instrument & hardware UI!) | poly_mode (0=Poly, 1=Mono, 2=Legato) | glide_time (0..1)
 - vintage_drift (0..1: per-voice Prophet/Diva organic pitch +/-10ct & filter tolerance - 0.18..0.55 adds instant analog realism!)
 - pb_range (0=+/-2st, 1=+/-7st, 2=+/-12st, 3=+/-24st, 4=+/-48st) | mpe_enabled (0/1)
 
@@ -1071,7 +1133,8 @@ void GeminiClient::fetchModelsAsync(std::function<void(bool success,
                                 "/v1beta/models?pageSize=100",
                                 keyCopy,
                                 {},
-                                15000);
+                                15000,
+                                st);
 
         if (!st->alive.load()) return;
 
@@ -1306,6 +1369,9 @@ static int parseAiSynthModelValue(const juce::var& v)
         if (low.contains("leviathan") || low.contains("lv08") || low.contains("hydrasynth") || low.contains("ashun") || low.contains("wavescan") || low.contains("wavstack") || low.contains("phazdiff") || low.contains("pwsqeez") || low.contains("pwasm")) return Model_Leviathan8;
         if (low.contains("opbox") || low.contains("op16") || low.contains("digitone") || (low.contains("elektron") && !low.contains("elektronik")) || low.contains("wavetone") || low.contains("swarmer") || low.contains("fmdrum") || low.contains("supervoid") || low.contains("fmtone")) return Model_OpBoxII;
     if (low == "lowline" || low.contains("lowline") || low.contains("ll4") || low == "slap" || low.contains("slappm1") || low.contains("slapbass") || low.contains("marcusmiller") || low.contains("jbass") || low.contains("jazzbass") || low.contains("pbass") || low.contains("precisionbass") || low.contains("stingray") || low.contains("thumbpop") || low.contains("fretclank")) return Model_Slap;
+    if (low == "bratty" || low.contains("bratty") || low == "br1"
+        || ((low.contains("trumpet") || low.contains("trompet") || low.contains("trombone") || low.contains("trombon") || low.contains("flugelhorn") || low.contains("frenchhorn") || low.contains("tuba") || low.contains("saxophone") || low.contains("saksafon") || low.contains("altosax") || low.contains("tenorsax") || low.contains("clarinet") || low.contains("klarnet") || low.contains("oboe") || low.contains("obua") || low.contains("flute") || low.contains("flut") || low.contains("piccolo") || low.contains("pikolo") || low.contains("woodwind") || low.contains("brasssection"))
+            && !low.contains("vl1") && !low.contains("virtuoso") && !low.contains("mellotron") && !low.contains("velotron") && !low.contains("fairlight"))) return Model_Bratty;
         if (low.contains("putney") || low.contains("vcs3") || low.contains("synthi") || low.contains("ems") || low.contains("zinovieff") || low.contains("pinmatrix") || low.contains("trapezoid")) return Model_PutneyVCS3;
         if (low.contains("chromaplane") || low.contains("haloplane") || low.contains("komaelektronik") || low.contains("passepartout") || low.contains("electromagnetic") || low.contains("pickupcoil") || low.contains("sighingdelay")) return Model_ChromaPlane;
         if (low.contains("nordiclead") || low.contains("nordlead") || low.contains("clavia") || low.contains("nordrack") || low.contains("swedishva") || low.contains("pitchstick")) return Model_NordicLead;
@@ -1407,6 +1473,18 @@ int GeminiClient::selectBestSynthModelForPrompt(const juce::String& userPrompt, 
         || low.contains("electric bass") || low.contains("elektrik bas") || low.contains("bas gitar")
         || low.contains("thumb slap") || low.contains("fret clank") || low.contains("flea bass"))
         return Model_Slap;
+    if (compact.contains("bratty") || compact == "br1" || low.contains("br-1")
+        || ((low.contains("harmon mute") || low.contains("miles davis trumpet") || low.contains("flugelhorn")
+             || low.contains("trombone") || low.contains("trombon") || low.contains("tuba")
+             || low.contains("alto sax") || low.contains("tenor sax") || low.contains("oboe") || low.contains("obua")
+             || low.contains("piccolo") || low.contains("pikolo") || low.contains("brass section")
+             || low.contains("horn section") || low.contains("woodwind") || low.contains("uflemeli")
+             || low.contains("trumpet") || low.contains("trompet") || low.contains("saxophone") || low.contains("saksafon")
+             || low.contains("clarinet") || low.contains("klarnet") || low.contains("french horn") || low.contains("korno")
+             || low.contains("concert flute") || low.contains("yan flut"))
+            && !low.contains("vl1") && !low.contains("vl-1") && !low.contains("virtuoso")
+            && !low.contains("mellotron") && !low.contains("velotron") && !low.contains("fairlight") && !low.contains("m1")))
+        return Model_Bratty;
     if (compact.contains("vcs3") || low.contains("vcs 3") || low.contains("putney") || compact.contains("synthi")
         || low.contains("ems ") || low.endsWith(" ems") || low == "ems" || low.contains("zinovieff")
         || low.contains("pin matrix") || low.contains("trapezoid") || low.contains("on the run")
@@ -1714,7 +1792,7 @@ int GeminiClient::selectBestSynthModelForAudio(const AudioAnalysisReport& rep, c
     return Model_LarusDefault;
 }
 
-void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce::String& userPrompt)
+void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce::String& userPrompt, bool preserveSynthModel)
 {
     if (!patchJson.isObject()) return;
     auto* rootObj = patchJson.getDynamicObject();
@@ -1722,8 +1800,23 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
     auto* params = rootObj->getProperty("params").getDynamicObject();
     if (!params) return;
 
-    // Auto-route to the SINGLE BEST synthesizer in the 14-synth Larus Lab library for this prompt!
-    const int bestModel = selectBestSynthModelForPrompt(userPrompt, patchJson);
+    // Auto-route to the SINGLE BEST synthesizer unless preserveSynthModel is requested (e.g. 4x Variations!)
+    int bestModel = -1;
+    if (preserveSynthModel)
+    {
+        if (rootObj->hasProperty("synth_model"))
+            bestModel = juce::jlimit(0, static_cast<int>(Model_Count) - 1, static_cast<int>(std::round(static_cast<double>(rootObj->getProperty("synth_model")))));
+        else if (params->hasProperty("synth_model"))
+            bestModel = juce::jlimit(0, static_cast<int>(Model_Count) - 1, static_cast<int>(std::round(static_cast<double>(params->getProperty("synth_model")))));
+        if (bestModel < 0)
+            bestModel = selectBestSynthModelForPrompt(userPrompt, patchJson);
+        if (bestModel == Model_Vektor7)
+            bestModel = Model_PhaseZ1;
+    }
+    else
+    {
+        bestModel = selectBestSynthModelForPrompt(userPrompt, patchJson);
+    }
     rootObj->setProperty("synth_model", bestModel);
     params->setProperty("synth_model", bestModel);
 
@@ -1768,7 +1861,7 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
                          || low.contains("riser") || low.contains("sweep") || low.contains("chime")
                          || low.contains("ocean") || low.contains("rain") || low.contains("dust");
     // Only strip noise_on on synths where noise_on is genuinely a noise generator (not Clav Brilliant tab, Slap Bright switch, VL1, D-50, M1, Fairlight, PPG, Hyper Twin Bank B)
-    const bool noiseIsRealNoise = (bestModel != Model_Clav && bestModel != Model_Slap && bestModel != Model_ModelV && bestModel != Model_VirtuosoVL1
+    const bool noiseIsRealNoise = (bestModel != Model_Clav && bestModel != Model_Slap && bestModel != Model_Bratty && bestModel != Model_ModelV && bestModel != Model_VirtuosoVL1
                                 && bestModel != Model_Linear50 && bestModel != Model_MeridianM1 && bestModel != Model_PageIIx
                                 && bestModel != Model_Cobalt22 && bestModel != Model_HyperTwin);
     if (!wantsNoise && noiseIsRealNoise)
@@ -1806,7 +1899,7 @@ void GeminiClient::enforceTextPromptGuardrails(juce::var& patchJson, const juce:
     }
     if (getNum("osca_level", 0.75) < 0.12 && getNum("oscb_level", 0.0) < 0.12 && getNum("sub_level", 0.0) < 0.12)
         params->setProperty("osca_level", 0.75);
-    if (bestModel != Model_ModelV && bestModel != Model_PhaseZ1 && bestModel != Model_Clav && bestModel != Model_Slap
+    if (bestModel != Model_ModelV && bestModel != Model_PhaseZ1 && bestModel != Model_Clav && bestModel != Model_Slap && bestModel != Model_Bratty
         && getNum("flt_cutoff", 2000.0) < 95.0 && std::abs(getNum("mod1_amt", 0.0)) < 0.15)
     {
         params->setProperty("flt_cutoff", wantsBass ? 420.0 : 1200.0);
@@ -2075,7 +2168,9 @@ public:
 };
 } // namespace
 
-AuditionCritique GeminiClient::auditionAndCritiquePatch(const juce::var& patchJson, const juce::String& userPrompt)
+AuditionCritique GeminiClient::auditionAndCritiquePatch(const juce::var& patchJson,
+                                                        const juce::String& userPrompt,
+                                                        const std::atomic<bool>* aliveFlag)
 {
     AuditionCritique c;
     if (!patchJson.isObject())
@@ -2112,9 +2207,44 @@ AuditionCritique GeminiClient::auditionAndCritiquePatch(const juce::var& patchJs
                           || low.contains("stereo") || low.contains("supersaw") || low.contains("chorus") || low.contains("epic");
 
     // Offline 44.1 kHz studio-accuracy stereo audition render (~6 ms!) - heap-allocated to stay safe on ThreadPool stacks!
-    auto dummyProc = std::make_unique<HeadlessAuditionProcessor>();
-    auto apvts     = std::make_unique<juce::AudioProcessorValueTreeState>(*dummyProc, nullptr, "AUDITION", createParameterLayout());
-    auto engine    = std::make_unique<LarusSynthEngine>();
+    // Safely destroy APVTS (which owns a juce::Timer) on the Message Thread when invoked from a worker thread!
+    // Prevents TimerThread::callTimers() use-after-free & JUCE Timer::~Timer() background-thread assertion!
+    struct SafeAuditionRig
+    {
+        std::shared_ptr<HeadlessAuditionProcessor> dummyProc;
+        std::shared_ptr<juce::AudioProcessorValueTreeState> apvts;
+        std::unique_ptr<LarusSynthEngine> engine;
+
+        SafeAuditionRig()
+            : dummyProc(std::make_shared<HeadlessAuditionProcessor>()),
+              apvts(std::make_shared<juce::AudioProcessorValueTreeState>(*dummyProc, nullptr, "AUDITION", createParameterLayout())),
+              engine(std::make_unique<LarusSynthEngine>()) {}
+
+        ~SafeAuditionRig()
+        {
+            engine.reset(); // Release engine before APVTS!
+            if (auto* mm = juce::MessageManager::getInstanceWithoutCreating())
+            {
+                if (!mm->isThisTheMessageThread())
+                {
+                    auto a = std::move(apvts);
+                    auto p = std::move(dummyProc);
+                    juce::MessageManager::callAsync([a = std::move(a), p = std::move(p)]() mutable
+                    {
+                        a.reset(); // ~APVTS() stops Timer safely on the Message Thread!
+                        p.reset();
+                    });
+                    return;
+                }
+            }
+            apvts.reset();
+            dummyProc.reset();
+        }
+    };
+
+    SafeAuditionRig rig;
+    auto& apvts  = rig.apvts;
+    auto& engine = rig.engine;
     const double sr = 44100.0;
     constexpr int blockSize = 256;
     engine->prepare(sr, blockSize);
@@ -2202,6 +2332,11 @@ AuditionCritique GeminiClient::auditionAndCritiquePatch(const juce::var& patchJs
 
     for (int b = 0; b < numBlocks; ++b)
     {
+        if (aliveFlag != nullptr && !aliveFlag->load())
+        {
+            c.passed = true;
+            return c;
+        }
         juce::MidiBuffer midi;
         if (b == 0)
         {
@@ -2334,7 +2469,7 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
                 if (onStatusUpdate) onStatusUpdate("Fetching latest Gemini models...");
             });
             auto mResp = httpRequest("GET", "generativelanguage.googleapis.com",
-                                     "/v1beta/models?pageSize=100", keyCopy, {}, 12000);
+                                     "/v1beta/models?pageSize=100", keyCopy, {}, 12000, st);
             if (!st->alive.load()) return;
             if (mResp.statusCode == 200)
             {
@@ -2384,9 +2519,10 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
         }
         if (targetModel == Model_Vektor7) targetModel = Model_PhaseZ1;
 
-        const juce::String focusedSysPrompt = isSpecialSchema
-            ? buildSystemPrompt()
-            : buildFocusedSystemPrompt(targetModel, isEvolve);
+        const bool isArpOnlySchema = isSpecialSchema && userPrompt.contains("\"arp_mode\"");
+        const juce::String focusedSysPrompt = isArpOnlySchema
+            ? juce::String("You are Larus AI Sequencer Designer. Return ONLY strict valid RFC-8259 JSON (NO comments, NO markdown fences, NO extra text) matching the exact arpeggiator/sequencer schema requested by the user.")
+            : (isSpecialSchema ? buildSystemPrompt() : buildFocusedSystemPrompt(targetModel, isEvolve));
 
         if (isEvolve)
         {
@@ -2471,7 +2607,7 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
 
             juce::String endpoint = "/v1beta/models/" + modelId + ":generateContent";
             auto resp = httpRequest("POST", "generativelanguage.googleapis.com",
-                                    endpoint, keyCopy, payloadStr, 30000);
+                                    endpoint, keyCopy, payloadStr, 30000, st);
 
             if (!st->alive.load()) return;
 
@@ -2485,7 +2621,7 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
                     usedThinking = false;
                     juce::String plainPayload = buildGenerateRequestJson(sysInstVar, contentsArr, modelId, reqTemp, reqTopP, false);
                     auto retryResp = httpRequest("POST", "generativelanguage.googleapis.com",
-                                                 endpoint, keyCopy, plainPayload, 30000);
+                                                 endpoint, keyCopy, plainPayload, 30000, st);
                     if (!st->alive.load()) return;
                     if (retryResp.statusCode == 200)
                         resp = retryResp;
@@ -2505,7 +2641,7 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
                         enhanceProfessionalPatchQuality(parsedPatch, userPrompt);
 
                         // CLOSED-LOOP ACOUSTIC AUDITION & SELF-CRITIQUE (44.1 kHz stereo render + FFT check!)
-                        auto crit1 = auditionAndCritiquePatch(parsedPatch, userPrompt);
+                        auto crit1 = auditionAndCritiquePatch(parsedPatch, userPrompt, &st->alive);
                         if (!crit1.passed && st->alive.load())
                         {
                             juce::String refStatus = "Acoustic Audition caught flaw -> AI Mastering Pass 2 (" + modelId + ")...";
@@ -2531,7 +2667,7 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
                             juce::String rPayload = buildGenerateRequestJson(sysInstVar, rContents, modelId, 0.40, 0.90, usedThinking);
 
                             auto resp2 = httpRequest("POST", "generativelanguage.googleapis.com",
-                                                     endpoint, keyCopy, rPayload, 25000);
+                                                     endpoint, keyCopy, rPayload, 25000, st);
                             if (!st->alive.load()) return;
                             if (resp2.statusCode == 200)
                             {
@@ -2541,7 +2677,7 @@ void GeminiClient::generateSynthPatchAsync(const juce::String& userPrompt,
                                 {
                                     enforceTextPromptGuardrails(patch2, userPrompt);
                                     enhanceProfessionalPatchQuality(patch2, userPrompt);
-                                    auto crit2 = auditionAndCritiquePatch(patch2, userPrompt);
+                                    auto crit2 = auditionAndCritiquePatch(patch2, userPrompt, &st->alive);
                                     if (crit2.flaws.size() <= crit1.flaws.size() && crit2.peak > 0.07f && crit2.peak < 0.98f)
                                     {
                                         parsedPatch = patch2;
@@ -2674,15 +2810,27 @@ void GeminiClient::enforceAcousticGuardrails(juce::var& patchJson, const AudioAn
         return fallback;
     };
 
+    // Respect the incoming patch's synth_model: only write Larus-Default-specific switches (osca_engine, sub_on,
+    // sub_shape, sub_direct, flt_mode, customHarmonics) when the incoming patch targets Model_LarusDefault (or unset)!
+    int incomingModel = Model_LarusDefault;
+    if (rootObj->hasProperty("synth_model"))
+        incomingModel = static_cast<int>(std::round(static_cast<double>(rootObj->getProperty("synth_model"))));
+    else if (params->hasProperty("synth_model"))
+        incomingModel = static_cast<int>(std::round(getNum("synth_model", 0.0)));
+    const bool isDefaultModel = (incomingModel == Model_LarusDefault);
+
     // 1. BASS / SUB-BASS GUARDRAIL (Impossible to turn a bass into a high bell!)
     if (rep.isBass())
     {
-        int engA = static_cast<int>(std::round(getNum("osca_engine", 0.0)));
-        // If AI hallucinated FM Bell or Physical Pluck for a clearly harmonic bass, switch to Analog VA!
-        if ((engA == Engine_FM || engA == Engine_Physical) && rep.inharmonicity < 0.28f)
+        if (isDefaultModel)
         {
-            params->setProperty("osca_engine", static_cast<int>(Engine_Analog));
-            params->setProperty("osca_wt_pos", rep.oddEvenRatio > 2.0f ? 0.92 : (rep.fundamentalDominance > 0.78f ? 0.08 : 0.66));
+            int engA = static_cast<int>(std::round(getNum("osca_engine", 0.0)));
+            // If AI hallucinated FM Bell or Physical Pluck for a clearly harmonic bass, switch to Analog VA!
+            if ((engA == Engine_FM || engA == Engine_Physical) && rep.inharmonicity < 0.28f)
+            {
+                params->setProperty("osca_engine", static_cast<int>(Engine_Analog));
+                params->setProperty("osca_wt_pos", rep.oddEvenRatio > 2.0f ? 0.92 : (rep.fundamentalDominance > 0.78f ? 0.08 : 0.66));
+            }
         }
 
         int octA = static_cast<int>(std::round(getNum("osca_oct", 0.0)));
@@ -2693,8 +2841,8 @@ void GeminiClient::enforceAcousticGuardrails(juce::var& patchJson, const AudioAn
         if (octB > 1)
             params->setProperty("oscb_oct", 0);
 
-        // Ensure real sub weight when input has strong sub-bass energy
-        if (rep.subBassRatio > 0.26f)
+        // Ensure real sub weight ONLY on Larus Default (hardware synths repurpose sub_on / sub_shape / sub_direct!)
+        if (isDefaultModel && rep.subBassRatio > 0.26f)
         {
             params->setProperty("sub_on", 1);
             params->setProperty("sub_shape", 0); // Pure sine sub
@@ -2710,8 +2858,11 @@ void GeminiClient::enforceAcousticGuardrails(juce::var& patchJson, const AudioAn
         {
             double clampedCut = juce::jlimit(180.0, 1800.0, static_cast<double>(rep.estimatedCutoffHz) * 1.55);
             params->setProperty("flt_cutoff", clampedCut);
-            params->setProperty("flt_on", 1);
-            params->setProperty("flt_mode", 1); // LP 24dB warm bass filter
+            if (isDefaultModel)
+            {
+                params->setProperty("flt_on", 1);
+                params->setProperty("flt_mode", 1); // LP 24dB warm bass filter
+            }
         }
 
         // Keep tight mono bass mono unless input was wide stereo
@@ -2737,8 +2888,8 @@ void GeminiClient::enforceAcousticGuardrails(juce::var& patchJson, const AudioAn
             params->setProperty("env1_attack", static_cast<double>(juce::jlimit(0.002f, 0.020f, rep.attackSec)));
     }
 
-    // 4. Inject real FFT-extracted 16 harmonics into customHarmonicsAStart/End if missing!
-    if (!rep.harmonicsAttack.empty() && !rep.harmonicsBody.empty()
+    // 4. Inject real FFT-extracted 16 harmonics into customHarmonicsAStart/End if missing (Larus Default wavetable)!
+    if (isDefaultModel && !rep.harmonicsAttack.empty() && !rep.harmonicsBody.empty()
         && !rootObj->hasProperty("customHarmonicsAStart"))
     {
         juce::Array<juce::var> hStart, hEnd;
@@ -2748,10 +2899,13 @@ void GeminiClient::enforceAcousticGuardrails(juce::var& patchJson, const AudioAn
         rootObj->setProperty("customHarmonicsAEnd",   hEnd);
     }
 
-    // 5. Auto-select the best matching synthesizer in Larus Lab for this analyzed audio clip!
-    const int bestAudioModel = selectBestSynthModelForAudio(rep, {}, patchJson);
-    rootObj->setProperty("synth_model", bestAudioModel);
-    params->setProperty("synth_model", bestAudioModel);
+    // 5. Auto-select best matching synth model if the incoming patch didn't already target a specific hardware synth!
+    if (isDefaultModel)
+    {
+        const int bestAudioModel = selectBestSynthModelForAudio(rep, {}, patchJson);
+        rootObj->setProperty("synth_model", bestAudioModel);
+        params->setProperty("synth_model", bestAudioModel);
+    }
 }
 
 void GeminiClient::analyzeAudioToPatchAsync(const juce::File& audioFile,
@@ -2903,14 +3057,19 @@ void GeminiClient::analyzeAudioToPatchAsync(const juce::File& audioFile,
         auto* audioPart = new juce::DynamicObject();
         audioPart->setProperty("inline_data", juce::var(inlineData));
 
-        juce::String promptText = "TASK: Refine our mathematically pre-fitted Larus synth patch so it matches this reference audio clip as closely as humanly possible!\n"
-                                  "We already analyzed the waveform in C++ DSP and pre-fitted the exact pitch octave, ADSR envelope, filter cutoff, 16-harmonic wavetable, and stereo width into DSP_BASE_PATCH below.\n"
-                                  "Listen carefully to the audio clip, keep the measured acoustic truth intact, and refine the musical details (layering Osc B, subtle warp/resonance/analog drift, chorus/VHS/delay/reverb, macroNames, and accurate name/description):\n\n";
+        juce::String promptText = (audioTargetModel == Model_LarusDefault)
+            ? ("TASK: Refine our mathematically pre-fitted Larus synth patch so it matches this reference audio clip as closely as humanly possible!\n"
+               "We already analyzed the waveform in C++ DSP and pre-fitted the exact pitch octave, ADSR envelope, filter cutoff, 16-harmonic wavetable, and stereo width into DSP_BASE_PATCH below.\n"
+               "Listen carefully to the audio clip, keep the measured acoustic truth intact, and refine the musical details (layering Osc B, subtle warp/resonance/analog drift, chorus/VHS/delay/reverb, macroNames, and accurate name/description):\n\n")
+            : ("TASK: Design an authentic patch for " + juce::String(getSynthModelProfile(audioTargetModel).name)
+               + " (synth_model=" + juce::String(audioTargetModel) + ") that matches this reference audio clip as closely as humanly possible!\n"
+               "Use ONLY the hardware parameters for this synth from your system instructions, honoring the measured acoustic report below:\n\n");
         if (dspReport.valid)
         {
             promptText += dspReport.toPromptReport() + "\n";
-            promptText += "DSP_BASE_PATCH (pre-fitted starting point - keep its sound family, octave, and brightness accurate!):\n"
-                        + juce::JSON::toString(dspBasePatch, false) + "\n\n";
+            if (audioTargetModel == Model_LarusDefault)
+                promptText += "DSP_BASE_PATCH (pre-fitted starting point - keep its sound family, octave, and brightness accurate!):\n"
+                            + juce::JSON::toString(dspBasePatch, false) + "\n\n";
         }
         if (extraHint.trim().isNotEmpty())
             promptText += "User hint: " + extraHint.trim() + "\n";
@@ -2945,7 +3104,7 @@ void GeminiClient::analyzeAudioToPatchAsync(const juce::File& audioFile,
             juce::String endpoint = "/v1beta/models/" + modelId + ":generateContent";
 
             auto resp = httpRequest("POST", "generativelanguage.googleapis.com",
-                                    endpoint, keyCopy, payloadStr, 35000);
+                                    endpoint, keyCopy, payloadStr, 35000, st);
             if (!st->alive.load()) return;
 
             if (resp.statusCode == 400)
@@ -2955,7 +3114,7 @@ void GeminiClient::analyzeAudioToPatchAsync(const juce::File& audioFile,
                 {
                     juce::String plainPayload = buildGenerateRequestJson(sysInstVar, contentsArr, modelId, 0.20, 0.90, false);
                     auto retryResp = httpRequest("POST", "generativelanguage.googleapis.com",
-                                                 endpoint, keyCopy, plainPayload, 35000);
+                                                 endpoint, keyCopy, plainPayload, 35000, st);
                     if (!st->alive.load()) return;
                     if (retryResp.statusCode == 200)
                         resp = retryResp;
@@ -2968,19 +3127,19 @@ void GeminiClient::analyzeAudioToPatchAsync(const juce::File& audioFile,
                 juce::var parsedPatch = juce::JSON::parse(extractJsonFromText(generatedText));
                 if (parsedPatch.isObject())
                 {
-                    // STEP 3: Merge Gemini's musical refinement ON TOP OF DSP_BASE_PATCH + enforce acoustic guardrails!
-                    juce::var merged = dspBasePatch.isObject() ? mergePatchOverlay(dspBasePatch, parsedPatch) : parsedPatch;
-                    enforceAcousticGuardrails(merged, dspReport);
-                    if (extraHint.trim().isNotEmpty())
+                    // STEP 3: Merge DSP_BASE_PATCH ONLY for Model_LarusDefault (hardware synths repurpose sub_on/sub_direct/flt_mode!)
+                    juce::var merged = (audioTargetModel == Model_LarusDefault && dspBasePatch.isObject())
+                                     ? mergePatchOverlay(dspBasePatch, parsedPatch) : parsedPatch;
+                    if (audioTargetModel != Model_LarusDefault)
                     {
-                        int hintedModel = selectBestSynthModelForAudio(dspReport, extraHint, merged);
                         if (auto* mo = merged.getDynamicObject())
                         {
-                            mo->setProperty("synth_model", hintedModel);
+                            mo->setProperty("synth_model", audioTargetModel);
                             if (auto* mp = mo->getProperty("params").getDynamicObject())
-                                mp->setProperty("synth_model", hintedModel);
+                                mp->setProperty("synth_model", audioTargetModel);
                         }
                     }
+                    enforceAcousticGuardrails(merged, dspReport);
                     finalRes.success = true;
                     finalRes.usedModel = modelId;
                     finalRes.didFallback = (attempt > 0);
@@ -3034,11 +3193,11 @@ void GeminiClient::generateVariationsAsync(const juce::String& userPrompt,
 {
     juce::String prompt =
         "Generate 4 DRAMATICALLY DIFFERENT, boutique commercial-grade Larus synth variations for this concept: \"" + userPrompt + "\".\n"
-        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..39, never shelved 13!) AND contrasting synthesis architecture:\n"
+        "Each variation MUST use a DIFFERENT Larus Lab synthesizer ('synth_model': 0..40, never shelved 13!) AND contrasting synthesis architecture:\n"
         "- Variation 1: Classic Vintage Analog Hardware (choose best classic synth: e.g. Nordic Lead [32], Putney VCS3 [30], Colossus 55 [20], Monolith D [6], Oracle V [1], Aurelia 106 [4], Hexa 6 [15], Helios 8 [2], Solstice 80 [3], Nomad II [12], Acidline 303 [9], Viper 20 [8])\n"
         "- Variation 2: Digital FM / Multi-Machine / Wavemorph / Hybrid Wavetable / PCM (choose OpBox II [38], Leviathan 8 [37], Velotron D4 [34], Phase Z1 [22], Cobalt 2.2 [21], Clavier II [14], Page IIx [16], Linear 50 [17], Meridian M1 [18], OR Larus Default [0]; NEVER use shelved synth_model 13!)\n"
         "- Variation 3: Modern Flagship Analog / Matrix Modular / Binaural / Percussive (choose Matrix II [35], Subharmonix [33], Sub Station II [29], Brute 12 [27], Grand M [26], Titan X8 [25], Hyper Twin [23], Model V Vocal [11], or Larus Default Granular + FDN Hall + Shimmer)\n"
-        "- Variation 4: Experimental / Microtonal / Physical Modeling / Tape (choose Cosmograph [36], Chroma Plane [31], Magne OM-1 [28], Clav [24], Virtuoso VL1 [19], Patchwerk 2600 [7], or Larus Default Physical Pluck)\n"
+        "- Variation 4: Physical Modeling / Brass & Woodwind / Experimental / Microtonal / Tape (choose Bratty [40], Lowline [39], Cosmograph [36], Chroma Plane [31], Magne OM-1 [28], Clav [24], Virtuoso VL1 [19], Patchwerk 2600 [7], or Larus Default Physical Pluck)\n"
         "Return ONLY valid JSON with exact root key \"variations\": [ patchObj1, patchObj2, patchObj3, patchObj4 ], "
         "where each patchObj has {\"soundDesignPlan\", \"synth_model\", \"name\", \"description\", \"macroNames\", \"params\": {\"synth_model\": ..., ...}}!";
     generateSynthPatchAsync(prompt, {}, std::move(onStatusUpdate), std::move(onComplete));
@@ -3050,15 +3209,18 @@ void GeminiClient::generateArpPatternAsync(const juce::String& userPrompt,
 {
     juce::String prompt =
         "Design a musical 16-step arpeggiator / step sequence pattern for this request: \"" + userPrompt + "\".\n"
-        "Return ONLY valid JSON with this EXACT schema (do not put synth oscillator params):\n"
+        "Field values: arp_mode (0=Up, 1=Down, 2=UpDown, 3=Random, 4=Chord, 5=StepSeq), "
+        "arp_rate (0=1/4, 1=1/8, 2=1/16, 3=1/8T, 4=1/16T, 5=1/32), arp_octaves (1..4), arp_gate (0.1..0.95), arp_swing (0..0.4).\n"
+        "steps MUST be an array of exactly 16 objects, each with {\"active\": true/false, \"semi\": -12..12, \"vel\": 0.3..1.0, \"accent\": true/false, \"slide\": true/false}.\n"
+        "Return ONLY strict valid JSON (no comments, no synth oscillator params) matching this exact structure:\n"
         "{\n"
         "  \"name\": \"Pattern name\",\n"
-        "  \"arp_mode\": 5, // 0=Up, 1=Down, 2=UpDown, 3=Random, 4=Chord, 5=StepSeq\n"
-        "  \"arp_rate\": 2, // 0=1/4, 1=1/8, 2=1/16, 3=1/8T, 4=1/16T, 5=1/32\n"
-        "  \"arp_octaves\": 2, // 1..4\n"
-        "  \"arp_gate\": 0.65, // 0.1..0.95\n"
-        "  \"arp_swing\": 0.08, // 0..0.4\n"
-        "  \"steps\": [ 16 objects, each {\"active\": true/false, \"semi\": -12..12, \"vel\": 0.3..1.0, \"accent\": true/false, \"slide\": true/false} ]\n"
+        "  \"arp_mode\": 5,\n"
+        "  \"arp_rate\": 2,\n"
+        "  \"arp_octaves\": 2,\n"
+        "  \"arp_gate\": 0.65,\n"
+        "  \"arp_swing\": 0.08,\n"
+        "  \"steps\": [ {\"active\": true, \"semi\": 0, \"vel\": 0.9, \"accent\": true, \"slide\": false} ]\n"
         "}";
     generateSynthPatchAsync(prompt, {}, std::move(onStatusUpdate), std::move(onComplete));
 }

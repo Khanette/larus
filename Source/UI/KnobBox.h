@@ -114,7 +114,15 @@ public:
             if (src > ModSrc_Off && modDest > ModDst_None && onModDropped)
             {
                 onModDropped(src, modDest);
-                dropFlashFrames = 10;
+                dropFlashFrames = 1;
+                juce::Timer::callAfterDelay(350, [safeThis = juce::Component::SafePointer<KnobBox>(this)]()
+                {
+                    if (safeThis)
+                    {
+                        safeThis->dropFlashFrames = 0;
+                        safeThis->repaint();
+                    }
+                });
             }
         }
         repaint();
@@ -144,7 +152,6 @@ public:
         // Neon highlight ring while dragging a mod source over this knob!
         if (dragHover || dropFlashFrames > 0)
         {
-            if (dropFlashFrames > 0) --dropFlashFrames;
             g.setColour((dragHover ? LarusColors::cyan : LarusColors::lime).withAlpha(0.85f));
             g.drawEllipse(c.x - r, c.y - r, r * 2.0f, r * 2.0f, 2.2f);
         }

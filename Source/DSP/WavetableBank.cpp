@@ -109,6 +109,8 @@ const Wavetable& WavetableBank::getDefaultCustomTable(int slot)
 WavetableBank::WavetableBank()
 {
     (void) getSharedFactoryTables();
+    (void) getDefaultCustomTable(0);
+    (void) getDefaultCustomTable(1);
     savedStartA = { 1.0f, 0.45f, 0.25f, 0.14f, 0.08f, 0.05f };
     savedEndA   = { 0.9f, 0.60f, 0.42f, 0.30f, 0.22f, 0.16f, 0.12f, 0.08f };
     savedStartB = { 1.0f, 0.0f, 0.35f, 0.0f, 0.18f, 0.0f, 0.10f };

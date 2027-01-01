@@ -30,7 +30,7 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
                 modernMenu.addItem(itemId, names[i]);
             else if (i == Model_ModelV)
                 vocalMenu.addItem(itemId, names[i]);
-            else if (i == Model_Clav || i == Model_Slap)
+            else if (i == Model_Clav || i == Model_Slap || i == Model_Bratty)
                 physicalMenu.addItem(itemId, names[i]);
             else if (i == Model_MagneOM1 || i == Model_ChromaPlane || i == Model_Cosmograph)
                 experimentalMenu.addItem(itemId, names[i]);
@@ -47,7 +47,7 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
         rootMenu->addSubMenu("Experimental Synths",      experimentalMenu);
         rootMenu->addSubMenu("Percussive Synths",        percussiveMenu);
     }
-    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 40 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental / Percussive - or let Gemini AI auto-pick!)");
+    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from " + juce::String(static_cast<int>(Model_Count) - 1) + " Active Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental / Percussive - or let Gemini AI auto-pick!)");
     synthModelBox.onChange = [this]()
     {
         if (updatingSynthModelBox) return;
@@ -109,22 +109,36 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
     syncPresetDisplay();
 
     // Undo / Redo / A-B Compare Buttons!
-    undoBtn.onClick = [this]()
+    auto syncAfterStateRestore = [this]()
+    {
+        syncActiveSynthView(true);
+        syncMacroLabels();
+        syncPresetDisplay();
+        if (synthPage) synthPage->refreshVisualizers();
+    };
+    undoBtn.onClick = [this, syncAfterStateRestore]()
     {
         if (audioProcessor.undo())
+        {
+            syncAfterStateRestore();
             setAiStatus("Undone.", LarusColors::cyan);
+        }
     };
-    redoBtn.onClick = [this]()
+    redoBtn.onClick = [this, syncAfterStateRestore]()
     {
         if (audioProcessor.redo())
+        {
+            syncAfterStateRestore();
             setAiStatus("Redone.", LarusColors::cyan);
+        }
     };
-    abBtn.onClick = [this]()
+    abBtn.onClick = [this, syncAfterStateRestore]()
     {
         audioProcessor.toggleABCompare();
         bool bAct = audioProcessor.isSlotBActive();
         abBtn.setButtonText(bAct ? "SLOT B" : "SLOT A");
         abBtn.setToggleState(bAct, juce::dontSendNotification);
+        syncAfterStateRestore();
         setAiStatus(bAct ? "A/B Compare: Slot B active" : "A/B Compare: Slot A active", LarusColors::purple);
     };
     addAndMakeVisible(undoBtn);
@@ -426,13 +440,16 @@ void LarusAudioProcessorEditor::openWavetableEditor(int oscIdx)
         wtEditorModal = std::make_unique<WavetableEditorModal>(
             audioProcessor.getEngine().getWavetableBank(),
             audioProcessor.getAPVTS(),
-            [this]()
+            [safeEd = juce::Component::SafePointer<LarusAudioProcessorEditor>(this)]()
             {
-                if (wtEditorModal)
+                juce::MessageManager::callAsync([safeEd]()
                 {
-                    removeChildComponent(wtEditorModal.get());
-                    wtEditorModal.reset();
-                }
+                    if (safeEd && safeEd->wtEditorModal)
+                    {
+                        safeEd->removeChildComponent(safeEd->wtEditorModal.get());
+                        safeEd->wtEditorModal.reset();
+                    }
+                });
             });
         addChildComponent(wtEditorModal.get());
     }
@@ -911,7 +928,7 @@ void LarusAudioProcessorEditor::handleAi4Variations(const juce::String& prompt)
                                 if (static_cast<int>(std::round(static_cast<double>(vp->getProperty("synth_model")))) == Model_Vektor7)
                                     vp->setProperty("synth_model", static_cast<int>(Model_PhaseZ1));
                         }
-                        GeminiClient::enforceTextPromptGuardrails(v, prompt);
+                        GeminiClient::enforceTextPromptGuardrails(v, prompt, true);
                         GeminiClient::enhanceProfessionalPatchQuality(v, prompt);
                         list.push_back(v);
                     }
@@ -923,6 +940,7 @@ void LarusAudioProcessorEditor::handleAi4Variations(const juce::String& prompt)
                     safeThis->audioProcessor.applyAIPatchJson(list[0], nm, ds);
                     safeThis->syncActiveSynthView(true);
                     safeThis->syncMacroLabels();
+                    safeThis->syncPresetDisplay(nm, "AI");
                     if (safeThis->synthPage) safeThis->synthPage->refreshVisualizers();
                     const juce::String synthNm = getSynthModelProfile(safeThis->audioProcessor.getActiveSynthModel()).name;
                     safeThis->setAiStatus("4 Variations ready! Active: [" + synthNm + "] " + nm + " (" + res.usedModel + ")", LarusColors::lime);
@@ -1209,15 +1227,25 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
 
     int titleX = static_cast<int>(badgeX) + 38;
     int titleY = static_cast<int>(padTop) + 6;
+    const float hdrLum = 0.5f * (LarusColors::headerTop.getPerceivedBrightness() + LarusColors::headerBot.getPerceivedBrightness());
+    const juce::Colour titleCol = (hdrLum > 0.52f) ? juce::Colour(0xFF14181E) : LarusColors::textMain;
     g.setFont(juce::FontOptions(21.0f, juce::Font::bold));
-    g.setColour(juce::Colours::black.withAlpha(0.70f));
+    g.setColour((hdrLum > 0.52f ? juce::Colours::white : juce::Colours::black).withAlpha(0.65f));
     g.drawText("LARUS", titleX + 1, titleY + 1, 108, 24, juce::Justification::centredLeft);
-    g.setColour(LarusColors::textMain);
+    g.setColour(titleCol);
     g.drawText("LARUS", titleX, titleY, 108, 24, juce::Justification::centredLeft);
 
+    // Ensure badgeCode stays crisp even on red-on-red (Nordic Lead) or light headers!
+    juce::Colour badgeCol = LarusColors::cyan;
+    const int redDist = std::abs(static_cast<int>(badgeCol.getRed()) - static_cast<int>(LarusColors::headerTop.getRed()))
+                      + std::abs(static_cast<int>(badgeCol.getGreen()) - static_cast<int>(LarusColors::headerTop.getGreen()))
+                      + std::abs(static_cast<int>(badgeCol.getBlue()) - static_cast<int>(LarusColors::headerTop.getBlue()));
+    if (redDist < 120)
+        badgeCol = (hdrLum > 0.52f) ? juce::Colour(0xFF1A2028) : juce::Colour(0xFFFFE6B8);
     g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
-    g.setColour(LarusColors::cyan);
-    g.drawText(curModel == 0 ? "STUDIO LAB  39-SYNTH" : getSynthModelProfile(curModel).badgeCode,
+    g.setColour(badgeCol);
+    const juce::String defaultBadge = "STUDIO LAB  " + juce::String(static_cast<int>(Model_Count) - 1) + "-SYNTH";
+    g.drawText(curModel == 0 ? defaultBadge : getSynthModelProfile(curModel).badgeCode,
                titleX + 1, titleY + 25, 114, 13, juce::Justification::centredLeft);
 
     // 4. Flush Recessed Smoked-Glass AI Command Console (melatonin_blur SIMD InnerShadow -> true recessed glass depth!)
@@ -1275,6 +1303,11 @@ bool LarusAudioProcessorEditor::keyPressed(const juce::KeyPress& key)
 {
     if (key == juce::KeyPress::escapeKey)
     {
+        if (wtEditorModal && wtEditorModal->isVisible())
+        {
+            wtEditorModal->setVisible(false);
+            return true;
+        }
         if (presetBrowser && presetBrowser->isVisible())
         {
             presetBrowser->closeBrowser();
@@ -1318,12 +1351,12 @@ void LarusAudioProcessorEditor::resized()
     hdr.removeFromRight(5);
 
     // Undo / Redo / A-B + Built-in REC / DRAG WAV (zero truncation!)
-    auto utilArea = hdr.removeFromRight(242).reduced(0, 8);
+    auto utilArea = hdr.removeFromRight(254).reduced(0, 8);
     wavDragPill.setBounds(utilArea.removeFromRight(55));
     utilArea.removeFromRight(3);
     recBtn.setBounds(utilArea.removeFromRight(40));
     utilArea.removeFromRight(4);
-    abBtn.setBounds(utilArea.removeFromRight(38));
+    abBtn.setBounds(utilArea.removeFromRight(50));
     utilArea.removeFromRight(3);
     redoBtn.setBounds(utilArea.removeFromRight(48));
     utilArea.removeFromRight(3);

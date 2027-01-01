@@ -118,9 +118,11 @@ public:
     static int selectBestSynthModelForPrompt(const juce::String& userPrompt, const juce::var& patchJson);
     static int selectBestSynthModelForAudio(const AudioAnalysisReport& report, const juce::String& extraHint, const juce::var& patchJson);
     static juce::var mergePatchOverlay(const juce::var& basePatch, const juce::var& aiOverlay);
-    static void enforceTextPromptGuardrails(juce::var& patchJson, const juce::String& userPrompt);
+    static void enforceTextPromptGuardrails(juce::var& patchJson, const juce::String& userPrompt, bool preserveSynthModel = false);
     static void enhanceProfessionalPatchQuality(juce::var& patchJson, const juce::String& userPrompt);
-    static AuditionCritique auditionAndCritiquePatch(const juce::var& patchJson, const juce::String& userPrompt);
+    static AuditionCritique auditionAndCritiquePatch(const juce::var& patchJson,
+                                                     const juce::String& userPrompt,
+                                                     const std::atomic<bool>* aliveFlag = nullptr);
     static juce::String summarizePatchSignature(const juce::var& patchJson);
     static bool isExcludedModelId(const juce::String& lowerId);
     static juce::var buildGenerationConfig(const juce::String& modelId,
@@ -150,6 +152,9 @@ private:
         std::vector<juce::String> recentDesigns;
         uint32_t designCounter = 0;
         std::atomic<bool> alive { true };
+#if JUCE_WINDOWS
+        std::vector<void*> activeHttpHandles; // In-flight HINTERNET request handles cancelled in ~GeminiClient()
+#endif
     };
 
     static HttpResponse httpRequest(const juce::String& method,
@@ -157,7 +162,8 @@ private:
                                     const juce::String& path,
                                     const juce::String& apiKey,
                                     const juce::String& jsonBody,
-                                    int timeoutMs);
+                                    int timeoutMs,
+                                    const std::shared_ptr<SharedState>& cancelState = nullptr);
 
     static juce::File getConfigFile();
     static void saveConfigValues(const juce::String& key, const juce::String& modelId);

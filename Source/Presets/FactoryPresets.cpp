@@ -59,7 +59,8 @@ void FactoryPresets::applyPreset(const PresetData& preset,
 
 juce::var FactoryPresets::serializeCurrentStateToJson(juce::AudioProcessorValueTreeState& apvts,
                                                       const WavetableBank& bank,
-                                                      const juce::String& name)
+                                                      const juce::String& name,
+                                                      bool fullExactSerialization)
 {
     auto* root = new juce::DynamicObject();
     root->setProperty("name", name);
@@ -102,8 +103,10 @@ juce::var FactoryPresets::serializeCurrentStateToJson(juce::AudioProcessorValueT
             // front-panel controls, so module gating only applies to the generic Larus Default engine!
             const int curSerModel = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::synthModel)->load(std::memory_order_relaxed)));
             const bool genericEngine = (curSerModel == Model_LarusDefault);
-            if (genericEngine)
+            if (!fullExactSerialization)
             {
+                if (genericEngine)
+                {
             if (!oscBOn   && id.startsWith("oscb_") && id != "oscb_on") continue;
             if (!subOn    && curSerModel != Model_OracleV && curSerModel != Model_Helios8 && curSerModel != Model_Solstice80 && curSerModel != Model_Aurelia106 && curSerModel != Model_TitanXa && curSerModel != Model_MonolithD && curSerModel != Model_Patchwerk2600 && curSerModel != Model_Viper20 && curSerModel != Model_Acidline303 && curSerModel != Model_Pulse101 && curSerModel != Model_NomadII && curSerModel != Model_Vektor7 && curSerModel != Model_ClavierII && curSerModel != Model_Hexa6 && curSerModel != Model_PageIIx && curSerModel != Model_Linear50 && curSerModel != Model_MeridianM1 && curSerModel != Model_VirtuosoVL1 && curSerModel != Model_Colossus55 && curSerModel != Model_Cobalt22 && curSerModel != Model_PhaseZ1 && curSerModel != Model_PutneyVCS3 && id.startsWith("sub_")  && id != "sub_on")  continue;
             if (!noiseOn  && curSerModel != Model_Viper20 && curSerModel != Model_Pulse101 && curSerModel != Model_NomadII && curSerModel != Model_PhaseZ1 && curSerModel != Model_PutneyVCS3 && id.startsWith("noise_")&& id != "noise_on")continue;
@@ -131,26 +134,27 @@ juce::var FactoryPresets::serializeCurrentStateToJson(juce::AudioProcessorValueT
                 if (!ottOn    && id.startsWith("fx_ott_")    && id != "fx_ott_on")    continue;
                 if (!shimOn   && id.startsWith("fx_shimmer_")&& id != "fx_shimmer_on")continue;
                 if (!pumpOn   && id.startsWith("fx_pump_")   && id != "fx_pump_on")   continue;
-            }
-
-            // Skip inactive mod slots (generic engine only: classic models use mod1..8_amt as hardwired panel depths!)
-            if (genericEngine && id.startsWith("mod") && id.length() >= 8)
-            {
-                int slotIdx = id.substring(3, 4).getIntValue();
-                if (slotIdx >= 1 && slotIdx <= 8)
-                {
-                    auto* srcV = apvts.getRawParameterValue(ParamID::modSrc(slotIdx));
-                    if (srcV && srcV->load(std::memory_order_relaxed) < 0.5f)
-                        continue;
                 }
-            }
 
-            // Always keep core active params & anything differing from default
-            const bool isCore = id.startsWith("osca_") || id.startsWith("flt_") || id.startsWith("env1_")
-                             || id == "poly_mode" || id == "glide_time" || id == "vintage_drift"
-                             || id.endsWith("_on");
-            if (!isCore && std::abs(norm - defNorm) < 1e-4f)
-                continue;
+                // Skip inactive mod slots (compact AI context only; full user preset saves preserve every parameter verbatim!)
+                if (genericEngine && id.startsWith("mod") && id.length() >= 8)
+                {
+                    int slotIdx = id.substring(3, 4).getIntValue();
+                    if (slotIdx >= 1 && slotIdx <= 8)
+                    {
+                        auto* srcV = apvts.getRawParameterValue(ParamID::modSrc(slotIdx));
+                        if (srcV && srcV->load(std::memory_order_relaxed) < 0.5f)
+                            continue;
+                    }
+                }
+
+                // Always keep core active params & anything differing from default (full save writes ALL params so Classic Init never clobbers defaults!)
+                const bool isCore = id.startsWith("osca_") || id.startsWith("flt_") || id.startsWith("env1_")
+                                 || id == "poly_mode" || id == "glide_time" || id == "vintage_drift"
+                                 || id.endsWith("_on");
+                if (!isCore && std::abs(norm - defNorm) < 1e-4f)
+                    continue;
+            }
 
             paramsObj->setProperty(id, std::round(static_cast<double>(val) * 10000.0) / 10000.0);
         }
@@ -283,6 +287,7 @@ static int parseSynthModelFuzzy(const juce::String& s)
     if (low.contains("leviathan") || low.contains("lv08") || low.contains("hydrasynth") || low.contains("ashun") || low.contains("wavescan") || low.contains("wavstack") || low.contains("phazdiff") || low.contains("pwsqeez") || low.contains("pwasm")) return Model_Leviathan8;
     if (low.contains("opbox") || low.contains("op16") || low.contains("digitone") || (low.contains("elektron") && !low.contains("elektronik")) || low.contains("wavetone") || low.contains("swarmer") || low.contains("fmdrum") || low.contains("supervoid") || low.contains("fmtone")) return Model_OpBoxII;
     if (low == "lowline" || low.contains("lowline") || low.contains("ll4") || low == "slap" || low.contains("slappm1") || low.contains("slapbass") || low.contains("marcusmiller") || low.contains("jbass") || low.contains("jazzbass") || low.contains("stingray") || low.contains("thumbpop") || low.contains("fretclank")) return Model_Slap;
+    if (low == "bratty" || low.contains("bratty") || low == "br1" || low.contains("trumpet") || low.contains("trompet") || low.contains("trombone") || low.contains("trombon") || low.contains("flugelhorn") || low.contains("frenchhorn") || low.contains("tuba") || low.contains("saxophone") || low.contains("saksafon") || low.contains("altosax") || low.contains("tenorsax") || low.contains("clarinet") || low.contains("klarnet") || low.contains("oboe") || low.contains("obua") || low.contains("flute") || low.contains("flut") || low.contains("piccolo") || low.contains("pikolo") || low.contains("woodwind") || low.contains("brasssection")) return Model_Bratty;
     if (low.contains("colossus") || low.contains("system55") || low.contains("moogmodular") || low.contains("modular55") || low.contains("914ffb") || low.contains("960seq")) return Model_Colossus55;
     if (low.contains("monolith") || low.contains("minimoog") || low.contains("moog") || low.contains("modeld")) return Model_MonolithD;
     if (low.contains("patchwerk") || low.contains("2600") || low.contains("arp2600")) return Model_Patchwerk2600;
@@ -364,7 +369,8 @@ bool FactoryPresets::applyFromJson(const juce::var& json,
                                    WavetableBank& bank,
                                    juce::String& outPresetName,
                                    juce::String& outDescription,
-                                   bool preserveExistingState)
+                                   bool preserveExistingState,
+                                   bool applyAiSafetyClamps)
 {
     if (!json.isObject())
         return false;
@@ -473,6 +479,7 @@ bool FactoryPresets::applyFromJson(const juce::var& json,
         }
     }
 
+    const int detectedSmBeforeLoop = detectModel();
     for (const auto& prop : obj->getProperties())
     {
         juce::String id = resolveParamAlias(prop.name.toString());
@@ -536,17 +543,26 @@ bool FactoryPresets::applyFromJson(const juce::var& json,
             }
 
             // Safety Guard 1: If AI accidentally output normalized 0..1 for flt_cutoff / flt2_cutoff instead of Hz, convert log-Hz!
-            if ((id == ParamID::fltCutoff || id == ParamID::flt2Cutoff) && rawVal > 0.0f && rawVal <= 1.0f)
+            if (applyAiSafetyClamps && (id == ParamID::fltCutoff || id == ParamID::flt2Cutoff) && rawVal > 0.0f && rawVal <= 1.0f)
                 rawVal = 20.0f * std::pow(1000.0f, rawVal);
 
-            // Safety Guard 2: Prevent extreme noisy/self-oscillating values on noise/distortion/resonance
-            if (id == ParamID::noiseLevel) rawVal = juce::jlimit(0.0f, 0.35f, rawVal);
-            if (id == ParamID::fltRes || id == ParamID::flt2Res) rawVal = juce::jlimit(0.0f, 0.85f, rawVal);
-            if (id == ParamID::fltDrive || id == ParamID::flt2Drive) rawVal = juce::jlimit(0.0f, 0.65f, rawVal);
-            if (id == ParamID::fxDistDrive) rawVal = juce::jlimit(0.0f, 0.70f, rawVal);
-            if (id == ParamID::fxDistMix)   rawVal = juce::jlimit(0.0f, 0.65f, rawVal);
-            if (id == ParamID::oscALevel || id == ParamID::oscBLevel)
-                rawVal = juce::jlimit(0.0f, 0.85f, rawVal);
+            // Safety Guard 2: Prevent extreme noisy/self-oscillating AI values (never truncate saved User Presets or repurposed hardware synth controls!)
+            const int curSmForClamp = (detectedSmBeforeLoop >= 0)
+                ? detectedSmBeforeLoop
+                : static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::synthModel)->load()));
+            if (applyAiSafetyClamps)
+            {
+                if (curSmForClamp == Model_LarusDefault)
+                {
+                    if (id == ParamID::noiseLevel) rawVal = juce::jlimit(0.0f, 0.35f, rawVal);
+                    if (id == ParamID::fltRes || id == ParamID::flt2Res) rawVal = juce::jlimit(0.0f, 0.85f, rawVal);
+                    if (id == ParamID::fltDrive || id == ParamID::flt2Drive) rawVal = juce::jlimit(0.0f, 0.65f, rawVal);
+                    if (id == ParamID::oscALevel || id == ParamID::oscBLevel)
+                        rawVal = juce::jlimit(0.0f, 0.85f, rawVal);
+                }
+                if (id == ParamID::fxDistDrive) rawVal = juce::jlimit(0.0f, 0.70f, rawVal);
+                if (id == ParamID::fxDistMix)   rawVal = juce::jlimit(0.0f, 0.65f, rawVal);
+            }
 
             float norm = p->convertTo0to1(rawVal);
             p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, norm));
@@ -573,45 +589,49 @@ bool FactoryPresets::applyFromJson(const juce::var& json,
     };
 
     const int activeSmForAuto = static_cast<int>(std::round(apvts.getRawParameterValue(ParamID::synthModel)->load()));
-    // Hohner Clav, Matrix II, Cosmograph, OpBox II & Slap re-purpose sub_on: never auto-flip them!
-    const bool rockerEqModel = (activeSmForAuto == Model_Clav || activeSmForAuto == Model_MatrixII || activeSmForAuto == Model_Cosmograph || activeSmForAuto == Model_OpBoxII || activeSmForAuto == Model_Slap);
-    if (!rockerEqModel && !wasExplicitlyOff(ParamID::oscBOn) && (hasPositive(ParamID::oscBLevel, 0.05f) || hasAnyKey(ParamID::oscBEngine)))
-        setParamDirect(ParamID::oscBOn, 1.0f);
-    if (!rockerEqModel && !wasExplicitlyOff(ParamID::subOn) && hasPositive(ParamID::subLevel, 0.05f))
-        setParamDirect(ParamID::subOn, 1.0f);
-    if (activeSmForAuto != Model_Slap && activeSmForAuto != Model_OpBoxII && activeSmForAuto != Model_Leviathan8 && activeSmForAuto != Model_Cosmograph && activeSmForAuto != Model_MatrixII && activeSmForAuto != Model_MelloMicro && activeSmForAuto != Model_Subharmonix && activeSmForAuto != Model_NordicLead && activeSmForAuto != Model_MagneOM1 && activeSmForAuto != Model_SubStationII && activeSmForAuto != Model_OracleV && activeSmForAuto != Model_Helios8 && activeSmForAuto != Model_Solstice80 && activeSmForAuto != Model_Aurelia106 && activeSmForAuto != Model_TitanXa && activeSmForAuto != Model_MonolithD && activeSmForAuto != Model_Patchwerk2600 && activeSmForAuto != Model_Viper20 && activeSmForAuto != Model_Pulse101 && activeSmForAuto != Model_NomadII && activeSmForAuto != Model_Vektor7 && activeSmForAuto != Model_ClavierII && activeSmForAuto != Model_Hexa6 && activeSmForAuto != Model_MeridianM1 && activeSmForAuto != Model_VirtuosoVL1 && activeSmForAuto != Model_Colossus55 && activeSmForAuto != Model_Cobalt22 && activeSmForAuto != Model_HyperTwin && activeSmForAuto != Model_PhaseZ1 && activeSmForAuto != Model_Clav && activeSmForAuto != Model_TitanX8 && activeSmForAuto != Model_GrandM && activeSmForAuto != Model_Brute12 && activeSmForAuto != Model_PutneyVCS3 && activeSmForAuto != Model_ChromaPlane
-        && !wasExplicitlyOff(ParamID::flt2On) && (hasAnyKey(ParamID::flt2Cutoff) || hasAnyKey(ParamID::flt2Mode)))
-        setParamDirect(ParamID::flt2On, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxChorusOn) && hasPositive(ParamID::fxChorusMix))
-        setParamDirect(ParamID::fxChorusOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxDistOn) && (hasPositive(ParamID::fxDistMix) && hasPositive(ParamID::fxDistDrive, 0.05f)))
-        setParamDirect(ParamID::fxDistOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxPhaserOn) && hasPositive(ParamID::fxPhaserMix))
-        setParamDirect(ParamID::fxPhaserOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxDelayOn) && hasPositive(ParamID::fxDelayMix))
-        setParamDirect(ParamID::fxDelayOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxReverbOn) && hasPositive(ParamID::fxReverbMix))
-        setParamDirect(ParamID::fxReverbOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxVhsOn) && hasPositive(ParamID::fxVhsMix))
-        setParamDirect(ParamID::fxVhsOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxOttOn) && hasPositive(ParamID::fxOttMix))
-        setParamDirect(ParamID::fxOttOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxShimmerOn) && hasPositive(ParamID::fxShimmerMix))
-        setParamDirect(ParamID::fxShimmerOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxPumpOn) && hasPositive(ParamID::fxPumpDepth, 0.05f))
-        setParamDirect(ParamID::fxPumpOn, 1.0f);
-    if (!wasExplicitlyOff(ParamID::fxEqOn)
-        && ((hasAnyKey(ParamID::fxEqLow)  && std::abs(provided[ParamID::fxEqLow])  > 0.3f)
-         || (hasAnyKey(ParamID::fxEqMid)  && std::abs(provided[ParamID::fxEqMid])  > 0.3f)
-         || (hasAnyKey(ParamID::fxEqHigh) && std::abs(provided[ParamID::fxEqHigh]) > 0.3f)))
-        setParamDirect(ParamID::fxEqOn, 1.0f);
-    for (int l = 1; l <= 3; ++l)
+    // Only auto-activate oscb_on / sub_on / flt2_on for AI patches on Model_LarusDefault (hardware synths repurpose these switches!)
+    if (applyAiSafetyClamps && activeSmForAuto == Model_LarusDefault)
     {
-        if (!wasExplicitlyOff(ParamID::lfoSync(l)) && hasAnyKey(ParamID::lfoSyncDiv(l)))
-            setParamDirect(ParamID::lfoSync(l), 1.0f);
+        if (!wasExplicitlyOff(ParamID::oscBOn) && (hasPositive(ParamID::oscBLevel, 0.05f) || hasAnyKey(ParamID::oscBEngine)))
+            setParamDirect(ParamID::oscBOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::subOn) && hasPositive(ParamID::subLevel, 0.05f))
+            setParamDirect(ParamID::subOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::flt2On) && (hasAnyKey(ParamID::flt2Cutoff) || hasAnyKey(ParamID::flt2Mode)))
+            setParamDirect(ParamID::flt2On, 1.0f);
     }
-    if (!wasExplicitlyOff(ParamID::arpOn) && (hasAnyKey(ParamID::arpMode) || hasAnyKey(ParamID::arpRate)))
-        setParamDirect(ParamID::arpOn, 1.0f);
+    if (applyAiSafetyClamps)
+    {
+        if (!wasExplicitlyOff(ParamID::fxChorusOn) && hasPositive(ParamID::fxChorusMix))
+            setParamDirect(ParamID::fxChorusOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::fxDistOn) && (hasPositive(ParamID::fxDistMix) && hasPositive(ParamID::fxDistDrive, 0.05f)))
+            setParamDirect(ParamID::fxDistOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::fxPhaserOn) && hasPositive(ParamID::fxPhaserMix))
+            setParamDirect(ParamID::fxPhaserOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::fxDelayOn) && hasPositive(ParamID::fxDelayMix))
+            setParamDirect(ParamID::fxDelayOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::fxReverbOn) && hasPositive(ParamID::fxReverbMix))
+            setParamDirect(ParamID::fxReverbOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::fxVhsOn) && hasPositive(ParamID::fxVhsMix))
+            setParamDirect(ParamID::fxVhsOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::fxOttOn) && hasPositive(ParamID::fxOttMix))
+            setParamDirect(ParamID::fxOttOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::fxShimmerOn) && hasPositive(ParamID::fxShimmerMix))
+            setParamDirect(ParamID::fxShimmerOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::fxPumpOn) && hasPositive(ParamID::fxPumpDepth, 0.05f))
+            setParamDirect(ParamID::fxPumpOn, 1.0f);
+        if (!wasExplicitlyOff(ParamID::fxEqOn)
+            && ((hasAnyKey(ParamID::fxEqLow)  && std::abs(provided[ParamID::fxEqLow])  > 0.3f)
+             || (hasAnyKey(ParamID::fxEqMid)  && std::abs(provided[ParamID::fxEqMid])  > 0.3f)
+             || (hasAnyKey(ParamID::fxEqHigh) && std::abs(provided[ParamID::fxEqHigh]) > 0.3f)))
+            setParamDirect(ParamID::fxEqOn, 1.0f);
+        for (int l = 1; l <= 3; ++l)
+        {
+            if (!wasExplicitlyOff(ParamID::lfoSync(l)) && hasAnyKey(ParamID::lfoSyncDiv(l)))
+                setParamDirect(ParamID::lfoSync(l), 1.0f);
+        }
+        if (!wasExplicitlyOff(ParamID::arpOn) && (hasAnyKey(ParamID::arpMode) || hasAnyKey(ParamID::arpRate)))
+            setParamDirect(ParamID::arpOn, 1.0f);
+    }
 
     auto readFloatArr = [&](const juce::String& key) -> std::vector<float>
     {

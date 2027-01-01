@@ -49,6 +49,7 @@ public:
         stepCounter = 0;
         samplesUntilNextStep = 0.0;
         currentStepSlide = false;
+        wasArpOn = false;
         currentPlayStep.store(-1, std::memory_order_relaxed);
     }
 
@@ -254,20 +255,50 @@ public:
         // Fast pass-through if Arp, Chord, Scale, pending strum queue, and active expanded chords are all inactive
         if (!arpOn && chordMode == 0 && scaleLock == 0 && pendingStrumNotes.empty() && activeNoteChordCount == 0)
         {
-            if (!activeOutputNotes.empty() || !heldNotes.empty())
+            if (wasArpOn || !activeOutputNotes.empty() || !heldNotes.empty())
             {
                 for (int n : activeOutputNotes)
-                    midi.addEvent(juce::MidiMessage::noteOff(1, n), 0);
+                    midi.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), 0);
                 activeOutputNotes.clear();
                 heldNotes.clear();
+                rawToQuantizedArp.fill(-1);
                 pendingStrumNotes.clear();
                 currentStepSlide = false;
+                wasArpOn = false;
                 currentPlayStep.store(-1, std::memory_order_relaxed);
             }
             return;
         }
 
         outMidiScratch.clear();
+
+        // Handle Arp ON <-> OFF transitions cleanly BEFORE flushing pending strummed notes (prevents delayed noteOn after noteOff!)
+        if (wasArpOn && !arpOn)
+        {
+            pendingStrumNotes.clear();
+            for (int n : activeOutputNotes)
+                outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), 0);
+            activeOutputNotes.clear();
+            heldNotes.clear();
+            rawToQuantizedArp.fill(-1);
+            currentStepSlide = false;
+            currentPlayStep.store(-1, std::memory_order_relaxed);
+        }
+        else if (!wasArpOn && arpOn)
+        {
+            pendingStrumNotes.clear();
+            if (activeNoteChordCount > 0)
+            {
+                for (auto& nc : activeNoteChords)
+                {
+                    for (int oldN : nc)
+                        outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, oldN), 0);
+                    nc.clear();
+                }
+                activeNoteChordCount = 0;
+            }
+        }
+        wasArpOn = arpOn;
 
         // Flush any queued strummed chord notes due in this block (in-place compaction, zero alloc!)
         {
@@ -279,6 +310,8 @@ public:
                 {
                     int posS = juce::jlimit(0, std::max(0, numSamples - 1), pn.delaySamples);
                     outMidiScratch.addEvent(juce::MidiMessage::noteOn(pn.channel, pn.note, pn.velocity), posS);
+                    if (arpOn && !activeOutputNotes.contains(pn.note))
+                        activeOutputNotes.push_back(pn.note);
                 }
                 else
                 {
@@ -308,6 +341,7 @@ public:
                 auto msg = meta.getMessage();
                 if (msg.isNoteOn())
                 {
+                    lastInputChannel = juce::jlimit(1, 16, msg.getChannel());
                     const int rawNote = juce::jlimit(0, 127, msg.getNoteNumber());
                     auto notes = expandChord(rawNote, chordMode, scaleLock, scaleRoot);
                     // Record exact expanded notes for this raw key so changing chordMode/scaleLock mid-note NEVER causes stuck notes!
@@ -405,7 +439,10 @@ public:
                 int mapped = static_cast<int>(rawToQuantizedArp[static_cast<size_t>(rawNote)]);
                 rawToQuantizedArp[static_cast<size_t>(rawNote)] = -1;
                 int note = (mapped >= 0) ? mapped : quantizeToScale(rawNote, scaleLock, scaleRoot);
+                const bool wasHeld = heldNotes.contains(note);
                 heldNotes.removeValue(note);
+                if (!wasHeld)
+                    outMidiScratch.addEvent(msg, meta.samplePosition);
                 if (heldNotes.empty())
                 {
                     pendingStrumNotes.clear();
@@ -451,8 +488,9 @@ public:
         while (pos < numSamples)
         {
             // Check gate-off (suppressed on slide/tie steps so mono/legato synths glide cleanly into next note!)
-            if (!activeOutputNotes.empty() && !currentStepSlide && samplesUntilGateOff <= 0.0)
+            if ((!activeOutputNotes.empty() || !pendingStrumNotes.empty()) && !currentStepSlide && samplesUntilGateOff <= 0.0)
             {
+                pendingStrumNotes.clear();
                 for (int n : activeOutputNotes)
                     outMidiScratch.addEvent(juce::MidiMessage::noteOff(lastInputChannel, n), pos);
                 activeOutputNotes.clear();
@@ -463,6 +501,9 @@ public:
                 int stepIdx = stepCounter % kNumSteps;
                 currentPlayStep.store(stepIdx, std::memory_order_relaxed);
                 const auto& st = localSteps[static_cast<size_t>(stepIdx)];
+
+                // Purge any un-emitted delayed strum notes from the previous step so they NEVER fire after noteOff!
+                pendingStrumNotes.clear();
 
                 // Remember previous active notes when sliding so new NoteOn overlaps BEFORE old NoteOff (authentic TB-303/legato slide!)
                 FixedList<int, 64> prevSlideNotes;
@@ -547,10 +588,14 @@ public:
                         float vel = juce::jlimit(0.10f, 1.0f, baseVel * (1.0f + randSigned() * humanize * 0.22f));
                         int offset = pos + static_cast<int>(ni) * strumStepSamples;
                         if (offset < numSamples)
+                        {
                             outMidiScratch.addEvent(juce::MidiMessage::noteOn(lastInputChannel, n, vel), offset);
+                            activeOutputNotes.push_back(n);
+                        }
                         else
+                        {
                             pendingStrumNotes.push_back({ lastInputChannel, n, vel, offset - numSamples });
-                        activeOutputNotes.push_back(n);
+                        }
                     }
                 }
 
@@ -590,6 +635,7 @@ private:
     double samplesUntilNextStep = 0.0;
     double samplesUntilGateOff  = 0.0;
     bool currentStepSlide = false;
+    bool wasArpOn = false;
     uint32_t rngState = 0x9E3779B9u;
 
     mutable juce::SpinLock stepLock;

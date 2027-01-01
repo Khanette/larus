@@ -219,8 +219,8 @@ int main()
                   "AI sanitizer converts normalized cutoff 0..1 to Hz and parses engine names");
         }
 
-        // Verify all 213 factory presets across all 32 synthesizers!
-        check(proc->getNumPrograms() == 585, "Factory library contains all 585 iconic presets (39 synths x 15: 5 Bass / 5 Keys / 5 Lead)");
+        // Verify all 600 factory presets across all 40 active synthesizers!
+        check(proc->getNumPrograms() == 600, "Factory library contains all 600 iconic presets (40 synths x 15: 5 Bass / 5 Keys / 5 Lead)");
         bool allPresetsClean = true;
         const auto& allFac = FactoryPresets::getAll();
         for (int p = 0; p < proc->getNumPrograms(); ++p)
@@ -578,6 +578,7 @@ int main()
             juce::MidiBuffer ccMoveMidi;
             ccMoveMidi.addEvent(juce::MidiMessage::controllerEvent(1, 74, 20), 0);
             proc->processBlock(buf, ccMoveMidi);
+            proc->flushPendingMidiCc();
             float cutLow = proc->getAPVTS().getRawParameterValue(ParamID::fltCutoff)->load();
             proc->clearMidiLearnForParam(ParamID::fltCutoff);
             check(learnedCC == 74 && cutLow < cutHigh,
@@ -2469,6 +2470,16 @@ int main()
                     if (auto* p = proc->getAPVTS().getParameter(ParamID::oscAWt))   p->setValueNotifyingHost(0.0f);
                     if (auto* p = proc->getAPVTS().getParameter(ParamID::fltDrive)) p->setValueNotifyingHost(0.0f);
                 }
+                if (m == Model_Bratty)
+                {
+                    // Evaluate clean solo Bb Trumpet (no vibrato/ensemble/room) for pure F0 pitch-bend tracking!
+                    if (auto* p = proc->getAPVTS().getParameter(ParamID::oscBOn))     p->setValueNotifyingHost(0.0f);
+                    if (auto* p = proc->getAPVTS().getParameter(ParamID::oscAWt))     p->setValueNotifyingHost(0.0f);
+                    if (auto* p = proc->getAPVTS().getParameter(ParamID::oscBWtPos))  p->setValueNotifyingHost(0.0f);
+                    if (auto* p = proc->getAPVTS().getParameter(ParamID::oscBDetune)) p->setValueNotifyingHost(0.0f);
+                    if (auto* p = proc->getAPVTS().getParameter(ParamID::subLevel))   p->setValueNotifyingHost(0.0f);
+                    if (auto* p = proc->getAPVTS().getParameter(ParamID::oscABlend))  p->setValueNotifyingHost(0.0f);
+                }
                 if (m == Model_PutneyVCS3)
                 {
                     // Bypass built-in spring reverb tank just like fxReverbOn for clean F0 pitch-bend tracking!
@@ -4027,7 +4038,7 @@ int main()
             if (!all95Ok) std::cout << "[GATE 29e FAIL] " << preFails << "\n";
             std::cout << "[GATE 29e] All " << numPresets << " factory presets: minRMS=" << minPreRms
                       << " maxPeak=" << maxPrePk << " maxDC=" << maxPreDc << "\n";
-            check(all95Ok && numPresets == 585, "Gate 29e: All 585 factory presets pass full forensic audio audit (finite, audible, low DC, zero clips)");
+            check(all95Ok && numPresets == 600, "Gate 29e: All 600 factory presets pass full forensic audio audit (finite, audible, low DC, zero clips)");
 
             // 29f. Hardware Authenticity Feature Proof (CS-80 Ring Mod, MS-20 12dB LPF, ARP Duophonic voiceCap=2, Poly caps!)
             bool authOk = true;
@@ -4588,7 +4599,7 @@ int main()
                     "colossus_55.png", "cobalt_22.png", "phase_z1.png", "hyper_twin.png", "clav.png",
                     "titan_x8.png", "grand_m.png", "brute_12.png", "magne_om1.png", "sub_station_ii.png",
                     "putney_vcs3.png", "chroma_plane.png", "nordic_lead.png", "subharmonix.png", "velotron_d4.png",
-                    "matrix_ii.png", "cosmograph.png", "leviathan_8.png", "opbox_ii.png", "slap.png"
+                    "matrix_ii.png", "cosmograph.png", "leviathan_8.png", "opbox_ii.png", "slap.png", "bratty.png"
                 };
                 juce::File docsShotsDir("d:/larus/docs/screenshots");
                 for (int m = 0; m < static_cast<int>(Model_Count); ++m)
@@ -12250,10 +12261,10 @@ int main()
                   "Hyper Twin Gate 66c: All 15 UDO Super Gemini presets, 4-Voice CPU (<6%) & Photo-Faithful 3D UI pass");
         }
 
-        // === GATE 67: 585-PRESET ICONIC 5/5/5 LIBRARY + ANALOG PATCH VAULT BROWSER UI ===
+        // === GATE 67: 600-PRESET ICONIC 5/5/5 LIBRARY + ANALOG PATCH VAULT BROWSER UI ===
         {
             const auto& all = FactoryPresets::getAll();
-            bool exact585 = (static_cast<int>(all.size()) == 585);
+            bool exact600 = (static_cast<int>(all.size()) == 600);
             bool exactPerSynth = true;
             int activeSynthsChecked = 0;
             for (int m = 0; m < static_cast<int>(Model_Count); ++m)
@@ -12284,8 +12295,8 @@ int main()
 
             std::cout << "[GATE 67a] Total=" << all.size() << " ActiveSynths=" << activeSynthsChecked
                       << " PerSynth5/5/5=" << exactPerSynth << " NoVektor7=" << noVektor7 << "\n";
-            check(exact585 && activeSynthsChecked == 39 && exactPerSynth && noVektor7,
-                  "Gate 67a: Exact 585 iconic presets (39 synths x 15: 5 Bass + 5 Keys + 5 Lead each) organized under synth names");
+            check(exact600 && activeSynthsChecked == 40 && exactPerSynth && noVektor7,
+                  "Gate 67a: Exact 600 iconic presets (40 synths x 15: 5 Bass + 5 Keys + 5 Lead each) organized under synth names");
 
             // 67b: Interactive Analog Patch Vault Browser UI (Open, Synth Filter, Bass/Keys/Lead Filter, Search, Audition & 1240x790 Snapshot!)
             auto proc = std::make_unique<LarusAudioProcessor>();
@@ -12334,8 +12345,8 @@ int main()
                         std::cout << "[GATE 67b] Vault active=" << activeSynthCount << " all=" << allCount
                                   << " bass=" << bassCount << " keys=" << keysCount << " lead=" << leadCount
                                   << " search='Superstition'=" << searchCount << " closed=" << closedOk << "\n";
-                        vaultOk = (activeSynthCount == 15) && (allCount == 585)
-                               && (bassCount == 195) && (keysCount == 195) && (leadCount == 195)
+                        vaultOk = (activeSynthCount == 15) && (allCount == 600)
+                               && (bassCount == 200) && (keysCount == 200) && (leadCount == 200)
                                && (searchCount >= 1) && snapOk && closedOk;
                     }
                 }
@@ -14747,8 +14758,9 @@ int main()
             setLv(ParamID::fltMode, 7.0f); // Vowel Formant
             const auto vowelF = renderLv(57);
 
-            // Filter 2 SEM 12dB Continuous Morph (LP -> HP!)
+            // Filter 2 SEM 12dB Continuous Morph (LP -> HP!) — zero Filter 2 Env/LFO mod so static cutoff = 750 Hz!
             setLv(ParamID::fltMode, 0.0f); setLv(ParamID::fltCutoff, 16000.0f); setLv(ParamID::fltRes, 0.0f);
+            setLv(ParamID::modAmt(3), 0.0f); setLv(ParamID::modAmt(4), 0.0f);
             setLv(ParamID::flt2On, 1.0f); setLv(ParamID::flt2Parallel, 0.0f); setLv(ParamID::flt2Cutoff, 750.0f); setLv(ParamID::flt2Res, 0.25f);
             setLv(ParamID::flt2Drive, 0.0f); // SEM LP
             const auto semLp = renderLv(57);
@@ -15611,6 +15623,583 @@ int main()
             check(tuneCents < 3.0f && slSrOk && worstSrDb < 1.5f && slCnt == 15 && slPreOk
                   && slStOk && slAiOk && slExprOk && slCpuPct < 5.0 && slUiOk,
                   "Lowline Gate 82c: Tuning, 44.1/96/192kHz SR invariance, 15 presets, state, AI, legato/vibrato, CPU (<5%) & CRT UI pass");
+        }
+
+        // =========================================================================
+        // AUDIT REGRESSION GATE 83: Stuck-Note, Envelope, DAW State, Preset & ASCII Verification!
+        // =========================================================================
+        {
+            auto proc = std::make_unique<LarusAudioProcessor>();
+            proc->prepareToPlay(48000.0, 256);
+            auto setP = [&](const juce::String& pid, float raw)
+            {
+                if (auto* p = proc->getAPVTS().getParameter(pid))
+                    p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(raw)));
+            };
+
+            // 83a. Nomad II Duophonic Release (C4+G4 -> release C4 -> release G4 -> ZERO stuck note!)
+            proc->selectSynthModel(Model_NomadII, true);
+            setP(ParamID::polyMode, 0.0f);
+            setP(ParamID::envRelease(1), 0.04f);
+            setP(ParamID::fxReverbOn, 0.0f);
+            setP(ParamID::fxDelayOn, 0.0f);
+            proc->getEngine().reset();
+            juce::AudioBuffer<float> buf(2, 256);
+            for (int k = 0; k < 220; ++k)
+            {
+                juce::MidiBuffer m;
+                if (k == 0)  { m.addEvent(juce::MidiMessage::noteOn(1, 60, 0.85f), 0); m.addEvent(juce::MidiMessage::noteOn(1, 67, 0.85f), 0); }
+                if (k == 12) { m.addEvent(juce::MidiMessage::noteOff(1, 60), 0); }
+                if (k == 24) { m.addEvent(juce::MidiMessage::noteOff(1, 67), 0); }
+                proc->processBlock(buf, m);
+            }
+            const float nomadTailPk = buf.getMagnitude(0, 256);
+            check(nomadTailPk < 1e-3f && proc->getEngine().getActiveVoiceCount() == 0,
+                  "Audit Gate 83a: Nomad II duophonic release produces zero stuck notes");
+
+            // 83b. Arp + Chord Strum Release (50ms strum > 1/16 gate -> ZERO stuck notes!)
+            proc->selectSynthModel(Model_LarusDefault, true);
+            setP(ParamID::arpOn, 1.0f);
+            setP(ParamID::arpRate, 2.0f);   // 1/16
+            setP(ParamID::arpGate, 0.25f);  // Short gate
+            setP(ParamID::chordMode, 4.0f); // Minor 7 (4 notes)
+            setP(ParamID::chordStrum, 55.0f);
+            setP(ParamID::envRelease(1), 0.04f);
+            setP(ParamID::fxReverbOn, 0.0f);
+            setP(ParamID::fxDelayOn, 0.0f);
+            proc->getEngine().reset();
+            for (int k = 0; k < 260; ++k)
+            {
+                juce::MidiBuffer m;
+                if (k == 0)  m.addEvent(juce::MidiMessage::noteOn(2, 60, 0.85f), 0);
+                if (k == 40) m.addEvent(juce::MidiMessage::noteOff(2, 60), 0);
+                if (k == 50) setP(ParamID::arpOn, 0.0f);
+                proc->processBlock(buf, m);
+            }
+            const float arpTailPk = buf.getMagnitude(0, 256);
+            check(arpTailPk < 1e-3f && proc->getEngine().getActiveVoiceCount() == 0,
+                  "Audit Gate 83b: Arp + Chord Strum + Arp-Off produces zero stuck notes");
+
+            // 83c. Leviathan 8 & OpBox II Live Envelopes (envVal[1] / envVal[2] must modulate HF filter/FM timbre!)
+            auto measureEnvHf = [&](int modelId, float env2Dec) -> float
+            {
+                proc->selectSynthModel(modelId, true);
+                setP(ParamID::fltCutoff, 260.0f);
+                setP(ParamID::modAmt(1), 0.85f);
+                setP(ParamID::envAttack(2), 0.002f);
+                setP(ParamID::envDecay(2), env2Dec);
+                setP(ParamID::envSustain(2), 0.0f);
+                setP(ParamID::fxReverbOn, 0.0f);
+                setP(ParamID::fxDelayOn, 0.0f);
+                proc->getEngine().reset();
+                double hfSum = 0.0;
+                float prev = 0.0f;
+                for (int k = 0; k < 48; ++k)
+                {
+                    juce::MidiBuffer m;
+                    if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, 52, 0.90f), 0);
+                    proc->processBlock(buf, m);
+                    if (k >= 12 && k < 44)
+                        for (int i = 0; i < 256; ++i)
+                        {
+                            const float cur = buf.getSample(0, i);
+                            hfSum += std::abs(cur - prev);
+                            prev = cur;
+                        }
+                }
+                return static_cast<float>(hfSum / (32.0 * 256.0));
+            };
+            const float lvShort = measureEnvHf(Model_Leviathan8, 0.02f);
+            const float lvLong  = measureEnvHf(Model_Leviathan8, 1.40f);
+            const float opShort = measureEnvHf(Model_OpBoxII, 0.02f);
+            const float opLong  = measureEnvHf(Model_OpBoxII, 1.40f);
+            check(lvLong > lvShort * 1.25f && opLong > opShort * 1.25f,
+                  "Audit Gate 83c: Leviathan 8 & OpBox II Filter/FM envelopes (env2/env3) are live");
+
+            // 83d. DAW State Persistence (Custom MSEG LFO, Macro Names & factoryPresetActive)
+            proc->selectSynthModel(Model_LarusDefault, true);
+            proc->setMacroName(0, "CYBER CUT");
+            proc->getEngine().getCustomLfoCurve(0).setPoints({ { 0.0f, 0.1f }, { 0.4f, 0.9f }, { 1.0f, 0.2f } });
+            juce::MemoryBlock mb;
+            proc->getStateInformation(mb);
+            auto proc2 = std::make_unique<LarusAudioProcessor>();
+            proc2->setStateInformation(mb.getData(), static_cast<int>(mb.getSize()));
+            const auto restoredPts = proc2->getEngine().getCustomLfoCurve(0).getPoints();
+            check(!proc2->isFactoryPresetActive()
+                  && proc2->getMacroName(0) == "CYBER CUT"
+                  && restoredPts.size() == 3
+                  && std::abs(restoredPts[1].y - 0.9f) < 0.01f,
+                  "Audit Gate 83d: DAW state persists Custom MSEG LFO, Macro Names & factoryPresetActive");
+
+            // 83e. User Preset Exact Round-Trip on Classic Synths (zero default-strip & zero clamp truncation!)
+            proc->selectSynthModel(Model_OpBoxII, true);
+            setP(ParamID::flt2Drive, 0.88f);
+            setP(ParamID::flt2Res, 0.90f);
+            juce::File tmpPreset = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                       .getChildFile("larus_audit_roundtrip.laruspreset");
+            const bool savedOk = PresetManager::saveUserPresetToFile(
+                tmpPreset, "Audit OpBox", "User", "test", "Exact roundtrip", false,
+                proc->getAPVTS(), proc->getEngine().getWavetableBank(), proc->getEngine().getArpEngine());
+            proc->selectSynthModel(Model_LarusDefault, true);
+            juce::String rn, rd;
+            const bool loadedOk = PresetManager::loadUserPreset(
+                tmpPreset, proc->getAPVTS(), proc->getEngine().getWavetableBank(), proc->getEngine().getArpEngine(), rn, rd);
+            tmpPreset.deleteFile();
+            const float rF2Drv = proc->getAPVTS().getRawParameterValue(ParamID::flt2Drive)->load();
+            const float rF2Res = proc->getAPVTS().getRawParameterValue(ParamID::flt2Res)->load();
+            check(savedOk && loadedOk && std::abs(rF2Drv - 0.88f) < 0.02f && std::abs(rF2Res - 0.90f) < 0.02f,
+                  "Audit Gate 83e: User preset exact round-trip preserves hardware controls without clamping");
+
+            // 83f. All 600 Factory Presets pure 7-bit ASCII (zero invalid UTF-8 / Windows-1252 bytes!)
+            bool allPresetAscii = true;
+            for (const auto& pr : FactoryPresets::getAll())
+            {
+                auto checkAscii = [&](const juce::String& s)
+                {
+                    for (int i = 0; i < s.length(); ++i)
+                        if (s[i] >= 128) allPresetAscii = false;
+                };
+                checkAscii(pr.name);
+                checkAscii(pr.description);
+            }
+            check(allPresetAscii, "Audit Gate 83f: All 600 factory preset names & descriptions are pure 7-bit ASCII");
+        }
+
+        // =========================================================================
+        // GATE 84: BRATTY (Model_Bratty = 40) — PHYSICAL MODELING BRASS & WOODWIND SUITE
+        // =========================================================================
+        {
+            auto proc = std::make_unique<LarusAudioProcessor>();
+            proc->prepareToPlay(48000.0, 256);
+
+            auto setBr = [&](const juce::String& id, float raw)
+            {
+                if (auto* p = proc->getAPVTS().getParameter(id))
+                    p->setValueNotifyingHost(p->convertTo0to1(raw));
+            };
+            auto disableBrFx = [&]()
+            {
+                setBr(ParamID::fxChorusOn, 0.0f); setBr(ParamID::fxDistOn, 0.0f);
+                setBr(ParamID::fxPhaserOn, 0.0f); setBr(ParamID::fxDelayOn, 0.0f);
+                setBr(ParamID::fxReverbOn, 0.0f); setBr(ParamID::fxEqOn, 0.0f);
+            };
+            auto captureBr = [&](int midiNote, float vel, int totalBlks, int skipBlks) -> std::vector<float>
+            {
+                proc->getEngine().reset();
+                juce::AudioBuffer<float> b(2, 256);
+                std::vector<float> mono;
+                mono.reserve(static_cast<size_t>((totalBlks - skipBlks) * 256));
+                for (int k = 0; k < totalBlks; ++k)
+                {
+                    juce::MidiBuffer m;
+                    if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, midiNote, vel), 0);
+                    proc->processBlock(b, m);
+                    if (k >= skipBlks)
+                        for (int i = 0; i < 256; ++i)
+                            mono.push_back(0.5f * (b.getSample(0, i) + b.getSample(1, i)));
+                }
+                return mono;
+            };
+            auto dftMagAt = [](const std::vector<float>& x, double hz, double sr) -> double
+            {
+                const int N = std::min(static_cast<int>(x.size()), 4096);
+                double re = 0.0, im = 0.0;
+                const double w = 2.0 * juce::MathConstants<double>::pi * hz / sr;
+                for (int n = 0; n < N; ++n)
+                {
+                    const double win = 0.5 - 0.5 * std::cos(2.0 * juce::MathConstants<double>::pi * n / std::max(1, N - 1));
+                    const double v = static_cast<double>(x[static_cast<size_t>(n)]) * win;
+                    re += v * std::cos(w * n);
+                    im -= v * std::sin(w * n);
+                }
+                return std::sqrt(re * re + im * im) / std::max(1, N);
+            };
+            auto calcCentroid = [&](const std::vector<float>& x, double f0, double sr) -> double
+            {
+                double num = 0.0, den = 1e-12;
+                for (int h = 1; h <= 14; ++h)
+                {
+                    const double fh = f0 * h;
+                    if (fh > 0.45 * sr) break;
+                    const double m = dftMagAt(x, fh, sr);
+                    num += fh * m;
+                    den += m;
+                }
+                return num / den;
+            };
+
+            // 84a: All 12 Brass & Woodwind acoustic physics models!
+            bool all12Ok = true;
+            std::string instSummary;
+            for (int inst = 0; inst < Bratty_Count; ++inst)
+            {
+                proc->selectSynthModel(Model_Bratty, true);
+                disableBrFx();
+                setBr(ParamID::oscBOn, (inst >= 6) ? 1.0f : 0.0f);
+                setBr(ParamID::oscAWt, static_cast<float>(inst % 6));
+                setBr(ParamID::oscBWtPos, 0.0f); // steady vibrato off for clean measure
+                setBr(ParamID::oscBDetune, 0.0f);
+                setBr(ParamID::subLevel, 0.0f);
+                const int testNote = (inst == Bratty_Tuba) ? 45 : (inst == Bratty_Trombone ? 50 : 60);
+                auto sig = captureBr(testNote, 0.85f, 36, 12);
+                double sq = 0.0, dcSum = 0.0;
+                float pk = 0.0f;
+                bool fin = true;
+                for (float v : sig)
+                {
+                    if (!std::isfinite(v)) fin = false;
+                    sq += static_cast<double>(v) * v;
+                    dcSum += v;
+                    pk = std::max(pk, std::abs(v));
+                }
+                const float rms = static_cast<float>(std::sqrt(sq / std::max<size_t>(1, sig.size())));
+                const float dc  = static_cast<float>(std::abs(dcSum / std::max<size_t>(1, sig.size())));
+                if (!fin || rms < 0.012f || pk > 0.99f || dc > 0.025f)
+                {
+                    all12Ok = false;
+                    instSummary += "FAIL#" + std::to_string(inst) + "(rms=" + std::to_string(rms) + ",pk=" + std::to_string(pk) + ") ";
+                }
+            }
+
+            // Trumpet Hirschberg-Msallam brass shockwave steepening (soft vs ff brattiness)
+            proc->selectSynthModel(Model_Bratty, true);
+            disableBrFx();
+            setBr(ParamID::oscBOn, 0.0f); setBr(ParamID::oscAWt, 0.0f);
+            setBr(ParamID::oscBWtPos, 0.0f); setBr(ParamID::oscBDetune, 0.0f); setBr(ParamID::subLevel, 0.0f);
+            setBr(ParamID::oscAWtPos, 0.30f); setBr(ParamID::oscAWarpAmt, 0.12f);
+            auto tptSoft = captureBr(60, 0.65f, 36, 14);
+            setBr(ParamID::oscAWtPos, 0.94f); setBr(ParamID::oscAWarpAmt, 0.92f);
+            auto tptFort = captureBr(60, 0.95f, 36, 14);
+            const double f0C4 = 261.625565;
+            const double cSoft = calcCentroid(tptSoft, f0C4, 48000.0);
+            const double cFort = calcCentroid(tptFort, f0C4, 48000.0);
+            const bool brassShockOk = (cFort > cSoft * 1.15);
+
+            // Miles Davis Harmon Mute (fltMode=2) shifts nasal 2.1-3.4kHz ratio above Open (fltMode=0)
+            setBr(ParamID::oscAWtPos, 0.72f); setBr(ParamID::oscAWarpAmt, 0.55f);
+            setBr(ParamID::fltMode, 0.0f);
+            auto tptOpen = captureBr(60, 0.85f, 36, 14);
+            setBr(ParamID::fltMode, 2.0f);
+            auto tptHarmon = captureBr(60, 0.85f, 36, 14);
+            auto nasalRatio = [&](const std::vector<float>& x) -> double
+            {
+                const double low = dftMagAt(x, f0C4, 48000.0) + dftMagAt(x, 2.0 * f0C4, 48000.0) + 1e-9;
+                const double hi  = dftMagAt(x, 8.0 * f0C4, 48000.0) + dftMagAt(x, 9.0 * f0C4, 48000.0) + dftMagAt(x, 10.0 * f0C4, 48000.0);
+                return hi / low;
+            };
+            const bool harmonMuteOk = (nasalRatio(tptHarmon) > nasalRatio(tptOpen) * 1.25);
+
+            // Cylindrical Closed-Open Clarinet (odd-harmonic dominance!) vs Conical Alto Saxophone (even+odd)
+            proc->selectSynthModel(Model_Bratty, true);
+            disableBrFx();
+            setBr(ParamID::oscBOn, 1.0f); setBr(ParamID::oscBWtPos, 0.0f); setBr(ParamID::oscBDetune, 0.0f); setBr(ParamID::subLevel, 0.0f);
+            setBr(ParamID::oscAWtPos, 0.72f); setBr(ParamID::oscAWarpAmt, 0.45f);
+            setBr(ParamID::oscAWt, 2.0f); // Clarinet
+            auto clarSig = captureBr(60, 0.82f, 36, 14);
+            setBr(ParamID::oscAWt, 0.0f); // Alto Sax
+            auto saxSig  = captureBr(60, 0.82f, 36, 14);
+            auto oddEvenRatio = [&](const std::vector<float>& x) -> double
+            {
+                const double odd  = dftMagAt(x, f0C4, 48000.0) + dftMagAt(x, 3.0 * f0C4, 48000.0) + dftMagAt(x, 5.0 * f0C4, 48000.0);
+                const double even = dftMagAt(x, 2.0 * f0C4, 48000.0) + dftMagAt(x, 4.0 * f0C4, 48000.0) + dftMagAt(x, 6.0 * f0C4, 48000.0) + 1e-9;
+                return odd / even;
+            };
+            const double clarOE = oddEvenRatio(clarSig);
+            const double saxOE  = oddEvenRatio(saxSig);
+            const bool clarinetOddOk = (clarOE > 1.35 && clarOE > saxOE * 1.25);
+
+            // Piccolo (+1 octave over Concert Flute on same MIDI note!)
+            setBr(ParamID::oscAWt, 4.0f); // Flute
+            auto fluteSig = captureBr(69, 0.80f, 36, 14); // A4 = 440Hz
+            setBr(ParamID::oscAWt, 5.0f); // Piccolo
+            auto piccSig  = captureBr(69, 0.80f, 36, 14); // A5 = 880Hz
+            const bool piccOctOk = (dftMagAt(piccSig, 880.0, 48000.0) > dftMagAt(piccSig, 440.0, 48000.0) * 3.0)
+                                && (dftMagAt(fluteSig, 440.0, 48000.0) > dftMagAt(fluteSig, 220.0, 48000.0) * 3.0);
+
+            std::cout << "[BRATTY GATE 84a] all12=" << all12Ok << " " << instSummary
+                      << "| TptShock=" << cSoft << "->" << cFort << "Hz(" << brassShockOk << ")"
+                      << " | Harmon=" << harmonMuteOk
+                      << " | ClarOE=" << clarOE << " vs SaxOE=" << saxOE << "(" << clarinetOddOk << ")"
+                      << " | Picc+1oct=" << piccOctOk << "\n";
+            check(all12Ok && brassShockOk && harmonMuteOk && clarinetOddOk && piccOctOk,
+                  "Bratty Gate 84a: All 12 brass/woodwind models, Hirschberg shockwave, Harmon mute, Clarinet odd-harmonics & Piccolo +1oct verified");
+
+            // 84b: Growl, Stereo Ensemble Width & Studio Body Room Decay Tail
+            proc->selectSynthModel(Model_Bratty, true);
+            disableBrFx();
+            setBr(ParamID::oscBOn, 1.0f); setBr(ParamID::oscAWt, 1.0f); // Tenor Sax
+            setBr(ParamID::oscABlend, 0.78f); // Growl!
+            setBr(ParamID::oscBDetune, 0.75f); // 3-player stereo ensemble!
+            setBr(ParamID::subLevel, 0.65f);   // Acoustic studio body room!
+            proc->getEngine().reset();
+            juce::AudioBuffer<float> gBuf(2, 256);
+            double diffSq = 0.0, tailSq = 0.0;
+            bool stageFin = true;
+            for (int k = 0; k < 64; ++k)
+            {
+                juce::MidiBuffer m;
+                if (k == 0)  m.addEvent(juce::MidiMessage::noteOn(1, 57, 0.88f), 0);
+                if (k == 24) m.addEvent(juce::MidiMessage::noteOff(1, 57), 0);
+                proc->processBlock(gBuf, m);
+                for (int i = 0; i < 256; ++i)
+                {
+                    const float l = gBuf.getSample(0, i);
+                    const float r = gBuf.getSample(1, i);
+                    if (!std::isfinite(l) || !std::isfinite(r)) stageFin = false;
+                    if (k >= 10 && k < 24) diffSq += static_cast<double>(l - r) * (l - r);
+                    if (k >= 34 && k < 56) tailSq += 0.5 * (static_cast<double>(l) * l + static_cast<double>(r) * r);
+                }
+            }
+            const float stereoDiffRms = static_cast<float>(std::sqrt(diffSq / (14.0 * 256.0)));
+            const float roomTailRms   = static_cast<float>(std::sqrt(tailSq / (22.0 * 256.0)));
+
+            // Legato Slur + MIDI CC2 Breath & CC11 Expression verification!
+            proc->selectSynthModel(Model_Bratty, true);
+            disableBrFx();
+            setBr(ParamID::polyMode, 2.0f); setBr(ParamID::glideTime, 0.04f);
+            setBr(ParamID::oscBOn, 0.0f);   setBr(ParamID::oscAWt, 2.0f); // Tenor Trombone slide legato!
+            proc->getEngine().reset();
+            bool legSlurOk = true;
+            float legMaxStep = 0.0f, prevL = 0.0f;
+            for (int k = 0; k < 28; ++k)
+            {
+                juce::MidiBuffer m;
+                if (k == 0)  m.addEvent(juce::MidiMessage::noteOn(1, 50, 0.82f), 0);
+                if (k == 12) m.addEvent(juce::MidiMessage::noteOn(1, 57, 0.82f), 0); // Slur up a 5th!
+                proc->processBlock(gBuf, m);
+                for (int i = 0; i < 256; ++i)
+                {
+                    const float l = gBuf.getSample(0, i);
+                    if (!std::isfinite(l)) legSlurOk = false;
+                    if (k == 12 && i < 16) legMaxStep = std::max(legMaxStep, std::abs(l - prevL));
+                    prevL = l;
+                }
+            }
+            const bool legMidiTracked = (static_cast<int>(std::round(proc->getEngine().getBrattyActiveMidi())) == 57);
+
+            // CC2 Breath Controller dynamic response (CC2=25 piano vs CC2=120 fortissimo!)
+            auto measCc2 = [&](int cc2Val) -> float
+            {
+                proc->getEngine().reset();
+                double sq = 0.0;
+                for (int k = 0; k < 24; ++k)
+                {
+                    juce::MidiBuffer m;
+                    if (k == 0)
+                    {
+                        m.addEvent(juce::MidiMessage::controllerEvent(1, 2, cc2Val), 0);
+                        m.addEvent(juce::MidiMessage::noteOn(1, 60, 0.85f), 0);
+                    }
+                    proc->processBlock(gBuf, m);
+                    if (k >= 12)
+                        for (int i = 0; i < 256; ++i)
+                            sq += static_cast<double>(gBuf.getSample(0, i)) * gBuf.getSample(0, i);
+                }
+                return static_cast<float>(std::sqrt(sq / (12.0 * 256.0)));
+            };
+            const float cc2Soft = measCc2(24);
+            const float cc2Loud = measCc2(122);
+            const bool cc2ExprOk = (cc2Loud > cc2Soft * 1.25f);
+
+            std::cout << "[BRATTY GATE 84b] stageFin=" << stageFin << " stereoDiff=" << stereoDiffRms
+                      << " roomTail=" << roomTailRms << " legSlur=" << legSlurOk << "(step=" << legMaxStep
+                      << ",midi=" << legMidiTracked << ") cc2=" << cc2Soft << "->" << cc2Loud << "(" << cc2ExprOk << ")\n";
+            check(stageFin && stereoDiffRms > 0.010f && roomTailRms > 0.002f
+                  && legSlurOk && legMaxStep < 0.35f && legMidiTracked && cc2ExprOk,
+                  "Bratty Gate 84b: Growl, stereo ensemble, body room tail, click-free legato slur & CC2 breath dynamics verified");
+
+            // 84c: Exact Tuning (A3=220Hz < 3c), SR Invariance (44.1/96/192kHz < 1.5dB), 15 Presets, State, AI, 4-Voice CPU (<5%) & 3D OLED Screenshots!
+            proc->selectSynthModel(Model_Bratty, true);
+            disableBrFx();
+            setBr(ParamID::oscBOn, 0.0f); setBr(ParamID::oscAWt, 0.0f); // Solo Trumpet
+            setBr(ParamID::oscBWtPos, 0.0f); setBr(ParamID::oscBDetune, 0.0f);
+            setBr(ParamID::subLevel, 0.0f); setBr(ParamID::oscABlend, 0.0f);
+            auto tuneSig = captureBr(57, 0.85f, 64, 32); // Steady-state A3 = 220 Hz (after physical bore pitch lock-in!)
+            double bestHz = 220.0, bestMag = -1.0;
+            for (double hz = 216.0; hz <= 224.0; hz += 0.1)
+            {
+                const double m = dftMagAt(tuneSig, hz, 48000.0);
+                if (m > bestMag) { bestMag = m; bestHz = hz; }
+            }
+            const float tuneCents = static_cast<float>(std::abs(1200.0 * std::log2(bestHz / 220.0)));
+
+            // SR Invariance across 44.1 / 48 / 96 / 192 kHz
+            auto measSrRms = [&](double sr) -> float
+            {
+                auto pSr = std::make_unique<LarusAudioProcessor>();
+                pSr->prepareToPlay(sr, 256);
+                pSr->selectSynthModel(Model_Bratty, true);
+                auto sP = [&](const juce::String& id, float raw) {
+                    if (auto* p = pSr->getAPVTS().getParameter(id)) p->setValueNotifyingHost(p->convertTo0to1(raw));
+                };
+                sP(ParamID::fxReverbOn, 0.0f); sP(ParamID::oscBWtPos, 0.0f); sP(ParamID::oscBDetune, 0.0f); sP(ParamID::subLevel, 0.0f);
+                pSr->getEngine().reset();
+                const int blks = static_cast<int>(std::round(0.28 * sr / 256.0));
+                const int skip = blks / 2;
+                juce::AudioBuffer<float> b(2, 256);
+                double sq = 0.0;
+                int cnt = 0;
+                for (int k = 0; k < blks; ++k)
+                {
+                    juce::MidiBuffer m;
+                    if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, 60, 0.85f), 0);
+                    pSr->processBlock(b, m);
+                    if (k >= skip)
+                        for (int i = 0; i < 256; ++i)
+                        {
+                            const float v = 0.5f * (b.getSample(0, i) + b.getSample(1, i));
+                            if (!std::isfinite(v)) return -1.0f;
+                            sq += static_cast<double>(v) * v;
+                            ++cnt;
+                        }
+                }
+                return static_cast<float>(std::sqrt(sq / std::max(1, cnt)));
+            };
+            const float ref48 = measSrRms(48000.0);
+            float worstSrDb = 0.0f;
+            bool brSrOk = (ref48 > 0.015f);
+            for (double sr : { 44100.0, 96000.0, 192000.0 })
+            {
+                const float r = measSrRms(sr);
+                if (r <= 0.01f) { brSrOk = false; continue; }
+                worstSrDb = std::max(worstSrDb, static_cast<float>(std::abs(20.0 * std::log10(r / ref48))));
+            }
+
+            // All 15 Bratty Presets
+            const auto& allP = FactoryPresets::getAll();
+            int brCnt = 0;
+            bool brPreOk = true;
+            for (int pi = 0; pi < static_cast<int>(allP.size()); ++pi)
+            {
+                if (allP[static_cast<size_t>(pi)].synthModel != Model_Bratty) continue;
+                ++brCnt;
+                proc->loadFactoryPreset(pi);
+                auto sig = captureBr(allP[static_cast<size_t>(pi)].soundType == "Bass" ? 45 : 60, 0.85f, 24, 6);
+                double sq = 0.0; float pk = 0.0f;
+                for (float v : sig)
+                {
+                    if (!std::isfinite(v)) brPreOk = false;
+                    sq += static_cast<double>(v) * v;
+                    pk = std::max(pk, std::abs(v));
+                }
+                const float rms = static_cast<float>(std::sqrt(sq / std::max<size_t>(1, sig.size())));
+                if (rms < 0.008f || pk > 0.99f) brPreOk = false;
+            }
+
+            // DAW State Round-Trip
+            auto pA = std::make_unique<LarusAudioProcessor>();
+            pA->prepareToPlay(48000.0, 256);
+            pA->selectSynthModel(Model_Bratty, true);
+            if (auto* p = pA->getAPVTS().getParameter(ParamID::oscBOn)) p->setValueNotifyingHost(1.0f);
+            if (auto* p = pA->getAPVTS().getParameter(ParamID::oscAWt)) p->setValueNotifyingHost(p->convertTo0to1(2.0f)); // Clarinet
+            juce::MemoryBlock stMb;
+            pA->getStateInformation(stMb);
+            auto pB = std::make_unique<LarusAudioProcessor>();
+            pB->prepareToPlay(48000.0, 256);
+            pB->setStateInformation(stMb.getData(), static_cast<int>(stMb.getSize()));
+            const bool brStOk = (pB->getActiveSynthModel() == Model_Bratty)
+                             && (pB->getAPVTS().getRawParameterValue(ParamID::oscBOn)->load() >= 0.5f)
+                             && (static_cast<int>(std::round(pB->getAPVTS().getRawParameterValue(ParamID::oscAWt)->load())) == 2);
+
+            // Gemini AI Bilingual TR/EN Prompt Routing
+            const bool brAiOk = (GeminiClient::selectBestSynthModelForPrompt("Miles Davis Harmon mute jazz trumpet", -1) == Model_Bratty)
+                             && (GeminiClient::selectBestSynthModelForPrompt("solist alto saksafon caz", -1) == Model_Bratty)
+                             && (GeminiClient::selectBestSynthModelForPrompt("sicak tahta klarnet ve pikolo flut", -1) == Model_Bratty)
+                             && (GeminiClient::selectBestSynthModelForPrompt("epic cinematic brass section french horn trombone tuba", -1) == Model_Bratty);
+
+            // 4-Voice Real-Time CPU Benchmark (< 5.0%!)
+            proc->selectSynthModel(Model_Bratty, true);
+            proc->getEngine().reset();
+            juce::AudioBuffer<float> cBuf(2, 256);
+            const auto t0 = std::chrono::steady_clock::now();
+            constexpr int kCpuBlks = 188;
+            for (int k = 0; k < kCpuBlks; ++k)
+            {
+                juce::MidiBuffer m;
+                if (k == 0)
+                {
+                    m.addEvent(juce::MidiMessage::noteOn(1, 57, 0.88f), 0);
+                    m.addEvent(juce::MidiMessage::noteOn(1, 61, 0.85f), 0);
+                    m.addEvent(juce::MidiMessage::noteOn(1, 64, 0.86f), 0);
+                    m.addEvent(juce::MidiMessage::noteOn(1, 69, 0.82f), 0);
+                }
+                proc->processBlock(cBuf, m);
+            }
+            const double wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            const double audioMs = (static_cast<double>(kCpuBlks * 256) / 48000.0) * 1000.0;
+            const double brCpuPct = (wallMs / audioMs) * 100.0;
+
+            // Live-Playing 3D OLED Screenshots (Brass Bb Trumpet + Woodwind Alto Sax!)
+            bool brUiOk = false;
+            {
+                proc->selectSynthModel(Model_Bratty, true);
+                setBr(ParamID::oscBOn, 0.0f); setBr(ParamID::oscAWt, 0.0f); // Bb Trumpet
+                setBr(ParamID::oscAWtPos, 0.82f); setBr(ParamID::oscAWarpAmt, 0.72f);
+                proc->getEngine().reset();
+                juce::AudioBuffer<float> sBuf(2, 256);
+                for (int k = 0; k < 12; ++k)
+                {
+                    juce::MidiBuffer m;
+                    if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, 62, 0.92f), 0); // D4 -> Valves 1+3 depressed!
+                    proc->processBlock(sBuf, m);
+                }
+                std::unique_ptr<juce::AudioProcessorEditor> ed(proc->createEditor());
+                if (ed)
+                {
+                    ed->setSize(1240, 790);
+                    if (auto* led = dynamic_cast<LarusAudioProcessorEditor*>(ed.get()))
+                        led->syncActiveSynthView(true);
+                    ed->resized();
+                    // Tick animation frames so valves, slide & wavefronts reach active mid-play motion!
+                    for (int fr = 0; fr < 6; ++fr)
+                        if (auto* led = dynamic_cast<LarusAudioProcessorEditor*>(ed.get()))
+                            led->syncActiveSynthView(true);
+                    auto snapBrass = ed->createComponentSnapshot(ed->getLocalBounds());
+                    brUiOk = snapBrass.isValid() && snapBrass.getWidth() == 1240 && snapBrass.getHeight() == 790;
+                    juce::File outBrass("d:/larus/docs/screenshots/bratty.png");
+                    outBrass.getParentDirectory().createDirectory();
+                    if (auto st = std::unique_ptr<juce::FileOutputStream>(outBrass.createOutputStream()))
+                    {
+                        st->setPosition(0); st->truncate();
+                        juce::PNGImageFormat fmt;
+                        fmt.writeImageToStream(snapBrass, *st);
+                    }
+
+                    // Also capture Woodwind Alto Saxophone + Tenor Trombone Slide Extended (POS 7!) + Concert Flute!
+                    auto snapInst = [&](float fam, float slot, float muteM, int note, const char* file)
+                    {
+                        setBr(ParamID::oscBOn, fam); setBr(ParamID::oscAWt, slot); setBr(ParamID::fltMode, muteM);
+                        proc->getEngine().reset();
+                        for (int k = 0; k < 12; ++k)
+                        {
+                            juce::MidiBuffer m;
+                            if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, note, 0.92f), 0);
+                            proc->processBlock(sBuf, m);
+                        }
+                        for (int fr = 0; fr < 6; ++fr)
+                            if (auto* led = dynamic_cast<LarusAudioProcessorEditor*>(ed.get()))
+                                led->syncActiveSynthView(true);
+                        auto sn = ed->createComponentSnapshot(ed->getLocalBounds());
+                        juce::File outF(file);
+                        if (auto st = std::unique_ptr<juce::FileOutputStream>(outF.createOutputStream()))
+                        {
+                            st->setPosition(0); st->truncate();
+                            juce::PNGImageFormat fmt;
+                            fmt.writeImageToStream(sn, *st);
+                        }
+                    };
+                    snapInst(1.0f, 0.0f, 0.0f, 62, "d:/larus/docs/screenshots/bratty_woodwind.png");
+                    snapInst(0.0f, 2.0f, 0.0f, 52, "C:/Users/Pc/.gemini/antigravity/brain/8cdc7871-9959-492f-a76e-cee406da7607/scratch/bratty_trombone_live.png"); // E3 -> Slide POS 7!
+                    snapInst(1.0f, 4.0f, 0.0f, 67, "C:/Users/Pc/.gemini/antigravity/brain/8cdc7871-9959-492f-a76e-cee406da7607/scratch/bratty_flute_live.png");
+                }
+            }
+
+            std::cout << "[BRATTY GATE 84c] A3=" << bestHz << "Hz (err=" << tuneCents << "c) | SR maxDiff=" << worstSrDb
+                      << "dB | Presets=" << brCnt << " ok=" << brPreOk << " | State=" << brStOk
+                      << " | AI=" << brAiOk << " | 4-Voice CPU=" << brCpuPct << "% | OLED UI=" << brUiOk << "\n";
+            check(tuneCents < 3.0f && brSrOk && worstSrDb < 1.5f && brCnt == 15 && brPreOk
+                  && brStOk && brAiOk && brCpuPct < 5.0 && brUiOk,
+                  "Bratty Gate 84c: Tuning, 44.1/96/192kHz SR invariance, 15 presets, state, AI, 4-voice CPU (<5%) & 3D OLED UI pass");
         }
 
     }

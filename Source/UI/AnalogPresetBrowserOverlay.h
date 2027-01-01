@@ -391,7 +391,11 @@ public:
                               + juce::String(static_cast<int>(FactoryPresets::getAll().size()))
                               + " PRESETS  \xC2\xB7  " + juce::String(activeSynths)
                               + " SYNTHS  \xC2\xB7  5 BASS / 5 KEYS / 5 LEAD";
-        g.drawText(subStats, static_cast<int>(ledX + 20.0f), static_cast<int>(hdr.getY()) + 25, 360, 16, juce::Justification::centredLeft);
+        const int subX = static_cast<int>(ledX + 20.0f);
+        const int maxSubW = searchEdit.getX() > subX + 80
+            ? std::min(360, searchEdit.getX() - subX - 8)
+            : 360;
+        g.drawText(subStats, subX, static_cast<int>(hdr.getY()) + 25, maxSubW, 16, juce::Justification::centredLeft, true);
 
         // Column Engraved Silkscreen Labels
         g.setColour(juce::Colour(0xFFA8B7CC));
@@ -892,7 +896,7 @@ private:
         synthRows.clear();
 
         // Master "All Instruments" row
-        synthRows.push_back({ false, -1, "All Instruments", "39 Synths", countMatchingForSynth(-1) });
+        synthRows.push_back({ false, -1, "All Instruments", "40 Synths", countMatchingForSynth(-1) });
 
         struct GroupDef { const char* title; std::vector<int> models; };
         const std::vector<GroupDef> groups = {
@@ -905,7 +909,7 @@ private:
                 Model_PutneyVCS3, Model_NordicLead
             } },
             { "VOCAL SYNTHS (1)", { Model_ModelV } },
-            { "PHYSICAL MODELING (2)", { Model_Clav, Model_Slap } },
+            { "PHYSICAL MODELING (3)", { Model_Clav, Model_Slap, Model_Bratty } },
             { "EXPERIMENTAL SYNTHS (3)", { Model_MagneOM1, Model_ChromaPlane, Model_Cosmograph } },
             { "PERCUSSIVE SYNTHS (1)", { Model_Subharmonix } }
         };
@@ -996,6 +1000,7 @@ private:
     {
         auto styleBtn = [](juce::TextButton& b, bool active, juce::Colour col)
         {
+            b.setToggleState(active, juce::dontSendNotification);
             b.setColour(juce::TextButton::buttonColourId, active ? col.withAlpha(0.28f) : juce::Colour(0xFF151A23));
             b.setColour(juce::TextButton::textColourOffId, active ? col.brighter(0.35f) : juce::Colour(0xFFAAB6C8));
             b.repaint();

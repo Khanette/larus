@@ -2,6 +2,7 @@
 #include "ArturiaButtonSprites.h"
 #include "ArturiaHardwareSprites.h"
 #include "LowlineLogoAsset.h"
+#include "BrattyInstrumentAssets.h"
 #include <cmath>
 
 namespace larus
@@ -322,6 +323,80 @@ void VintageHardwareControl::paint(juce::Graphics& g)
         return;
     }
 
+    // Modern Flagship CNC Dark-Anodized Rotary Encoder with Glowing 270-Degree LED Value Ring (Bratty!)
+    if (style == KnobModernLed)
+    {
+        const float cx = b.getCentreX();
+        const float cy = b.getCentreY() + 1.0f;
+        const float maxR = std::min(b.getWidth(), b.getHeight()) * 0.5f - 4.0f;
+        const float ringR = juce::jlimit(15.0f, 27.5f, maxR);
+        const float bodyR = ringR - 5.2f;
+        const float startA = juce::MathConstants<float>::pi * 1.25f;
+        const float endA   = juce::MathConstants<float>::pi * 2.75f;
+        const float curA   = startA + norm * (endA - startA);
+
+        // Recessed dark-obsidian LED ring trough
+        juce::Path trackArc;
+        trackArc.addCentredArc(cx, cy, ringR, ringR, 0.0f, startA, endA, true);
+        g.setColour(juce::Colour(0xFF0A0E16));
+        g.strokePath(trackArc, juce::PathStrokeType(4.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(juce::Colour(0xFF232C3D));
+        g.strokePath(trackArc, juce::PathStrokeType(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        // Glowing Illuminated LED Value Arc + Soft Bloom Halo!
+        if (norm > 0.008f)
+        {
+            juce::Path valArc;
+            valArc.addCentredArc(cx, cy, ringR, ringR, 0.0f, startA, curA, true);
+            g.setColour(capAccent.withAlpha(0.24f));
+            g.strokePath(valArc, juce::PathStrokeType(5.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(capAccent.brighter(0.18f));
+            g.strokePath(valArc, juce::PathStrokeType(2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+        // Subtle 11 precision micro-tick pips outside LED ring
+        for (int t = 0; t <= 10; ++t)
+        {
+            const float ta = startA + (static_cast<float>(t) / 10.0f) * (endA - startA);
+            const bool maj = (t == 0 || t == 5 || t == 10);
+            const float r0 = ringR + 3.2f;
+            const float r1 = ringR + (maj ? 5.6f : 4.3f);
+            g.setColour(maj ? juce::Colour(0xFF9AA8C0).withAlpha(0.65f) : juce::Colour(0xFF546178).withAlpha(0.38f));
+            g.drawLine(cx + std::sin(ta) * r0, cy - std::cos(ta) * r0,
+                       cx + std::sin(ta) * r1, cy - std::cos(ta) * r1, maj ? 1.25f : 0.85f);
+        }
+
+        // Deep drop shadow under CNC aluminum barrel
+        g.setColour(juce::Colours::black.withAlpha(0.68f));
+        g.fillEllipse(cx - bodyR - 1.2f, cy - bodyR + 2.2f, (bodyR + 1.2f) * 2.0f, (bodyR + 1.2f) * 2.0f);
+
+        // Machined matte-obsidian knurled skirt + chamfered brushed metallic top cap
+        juce::ColourGradient skirtG(juce::Colour(0xFF394254), cx - bodyR, cy - bodyR,
+                                    juce::Colour(0xFF10141C), cx + bodyR, cy + bodyR, false);
+        g.setGradientFill(skirtG);
+        g.fillEllipse(cx - bodyR, cy - bodyR, bodyR * 2.0f, bodyR * 2.0f);
+
+        const float capR = bodyR * 0.80f;
+        juce::ColourGradient capG(juce::Colour(0xFF283040), cx - capR * 0.6f, cy - capR * 0.8f,
+                                  juce::Colour(0xFF141822), cx + capR * 0.6f, cy + capR * 0.8f, false);
+        g.setGradientFill(capG);
+        g.fillEllipse(cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
+
+        // Crisp machined specular chamfer ring
+        g.setColour(juce::Colours::white.withAlpha(0.16f));
+        g.drawEllipse(cx - capR, cy - capR, capR * 2.0f, capR * 2.0f, 0.9f);
+
+        // Luminous LED Indicator Notch on Cap
+        const float ps = std::sin(curA), pc = -std::cos(curA);
+        g.setColour(capAccent.withAlpha(0.40f));
+        g.drawLine(cx + ps * (capR * 0.28f), cy + pc * (capR * 0.28f),
+                   cx + ps * (bodyR * 0.90f), cy + pc * (bodyR * 0.90f), 4.0f);
+        g.setColour(juce::Colours::white.interpolatedWith(capAccent, 0.30f));
+        g.drawLine(cx + ps * (capR * 0.28f), cy + pc * (capR * 0.28f),
+                   cx + ps * (bodyR * 0.90f), cy + pc * (bodyR * 0.90f), 2.0f);
+        return;
+    }
+
     // Photorealistic 3D Vintage Hardware Rotary Knobs!
     // Harmonious studio proportions: cap diameter cleanly so oversized slots (like Minimoog Glide) match panel scale!
     const float pad = (style == KnobProphetBlack || style == KnobProphetWhite || style == KnobUdoOrange || style == KnobSwiftyBig || style == KnobKorgPointed
@@ -404,6 +479,62 @@ void VintageHardwareSwitch::paint(juce::Graphics& g)
     auto b = getLocalBounds().toFloat().reduced(0.8f);
     const bool isOn = stateGetter ? stateGetter() : false;
     using Spr = ArturiaButtonSprites;
+
+    if (style == ButtonModernPad)
+    {
+        auto pad = b.reduced(0.8f, 1.0f);
+        if (pressed) pad = pad.translated(0.0f, 0.8f);
+
+        // Recessed shadow well
+        g.setColour(juce::Colours::black.withAlpha(0.65f));
+        g.fillRoundedRectangle(pad.translated(0.0f, 1.3f), 5.0f);
+
+        // Tactile chamfered dark-titanium keycap body
+        const juce::Colour topC = isOn ? bodyCol.interpolatedWith(ledCol, 0.18f).brighter(hovered ? 0.14f : 0.06f)
+                                       : bodyCol.brighter(hovered ? 0.16f : 0.06f);
+        const juce::Colour botC = isOn ? bodyCol.interpolatedWith(ledCol, 0.08f).darker(0.28f)
+                                       : bodyCol.darker(0.38f);
+        juce::ColourGradient capGrad(topC, pad.getTopLeft(), botC, pad.getBottomLeft(), false);
+        g.setGradientFill(capGrad);
+        g.fillRoundedRectangle(pad, 4.8f);
+
+        // Subtle backlit halo when active
+        if (isOn)
+        {
+            juce::ColourGradient glow(ledCol.withAlpha(0.22f), pad.getCentreX(), pad.getY() + 4.0f,
+                                      ledCol.withAlpha(0.0f),  pad.getCentreX(), pad.getBottom(), false);
+            g.setGradientFill(glow);
+            g.fillRoundedRectangle(pad.reduced(0.5f), 4.5f);
+        }
+
+        // Machined chamfer border
+        g.setColour(isOn ? ledCol.withAlpha(0.75f)
+                         : (hovered ? juce::Colour(0xFF4B5974) : juce::Colour(0xFF2B3447)));
+        g.drawRoundedRectangle(pad, 4.8f, isOn ? 1.15f : 0.95f);
+
+        // Integrated Modern Top LED Light-Bar
+        const float barW = std::min(pad.getWidth() * 0.44f, 26.0f);
+        juce::Rectangle<float> ledBar(pad.getCentreX() - barW * 0.5f, pad.getY() + 4.2f, barW, 2.8f);
+        if (isOn)
+        {
+            g.setColour(ledCol.withAlpha(0.34f));
+            g.fillRoundedRectangle(ledBar.expanded(2.5f, 1.8f), 2.5f);
+            g.setColour(juce::Colours::white.interpolatedWith(ledCol, 0.42f));
+            g.fillRoundedRectangle(ledBar, 1.4f);
+        }
+        else
+        {
+            g.setColour(juce::Colour(0xFF10151F));
+            g.fillRoundedRectangle(ledBar, 1.4f);
+        }
+
+        // Crisp Centered Uppercase Label INSIDE the Tactile Pad
+        auto lblArea = pad.withTrimmedTop(8.0f).reduced(2.0f, 1.0f);
+        g.setColour(isOn ? juce::Colour(0xFFFFFFFF) : textCol.withAlpha(hovered ? 0.92f : 0.72f));
+        g.setFont(juce::FontOptions(pad.getWidth() < 86.0f ? 7.6f : 8.2f, juce::Font::bold));
+        g.drawText(labelText, lblArea, juce::Justification::centred, false);
+        return;
+    }
 
     if (style == RockerMoog)
     {
@@ -1289,7 +1420,11 @@ ClassicSynthDeck::ClassicSynthDeck(juce::AudioProcessorValueTreeState& apvtsRef,
 void ClassicSynthDeck::setParamRaw(const juce::String& paramId, float rawVal)
 {
     if (auto* p = apvts.getParameter(paramId))
+    {
+        p->beginChangeGesture();
         p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(rawVal)));
+        p->endChangeGesture();
+    }
 }
 
 float ClassicSynthDeck::getParamRaw(const juce::String& paramId) const
@@ -1338,7 +1473,7 @@ void ClassicSynthDeck::setSynthModel(int modelIdx)
 {
     currentModel = juce::jlimit(static_cast<int>(Model_OracleV), static_cast<int>(Model_Count) - 1, modelIdx);
     rebuildControlsForModel();
-    lastCosmoStateKey = lastLv8StateKey = lastOpBoxStateKey = lastMatrixIIStateKey = lastSlapStateKey = -1;
+    lastCosmoStateKey = lastLv8StateKey = lastOpBoxStateKey = lastMatrixIIStateKey = lastSlapStateKey = lastBrattyStateKey = -1;
     refreshLiveTelemetry();
     faceCache = {};
     resized();
@@ -1347,6 +1482,7 @@ void ClassicSynthDeck::setSynthModel(int modelIdx)
 
 void ClassicSynthDeck::rebuildControlsForModel()
 {
+    releaseActiveInteractions();
     controls.clear();
     switches.clear();
     combos.clear();
@@ -1355,6 +1491,7 @@ void ClassicSynthDeck::rebuildControlsForModel()
     anatomyCrt.reset();
     fairlightCrt.reset();
     slapCrt.reset();
+    brattyOled.reset();
     linear50Joy.reset();
     meridianM1Joy.reset();
     virtuosoVL1Wheels.reset();
@@ -1374,12 +1511,27 @@ void ClassicSynthDeck::rebuildControlsForModel()
     vcs3MeterBounds = {};
     vcs3AttackLedBounds = {};
     chromaTunerBounds = {};
-    lastVcs3StateKey = -1;
-    lastVcs3Meter = -2.0f;
-    lastVcs3Trap = -1.0f;
-    lastChromaStateKey = -1;
-    lastChromaEnv = -1.0f;
-    lastChromaHz = -1.0f;
+    lastDx7Alg = -1;
+    lastDx7Fm = -1.0f; lastDx7Fb = -1.0f; lastDx7ModR = -1.0f; lastDx7TinR = -1.0f;
+    lastTitanX8StateKey = -1;
+    lastGrandMStateKey = -1; lastGrandMSpringEnv = -1.0f;
+    lastBrute12StateKey = -1;
+    lastOm1StateKey = -1; lastOm1LedLevel = -1.0f;
+    lastSwiftyStateKey = -1;
+    lastVcs3StateKey = -1; lastVcs3Meter = -2.0f; lastVcs3Trap = -1.0f;
+    lastChromaStateKey = -1; lastChromaEnv = -1.0f; lastChromaHz = -1.0f;
+    lastNordicStateKey = -1;
+    lastSubhStateKey = -1; lastSubhSeq1 = -1; lastSubhSeq2 = -1; lastSubhTrig = -1.0f;
+    lastMelloStateKey = -1; lastMelloMeterA = -1.0f; lastMelloMeterB = -1.0f; lastMelloKeyMask = 0u;
+    lastMatrixIIStateKey = -1; lastMatrixIIScope = -1.0f; lastMatrixIITrap = -1.0f;
+    lastCosmoStateKey = -1; lastCosmoEnv = -1.0f; lastCosmoReel = -1.0f;
+    lastLv8StateKey = -1;
+    lastOpBoxStateKey = -1; lastOpBoxEnv = -1.0f;
+    lastSlapStateKey = -1;
+    lastBrattyStateKey = -1;
+    lastClavStateKey = -1; lastClavStrEnv = -1.0f; lastClavWahNorm = -1.0f; lastClavMute = -1.0f;
+    lastColossus960Step = -2;
+    lastMs20MgLit = false; lastMs20EspLit = false;
 
     const auto& prof = getSynthModelProfile(currentModel);
     const juce::Colour pri(prof.accentPrimary);
@@ -6657,10 +6809,27 @@ void ClassicSynthDeck::rebuildControlsForModel()
             addCpWheel(ParamID::fltFat,       "DRY/WET",  0.900f);
 
             // 3. Right-Side Studio Accessory Desk (Tuning Bank + Preamp/Field Knobs + Pendulum/Hold!)
-            addCombo(ParamID::oscAWt, {
-                "01 Pentatonic", "02 Miyako-bushi", "03 Mode Mixing", "04 Quintal 5ths",
-                "05 Just Drone C", "06 Lydian Cloud", "07 Dark Minor 9", "08 Micro Halo"
-            }, 0.794f, 0.320f, 0.178f, 0.062f);
+            // Unattached 8-bank selector so 8 UI items map 1:1 to osca_wt indices 0..7 without 10-choice ComboBoxAttachment skew!
+            {
+                ComboSlot slot;
+                slot.box = std::make_unique<juce::ComboBox>();
+                slot.box->addItemList({
+                    "01 Pentatonic", "02 Miyako-bushi", "03 Mode Mixing", "04 Quintal 5ths",
+                    "05 Just Drone C", "06 Lydian Cloud", "07 Dark Minor 9", "08 Micro Halo"
+                }, 1);
+                slot.box->setSelectedItemIndex(juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt)))), juce::dontSendNotification);
+                slot.relBounds = { 0.794f, 0.320f, 0.178f, 0.062f };
+                auto* box = slot.box.get();
+                box->onChange = [this, box]()
+                {
+                    if (currentModel != Model_ChromaPlane) return;
+                    const int idx = juce::jlimit(0, 7, box->getSelectedItemIndex());
+                    setParamRaw(ParamID::oscAWt, static_cast<float>(idx));
+                    repaint();
+                };
+                addAndMakeVisible(slot.box.get());
+                combos.push_back(std::move(slot));
+            }
 
             addCpKnob(ParamID::oscALevel,    "PREAMP", 0.796f, 0.396f);
             addCpKnob(ParamID::oscADetune,   "CLOUD",  0.888f, 0.396f);
@@ -7613,7 +7782,7 @@ void ClassicSynthDeck::rebuildControlsForModel()
             addLvBtn("O3:SIN", lvCyan, 0.200f, 0.508f, 0.076f, 0.072f,
                 [this]() { return getParamRaw(ParamID::subLevel) > 0.02f; },
                 [this]() {
-                    const int n = (static_cast<int>(std::round(getParamRaw(ParamID::subShape))) + 1) % 5;
+                    const int n = (static_cast<int>(std::round(getParamRaw(ParamID::subShape))) + 1) % 4;
                     setParamRaw(ParamID::subShape, static_cast<float>(n));
                     repaint();
                 });
@@ -7917,6 +8086,106 @@ void ClassicSynthDeck::rebuildControlsForModel()
             addSlSw("ENVFLT", slRed, 0.884f, 0.846f, 0.072f, 0.086f,
                 [this]() { return getParamRaw(ParamID::fltOn) >= 0.5f; },
                 [this]() { setParamRaw(ParamID::fltOn, getParamRaw(ParamID::fltOn) < 0.5f ? 1.0f : 0.0f); if (slapCrt) slapCrt->refreshFrame(true); repaint(); });
+            break;
+        }
+
+        case Model_Bratty: // BRATTY (BR-1) — Modern Flagship Physical Modeling Brass & Woodwind Workstation + 3D OLED!
+        {
+            const juce::Colour brText(0xFFE8EEF8);
+            const juce::Colour brGold(0xFFE8BE6A);
+            const juce::Colour brCyan(0xFF38D9F5);
+            const juce::Colour brCoral(0xFFFF6E54);
+            const juce::Colour brMint(0xFF3CE8A8);
+            const juce::Colour brPad(0xFF1B212E);
+
+            auto addBrKnob = [&](const juce::String& pid, const char* lbl, juce::Colour acc, float rx, float ry, float rw, float rh)
+            {
+                addCtrl(pid, lbl, St::KnobModernLed, acc, rx, ry, rw, rh);
+                if (!controls.empty()) controls.back().ctrl->setLabelColour(brText);
+            };
+            auto addBrBtn = [&](const char* lbl, juce::Colour ledCol, float rx, float ry, float rw, float rh,
+                                std::function<bool()> getSt, std::function<void()> onTap)
+            {
+                addSwitch(lbl, Sw::ButtonModernPad, brPad, ledCol, rx, ry, rw, rh, std::move(getSt), std::move(onTap));
+                if (!switches.empty()) switches.back().sw->setLabelColour(brText);
+            };
+
+            // === LEFT MODERN MODULE BAY: EMBOUCHURE EXCITER & ARTICULATION (x: 0.032..0.268) ===
+            addBrKnob(ParamID::oscAWtPos,   "BREATH",    brGold,  0.044f, 0.156f, 0.100f, 0.170f);
+            addBrKnob(ParamID::oscAWarpAmt, "BRATTY",    brCoral, 0.156f, 0.156f, 0.100f, 0.170f);
+            addBrKnob(ParamID::oscADetune,  "EMBOUCH",   brCyan,  0.044f, 0.340f, 0.100f, 0.170f);
+            addBrKnob(ParamID::noiseLevel,  "AIR/CHIFF", brMint,  0.156f, 0.340f, 0.100f, 0.170f);
+
+            addBrKnob(ParamID::oscABlend,   "GROWL",     brCoral, 0.044f, 0.584f, 0.100f, 0.170f);
+            addBrKnob(ParamID::fltDrive,    "TONGUE",    brGold,  0.156f, 0.584f, 0.100f, 0.170f);
+            addBrKnob(ParamID::oscBWtPos,   "VIB DEPTH", brCyan,  0.044f, 0.768f, 0.100f, 0.170f);
+            addBrKnob(ParamID::lfoRate(1),  "VIB RATE",  brMint,  0.156f, 0.768f, 0.100f, 0.170f);
+
+            // === CENTER STAGE: FLUSH-GLASS 3D PHOTOREALISTIC INSTRUMENT OLED DISPLAY ===
+            brattyOled = std::make_unique<BrattyOled3DMonitor>(apvts, engine);
+            addAndMakeVisible(*brattyOled);
+
+            // Row 1 below OLED: Family Toggle (BRASS / WOODWIND), Mute/Chamber Cycle, Voicing Mode Cycle
+            addBrBtn("BRASS (6)", brGold, 0.286f, 0.678f, 0.104f, 0.074f,
+                [this]() { return getParamRaw(ParamID::oscBOn) < 0.5f; },
+                [this]() { setParamRaw(ParamID::oscBOn, 0.0f); if (brattyOled) brattyOled->refreshFrame(true); repaint(); });
+            addBrBtn("WOODWIND (6)", brCyan, 0.396f, 0.678f, 0.108f, 0.074f,
+                [this]() { return getParamRaw(ParamID::oscBOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::oscBOn, 1.0f); if (brattyOled) brattyOled->refreshFrame(true); repaint(); });
+            addBrBtn("MUTE:OPEN", brCoral, 0.510f, 0.678f, 0.104f, 0.074f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::fltMode))) > 0; },
+                [this]() {
+                    const int cur = static_cast<int>(std::round(getParamRaw(ParamID::fltMode)));
+                    setParamRaw(ParamID::fltMode, static_cast<float>((cur + 1) % 4));
+                    if (brattyOled) brattyOled->refreshFrame(true);
+                    repaint();
+                });
+            addBrBtn("POLY", brMint, 0.620f, 0.678f, 0.094f, 0.074f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::polyMode))) == 2; },
+                [this]() {
+                    const int cur = static_cast<int>(std::round(getParamRaw(ParamID::polyMode)));
+                    setParamRaw(ParamID::polyMode, static_cast<float>((cur + 1) % 3));
+                    repaint();
+                });
+
+            // Row 2 below OLED: 6 Direct-Select Illuminated Instrument Pads (dynamically labeled & colored for Brass vs Woodwind!)
+            static const char* kInitBrassLbl[6] = { "TRUMPET", "FLUGEL", "TROMBONE", "FR. HORN", "TUBA", "SECTION" };
+            for (int k = 0; k < 6; ++k)
+            {
+                const float px = 0.286f + static_cast<float>(k) * 0.0720f;
+                addBrBtn(kInitBrassLbl[k], brGold, px, 0.766f, 0.0672f, 0.082f,
+                    [this, k]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))) == k; },
+                    [this, k]() {
+                        setParamRaw(ParamID::oscAWt, static_cast<float>(k));
+                        if (brattyOled) brattyOled->refreshFrame(true);
+                        repaint();
+                    });
+            }
+
+            // Row 3 below OLED: Octave Register (-1 / 0 / +1) + Studio Hall Reverb Toggle
+            addBrBtn("OCT -1", brCyan, 0.286f, 0.862f, 0.102f, 0.074f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAOct))) == -1; },
+                [this]() { setParamRaw(ParamID::oscAOct, -1.0f); repaint(); });
+            addBrBtn("OCT 0", brGold, 0.394f, 0.862f, 0.102f, 0.074f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAOct))) == 0; },
+                [this]() { setParamRaw(ParamID::oscAOct, 0.0f); repaint(); });
+            addBrBtn("OCT +1", brCyan, 0.502f, 0.862f, 0.102f, 0.074f,
+                [this]() { return static_cast<int>(std::round(getParamRaw(ParamID::oscAOct))) == 1; },
+                [this]() { setParamRaw(ParamID::oscAOct, 1.0f); repaint(); });
+            addBrBtn("HALL FX", brMint, 0.610f, 0.862f, 0.104f, 0.074f,
+                [this]() { return getParamRaw(ParamID::fxReverbOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fxReverbOn, getParamRaw(ParamID::fxReverbOn) < 0.5f ? 1.0f : 0.0f); repaint(); });
+
+            // === RIGHT MODERN MODULE BAY: BORE, ENSEMBLE & STAGE DYNAMICS (x: 0.732..0.968) ===
+            addBrKnob(ParamID::fltCutoff,   "BELL TONE", brGold,  0.744f, 0.156f, 0.100f, 0.170f);
+            addBrKnob(ParamID::fltRes,      "FORMANT Q", brCyan,  0.856f, 0.156f, 0.100f, 0.170f);
+            addBrKnob(ParamID::oscBDetune,  "ENSEMBLE",  brMint,  0.744f, 0.340f, 0.100f, 0.170f);
+            addBrKnob(ParamID::subLevel,    "BODY ROOM", brGold,  0.856f, 0.340f, 0.100f, 0.170f);
+
+            addBrKnob(ParamID::envAttack(1),  "ATTACK",  brMint,  0.744f, 0.584f, 0.100f, 0.170f);
+            addBrKnob(ParamID::envRelease(1), "RELEASE", brCyan,  0.856f, 0.584f, 0.100f, 0.170f);
+            addBrKnob(ParamID::glideTime,     "SLIDE",   brCoral, 0.744f, 0.768f, 0.100f, 0.170f);
+            addBrKnob(ParamID::fxReverbMix,   "HALL REV",brGold,  0.856f, 0.768f, 0.100f, 0.170f);
             break;
         }
 
@@ -8432,6 +8701,21 @@ void ClassicSynthDeck::rebuildFaceplateCache()
     drawScrew(12.0f, static_cast<float>(h) - 12.0f); drawScrew(static_cast<float>(w) - 12.0f, static_cast<float>(h) - 12.0f);
 
     // Special Full-Height 3D Fairlight CMI IIx Cream CRT Monitor + Dual 8-Inch Floppy Mainframe Chassis!
+    if (currentModel == Model_Viper20)
+    {
+        const bool mgLit  = engine.getMs20MgLed() > 0.5f;
+        const bool espLit = getParamRaw(ParamID::subDirect) >= 0.5f || engine.getMs20EspPeak() > 0.25f;
+        if (mgLit != lastMs20MgLit || espLit != lastMs20EspLit)
+        {
+            lastMs20MgLit  = mgLit;
+            lastMs20EspLit = espLit;
+            const float fw = static_cast<float>(getWidth());
+            const float fh = static_cast<float>(getHeight());
+            repaint(juce::Rectangle<float>(0.4085f * fw - 12.0f, 0.472f * fh - 12.0f, 24.0f, 24.0f).toNearestInt());
+            repaint(juce::Rectangle<float>(0.865f  * fw - 12.0f, 0.672f * fh - 12.0f, 24.0f, 24.0f).toNearestInt());
+        }
+        return;
+    }
     if (currentModel == Model_PageIIx)
     {
         const float fw = static_cast<float>(w);
@@ -11054,6 +11338,105 @@ void ClassicSynthDeck::rebuildFaceplateCache()
         return;
     }
 
+    // === DEDICATED BRATTY MODERN ANODIZED TITANIUM & OBSIDIAN CHASSIS + 3D OLED CENTERPIECE (Model_Bratty) ===
+    if (currentModel == Model_Bratty)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+        const int cheekW = std::max(14, static_cast<int>(fw * 0.020f));
+
+        // 1. Bead-Blasted Matte Obsidian-Graphite Modern Studio Anodized Aluminum Faceplate
+        renderPhotorealisticMetal(faceCache, { cheekW - 2, 0, w - cheekW * 2 + 4, h },
+                                  juce::Colour(0xFF171B24), juce::Colour(0xFF0C0F16), false, 0.020f, 4001u);
+
+        // 2. CNC-Machined Brushed Dark Titanium Chamfered Side Rails (Modern Flagship Hardware Aesthetic!)
+        renderPhotorealisticMetal(faceCache, { 0, 0, cheekW, h },
+                                  juce::Colour(0xFF333A48), juce::Colour(0xFF181C24), true, 0.028f, 4002u);
+        renderPhotorealisticMetal(faceCache, { w - cheekW, 0, cheekW, h },
+                                  juce::Colour(0xFF333A48), juce::Colour(0xFF181C24), true, 0.028f, 4003u);
+
+        // Precision machined bevels & AO seam lines along titanium rails
+        g.setColour(juce::Colours::black.withAlpha(0.65f));
+        g.fillRect(static_cast<float>(cheekW), 0.0f, 4.0f, fh);
+        g.fillRect(fw - static_cast<float>(cheekW) - 4.0f, 0.0f, 4.0f, fh);
+        g.setColour(juce::Colour(0xFFE8BE6A).withAlpha(0.28f));
+        g.drawVerticalLine(cheekW - 1, 0.0f, fh);
+        g.drawVerticalLine(w - cheekW, 0.0f, fh);
+
+        // 3. Sleek Modern Top Header Bar with Real 3D CNC-Milled Champagne-Gold "BRATTY" Badge!
+        const float innerX = static_cast<float>(cheekW) + 10.0f;
+        const float innerW = fw - 2.0f * innerX;
+        juce::ColourGradient hdrAccent(juce::Colour(0xFFE8BE6A), innerX, 0.094f * fh,
+                                       juce::Colour(0xFF38D9F5), innerX + innerW, 0.094f * fh, false);
+        g.setGradientFill(hdrAccent);
+        g.fillRect(innerX, 0.094f * fh, innerW, 1.8f);
+        g.setColour(juce::Colour(0xFF283040).withAlpha(0.75f));
+        g.fillRect(innerX, 0.098f * fh, innerW, 1.0f);
+
+        {
+            juce::Image brattyBadge = juce::ImageCache::getFromMemory(larus::assets::kBrattyLogoPng, larus::assets::kBrattyLogoPngSize);
+            if (!brattyBadge.isNull())
+            {
+                g.setOpacity(1.0f);
+                g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+                const float badgeH = std::clamp(0.068f * fh, 26.0f, 36.0f);
+                const float aspect = static_cast<float>(brattyBadge.getWidth()) / static_cast<float>(std::max(1, brattyBadge.getHeight()));
+                const float badgeW = badgeH * aspect;
+                const float badgeY = (0.094f * fh - badgeH) * 0.50f + 1.0f;
+                g.drawImage(brattyBadge,
+                            juce::Rectangle<float>(innerX + 10.0f, badgeY, badgeW, badgeH),
+                            juce::RectanglePlacement::centred);
+            }
+            else
+            {
+                g.setColour(juce::Colour(0xFFE8BE6A));
+                g.setFont(juce::FontOptions(24.0f, juce::Font::bold));
+                g.drawText("BRATTY", juce::Rectangle<float>(innerX + 10.0f, 0.014f * fh, 140.0f, 28.0f), juce::Justification::centredLeft, false);
+            }
+        }
+        g.setColour(juce::Colour(0xFF38D9F5));
+        g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+        g.drawText("BR-1  |  PHYSICAL MODELING BRASS & WOODWIND WORKSTATION",
+                   juce::Rectangle<float>(innerX + 178.0f, 0.028f * fh, 390.0f, 18.0f), juce::Justification::centredLeft, false);
+
+        g.setColour(juce::Colour(0xFF9AA5B8));
+        g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
+        g.drawText("LIP-REED SHOCKWAVE  /  CONICAL & CYLINDRICAL REED  /  DOUBLE-REED  /  AIR-JET EDGE-TONE",
+                   juce::Rectangle<float>(innerX + 520.0f, 0.028f * fh, innerW - 530.0f, 16.0f), juce::Justification::centredRight, false);
+
+        // 4. Four Recessed Modern Glass-Edge Control Module Cards (Left 2 + Right 2)
+        auto drawModernModule = [&](float rx, float ry, float rw, float rh, const char* title, juce::Colour accent)
+        {
+            juce::Rectangle<float> r(rx * fw, ry * fh, rw * fw, rh * fh);
+            g.setColour(juce::Colour(0xFF0B0E14).withAlpha(0.76f));
+            g.fillRoundedRectangle(r, 8.0f);
+            g.setColour(juce::Colour(0xFF283042));
+            g.drawRoundedRectangle(r, 8.0f, 1.1f);
+            // Luminous modern top accent bar & crisp uppercase section label
+            auto hdr = r.withHeight(20.0f);
+            g.setColour(accent.withAlpha(0.14f));
+            g.fillRoundedRectangle(hdr.reduced(1.5f), 6.0f);
+            g.setColour(accent.withAlpha(0.88f));
+            g.fillRect(r.getX() + 10.0f, r.getY() + 1.0f, 34.0f, 2.0f);
+            g.setColour(accent.brighter(0.25f));
+            g.setFont(juce::FontOptions(8.6f, juce::Font::bold));
+            g.drawText(title, hdr.reduced(10.0f, 0.0f), juce::Justification::centredLeft, false);
+        };
+
+        drawModernModule(0.032f, 0.112f, 0.236f, 0.410f, "EMBOUCHURE EXCITER", juce::Colour(0xFFE8BE6A));
+        drawModernModule(0.032f, 0.540f, 0.236f, 0.410f, "ARTICULATION & VIBRATO", juce::Colour(0xFFFF6E54));
+        drawModernModule(0.732f, 0.112f, 0.236f, 0.410f, "BORE, MUTE & ENSEMBLE", juce::Colour(0xFF38D9F5));
+        drawModernModule(0.732f, 0.540f, 0.236f, 0.410f, "DYNAMICS & SCORING STAGE", juce::Colour(0xFF3CE8A8));
+
+        // Subtle machined frame under center performance selector deck (below OLED)
+        juce::Rectangle<float> selDeck(0.278f * fw, 0.664f * fh, 0.444f * fw, 0.286f * fh);
+        g.setColour(juce::Colour(0xFF0A0D13).withAlpha(0.74f));
+        g.fillRoundedRectangle(selDeck, 8.0f);
+        g.setColour(juce::Colour(0xFF283145));
+        g.drawRoundedRectangle(selDeck, 8.0f, 1.0f);
+        return;
+    }
+
     // === DEDICATED SLAP 1980s ANALOG DEVICE CHASSIS + WALNUT CHEEKS + CENTER 3D CRT BAY (Model_Slap) ===
     if (currentModel == Model_Slap)
     {
@@ -11089,9 +11472,7 @@ void ClassicSynthDeck::rebuildFaceplateCache()
 
         // 3D Die-Cast Embossed Brushed-Chrome "LOWLINE" Metal Hardware Badge (Left)
         {
-            static juce::Image lowlineBadge;
-            if (lowlineBadge.isNull())
-                lowlineBadge = juce::ImageFileFormat::loadFrom(larus::assets::kLowlineLogoPng, larus::assets::kLowlineLogoPngSize);
+            juce::Image lowlineBadge = juce::ImageCache::getFromMemory(larus::assets::kLowlineLogoPng, larus::assets::kLowlineLogoPngSize);
 
             if (!lowlineBadge.isNull())
             {
@@ -12613,19 +12994,14 @@ void ClassicSynthDeck::rebuildFaceplateCache()
             g.drawText("EG 2 & EXT", juce::Rectangle<float>(vx - 36.0f, vy + 23.0f, 72.0f, 11.0f), juce::Justification::centred);
         }
 
-        // Iconic Red Modulation Generator Blinking Pilot LED above MG WAVE knob (live engine rate!)
-        const bool mgLit = engine.getMs20MgLed() > 0.5f;
-        drawHardwareDomeLed(g, 0.4085f * fw, 0.472f * fh, 3.3f, juce::Colour(0xFFFF3224), mgLit || true);
         // Authentic MS-20 VCO-1 & VCO-2 Waveform / Footage Silkscreen Micro-Legends (Manual p.5!)
+        // (Live blinking MG Pilot LED & ESP Peak LED are drawn dynamically in paint() + refreshLiveTelemetry()!)
         g.setColour(msTxt.withAlpha(0.62f));
         g.setFont(juce::FontOptions(5.4f, juce::Font::bold));
         g.drawText("TRI  SAW  PW  NZ", juce::Rectangle<float>(0.019f * fw, 0.106f * fh, 0.068f * fw, 9.0f), juce::Justification::centred, false);
         g.drawText("SAW  SQR  PLS  RM", juce::Rectangle<float>(0.089f * fw, 0.106f * fh, 0.068f * fw, 9.0f), juce::Justification::centred, false);
         g.drawText("32' 16' 8' 4'",    juce::Rectangle<float>(0.019f * fw, 0.520f * fh, 0.068f * fw, 9.0f), juce::Justification::centred, false);
         g.drawText("16'  8' 4' 2'",    juce::Rectangle<float>(0.089f * fw, 0.520f * fh, 0.068f * fw, 9.0f), juce::Justification::centred, false);
-        // ESP Peak Red Dome LED above ESP ENV FOLL block (Manual p.7!)
-        drawHardwareDomeLed(g, 0.865f * fw, 0.672f * fh, 3.0f, juce::Colour(0xFFFF2E22),
-                            getParamRaw(ParamID::subDirect) >= 0.5f || engine.getMs20EspPeak() > 0.25f);
 
         // 4. RIGHT SEMI-MODULAR PATCHBAY MATRIX (x: 0.568..0.976, y: 0.048..0.668)!
         auto drawHexJack = [&](float jx, float jy, const char* topLbl = nullptr, const char* botLbl = nullptr)
@@ -15256,6 +15632,15 @@ void ClassicSynthDeck::paint(juce::Graphics& g)
             g.fillRoundedRectangle(ul, 1.0f);
         }
     }
+    if (currentModel == Model_Viper20)
+    {
+        const float fw = static_cast<float>(getWidth());
+        const float fh = static_cast<float>(getHeight());
+        const bool mgLit  = engine.getMs20MgLed() > 0.5f;
+        const bool espLit = getParamRaw(ParamID::subDirect) >= 0.5f || engine.getMs20EspPeak() > 0.25f;
+        drawHardwareDomeLed(g, 0.4085f * fw, 0.472f * fh, 3.3f, juce::Colour(0xFFFF3224), mgLit);
+        drawHardwareDomeLed(g, 0.865f  * fw, 0.672f * fh, 3.0f, juce::Colour(0xFFFF2E22), espLit);
+    }
 }
 
 void ClassicSynthDeck::resized()
@@ -15302,6 +15687,11 @@ void ClassicSynthDeck::resized()
     {
         slapCrt->setBounds(static_cast<int>(0.298f * w), static_cast<int>(0.112f * h),
                            static_cast<int>(0.404f * w), static_cast<int>(0.844f * h));
+    }
+    if (brattyOled)
+    {
+        brattyOled->setBounds(static_cast<int>(0.278f * w), static_cast<int>(0.112f * h),
+                              static_cast<int>(0.444f * w), static_cast<int>(0.544f * h));
     }
     if (linear50Joy)
     {
@@ -15504,6 +15894,21 @@ void ClassicSynthDeck::refreshLiveTelemetry()
             if (currentModel == Model_Helios8 || currentModel == Model_TitanX8)
                 repaint();
         }
+    }
+    if (currentModel == Model_Viper20)
+    {
+        const bool mgLit  = engine.getMs20MgLed() > 0.5f;
+        const bool espLit = getParamRaw(ParamID::subDirect) >= 0.5f || engine.getMs20EspPeak() > 0.25f;
+        if (mgLit != lastMs20MgLit || espLit != lastMs20EspLit)
+        {
+            lastMs20MgLit  = mgLit;
+            lastMs20EspLit = espLit;
+            const float fw = static_cast<float>(getWidth());
+            const float fh = static_cast<float>(getHeight());
+            repaint(juce::Rectangle<float>(0.4085f * fw - 12.0f, 0.472f * fh - 12.0f, 24.0f, 24.0f).toNearestInt());
+            repaint(juce::Rectangle<float>(0.865f  * fw - 12.0f, 0.672f * fh - 12.0f, 24.0f, 24.0f).toNearestInt());
+        }
+        return;
     }
     if (currentModel == Model_PageIIx)
     {
@@ -15869,14 +16274,17 @@ void ClassicSynthDeck::refreshLiveTelemetry()
     }
     if (currentModel == Model_ChromaPlane)
     {
+        const int bank = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
         const int extM = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::flt2Mode))));
         const int envM = juce::jlimit(0, 2, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
         const int pend = getParamRaw(ParamID::flt2Parallel) >= 0.5f ? 1 : 0;
         const int lat  = (chromaSurface != nullptr && chromaSurface->isLatched()) ? 1 : 0;
-        const int key  = (extM << 6) ^ (envM << 3) ^ (pend << 1) ^ lat;
+        const int key  = (bank << 10) ^ (extM << 6) ^ (envM << 3) ^ (pend << 1) ^ lat;
         if (key != lastChromaStateKey)
         {
             lastChromaStateKey = key;
+            if (!combos.empty() && combos[0].box != nullptr)
+                combos[0].box->setSelectedItemIndex(bank, juce::dontSendNotification);
             static const char* kExtLbl[4] = { "EXT OFF", "DLY FB", "FLT FB", "RFI" };
             static const char* kEnvLbl[3] = { "SELF", "WAH", "SIGH" };
             for (auto& sw : switches)
@@ -16182,7 +16590,7 @@ void ClassicSynthDeck::refreshLiveTelemetry()
         const int wl2   = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscBWt))));
         const int mut1  = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscAWarpMode))));
         const int mut2  = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::oscBWarpMode))));
-        const int o3Sh  = juce::jlimit(0, 4, static_cast<int>(std::round(getParamRaw(ParamID::subShape))));
+        const int o3Sh  = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::subShape))));
         const int o3Oct = juce::jlimit(-2, 0, static_cast<int>(std::round(getParamRaw(ParamID::subOct))));
         const int f1T   = juce::jlimit(0, 7, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
         const int f2T   = juce::jlimit(0, 1, static_cast<int>(std::round(getParamRaw(ParamID::flt2Mode))));
@@ -16272,6 +16680,46 @@ void ClassicSynthDeck::refreshLiveTelemetry()
             lastOpBoxEnv = envNow;
             if (!opBoxOledBounds.isEmpty())
                 repaint(opBoxOledBounds.toNearestInt().expanded(2));
+        }
+        return;
+    }
+    if (currentModel == Model_Bratty)
+    {
+        if (brattyOled)
+            brattyOled->refreshFrame();
+        const int fam  = (getParamRaw(ParamID::oscBOn) >= 0.5f) ? 1 : 0;
+        const int slot = juce::jlimit(0, 5, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+        const int mute = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+        const int pm   = juce::jlimit(0, 2, static_cast<int>(std::round(getParamRaw(ParamID::polyMode))));
+        const int key  = (fam << 10) ^ (slot << 6) ^ (mute << 3) ^ pm;
+        if (key != lastBrattyStateKey)
+        {
+            lastBrattyStateKey = key;
+            static const char* kBrassLbl[6] = { "TRUMPET", "FLUGEL", "TROMBONE", "FR. HORN", "TUBA", "SECTION" };
+            static const char* kWoodLbl[6]  = { "ALTO SAX", "TENOR SAX", "CLARINET", "OBOE", "FLUTE", "PICCOLO" };
+            static const char* kBrassMute[4] = { "MUTE:OPEN", "MUTE:STRT", "MUTE:HARM", "MUTE:CUP" };
+            static const char* kWoodMute[4]  = { "BORE:OPEN", "BORE:BRGT", "SUBTONE",   "VELVET" };
+            static const char* kPolyLbl[3]   = { "POLY", "MONO", "LEGATO" };
+            const juce::Colour famLedCol = (fam == 0) ? juce::Colour(0xFFE8BE6A) : juce::Colour(0xFF38D9F5);
+            for (auto& sw : switches)
+            {
+                const float rx = sw.relBounds.getX();
+                const float ry = sw.relBounds.getY();
+                if (std::abs(ry - 0.678f) < 0.008f)
+                {
+                    if (std::abs(rx - 0.510f) < 0.008f)
+                        sw.sw->setLabelText(fam == 0 ? kBrassMute[mute] : kWoodMute[mute]);
+                    else if (std::abs(rx - 0.620f) < 0.008f)
+                        sw.sw->setLabelText(kPolyLbl[pm]);
+                }
+                else if (std::abs(ry - 0.766f) < 0.008f)
+                {
+                    const int padIdx = juce::jlimit(0, 5, static_cast<int>(std::round((rx - 0.286f) / 0.0720f)));
+                    sw.sw->setLabelText(fam == 0 ? kBrassLbl[padIdx] : kWoodLbl[padIdx]);
+                    sw.sw->setLedColour(famLedCol);
+                }
+            }
+            repaint();
         }
         return;
     }
@@ -16490,20 +16938,18 @@ void ClassicSynthDeck::mouseDrag(const juce::MouseEvent& e)
     }
 }
 
-void ClassicSynthDeck::mouseUp(const juce::MouseEvent&)
+void ClassicSynthDeck::releaseActiveInteractions()
 {
     draggingMatrixJoy = false;
     if (activeCosmoUiPlate >= 0)
     {
         activeCosmoUiPlate = -1;
         engine.setCosmoTouchPlate(-1, 0.0f);
-        repaint();
     }
     if (activeOpBoxUiTrig >= 0)
     {
         activeOpBoxUiTrig = -1;
         engine.setOpBoxTrigKey(-1, 0.0f);
-        repaint();
     }
     if (activePpcPad >= 0)
     {
@@ -16513,6 +16959,14 @@ void ClassicSynthDeck::mouseUp(const juce::MouseEvent&)
             engine.setUiModWheel(0.0f);
         activePpcPad = -1;
     }
+}
+
+void ClassicSynthDeck::mouseUp(const juce::MouseEvent&)
+{
+    const bool hadUi = (activeCosmoUiPlate >= 0 || activeOpBoxUiTrig >= 0);
+    releaseActiveInteractions();
+    if (hadUi)
+        repaint();
 }
 
 // =================================================================================================
@@ -17012,13 +17466,21 @@ void Linear50Joystick::mouseDown(const juce::MouseEvent& e)
     applyPos(e.position);
 }
 
-void Linear50Joystick::mouseUp(const juce::MouseEvent&)
+void Linear50Joystick::finishDrag()
 {
     if (dragging)
     {
         dragging = false;
         if (auto* pBal = apvts.getParameter(ParamID::oscABlend)) pBal->endChangeGesture();
         if (auto* pCut = apvts.getParameter(ParamID::fltCutoff)) pCut->endChangeGesture();
+    }
+}
+
+void Linear50Joystick::mouseUp(const juce::MouseEvent&)
+{
+    if (dragging)
+    {
+        finishDrag();
         repaint();
     }
 }
@@ -17391,23 +17853,28 @@ void MeridianM1Joystick::mouseDown(const juce::MouseEvent& e)
     applyPos(e.position);
 }
 
-void MeridianM1Joystick::mouseUp(const juce::MouseEvent&)
+void MeridianM1Joystick::finishDrag()
 {
-    const bool wasDragging = dragging;
+    if (!dragging) return;
     dragging = false;
     joyX = 0.0f;
     joyY = 0.0f;
     engine.setUiPitchBend(0.0f); // Authentic spring-loaded Korg M1 X-axis pitch return!
     engine.setUiModWheel(0.0f);
-    if (wasDragging)
+    if (auto* pCut = apvts.getParameter(ParamID::fltCutoff))
     {
-        if (auto* pCut = apvts.getParameter(ParamID::fltCutoff))
-        {
-            pCut->setValueNotifyingHost(savedCutoffNorm);
-            pCut->endChangeGesture();
-        }
+        pCut->setValueNotifyingHost(savedCutoffNorm);
+        pCut->endChangeGesture();
     }
-    repaint();
+}
+
+void MeridianM1Joystick::mouseUp(const juce::MouseEvent&)
+{
+    if (dragging)
+    {
+        finishDrag();
+        repaint();
+    }
 }
 
 void MeridianM1Joystick::mouseDoubleClick(const juce::MouseEvent&)
@@ -17584,19 +18051,24 @@ void VirtuosoVL1Wheels::mouseDrag(const juce::MouseEvent& e)
     if (activeWheel >= 0) applyWheelDrag(e.position.y);
 }
 
-void VirtuosoVL1Wheels::mouseUp(const juce::MouseEvent&)
+void VirtuosoVL1Wheels::finishDrag()
 {
     if (activeWheel == 0)
-    {
         engine.setUiPitchBend(0.0f); // Spring-loaded Yamaha VL1 Pitch Wheel!
-        repaint();
-    }
     else if (activeWheel == 2)
     {
         if (auto* p = apvts.getParameter(ParamID::oscAWtPos))
             p->endChangeGesture();
     }
     activeWheel = -1;
+}
+
+void VirtuosoVL1Wheels::mouseUp(const juce::MouseEvent&)
+{
+    const bool wasPitch = (activeWheel == 0);
+    finishDrag();
+    if (wasPitch)
+        repaint();
 }
 
 void VirtuosoVL1Wheels::mouseDoubleClick(const juce::MouseEvent& e)
@@ -19741,7 +20213,6 @@ void ChromaPlaneSurface::setLatched(bool latchedIn)
     syncFromParams();
     if (latched)
     {
-        engine.ensureChromaPlanePrepared();
         engine.setChromaPickupA(pickAX, pickAY, hoverZ);
         engine.setChromaPickupB(pickBX, pickBY, hoverZ * 0.92f);
     }
@@ -19778,7 +20249,6 @@ void ChromaPlaneSurface::updateActivePickup(juce::Point<float> pt)
 void ChromaPlaneSurface::mouseDown(const juce::MouseEvent& e)
 {
     syncFromParams();
-    engine.ensureChromaPlanePrepared();
     const auto pl = getPlateBounds();
     const juce::Point<float> pA(pl.getX() + pickAX * pl.getWidth(), pl.getY() + pickAY * pl.getHeight());
     const juce::Point<float> pB(pl.getX() + pickBX * pl.getWidth(), pl.getY() + pickBY * pl.getHeight());
@@ -20045,7 +20515,11 @@ float SlapCrt3DMonitor::getParamRaw(const juce::String& id) const
 void SlapCrt3DMonitor::setParamRaw(const juce::String& id, float rawVal)
 {
     if (auto* p = apvts.getParameter(id))
+    {
+        p->beginChangeGesture();
         p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(rawVal)));
+        p->endChangeGesture();
+    }
 }
 
 void SlapCrt3DMonitor::applyStrikeFromMouseX(float mouseX)
@@ -20827,6 +21301,708 @@ void SlapCrt3DMonitor::paint(juce::Graphics& g)
     // Inner recessed glass rim highlight
     g.setColour(phMain.withAlpha(0.34f));
     g.drawRoundedRectangle(scr, 14.0f, 1.2f);
+}
+
+// =================================================================================================
+// BrattyOled3DMonitor — Modern Flush-Glass LED/OLED Showcase of 12 Photorealistic 3D Wind & Brass Instruments!
+// =================================================================================================
+float BrattyOled3DMonitor::getParamRaw(const juce::String& id) const
+{
+    if (auto* v = apvts.getRawParameterValue(id))
+        return v->load(std::memory_order_relaxed);
+    return 0.0f;
+}
+
+void BrattyOled3DMonitor::setParamRaw(const juce::String& id, float rawVal)
+{
+    if (auto* p = apvts.getParameter(id))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(rawVal)));
+        p->endChangeGesture();
+    }
+}
+
+juce::Image BrattyOled3DMonitor::getInstrumentRender(int instId)
+{
+    const int idx = juce::jlimit(0, Bratty_Count - 1, instId);
+    const auto& sl = larus::assets::kBrattyInstAssets[static_cast<size_t>(idx)];
+    return juce::ImageCache::getFromMemory(sl.data, static_cast<int>(sl.size));
+}
+
+juce::Image BrattyOled3DMonitor::getTromboneBodyRender()
+{
+    return juce::ImageCache::getFromMemory(larus::assets::kBrattyTromboneBodyPng, static_cast<int>(larus::assets::kBrattyTromboneBodyPngSize));
+}
+
+juce::Image BrattyOled3DMonitor::getTromboneSlideRender()
+{
+    return juce::ImageCache::getFromMemory(larus::assets::kBrattyTromboneSlidePng, static_cast<int>(larus::assets::kBrattyTromboneSlidePngSize));
+}
+
+juce::Image BrattyOled3DMonitor::getTrumpetBodyRender()
+{
+    return juce::ImageCache::getFromMemory(larus::assets::kBrattyTrumpetBodyPng, static_cast<int>(larus::assets::kBrattyTrumpetBodyPngSize));
+}
+
+juce::Image BrattyOled3DMonitor::getTrumpetPistonRender(int idx)
+{
+    const int k = juce::jlimit(0, 2, idx);
+    if (k == 0) return juce::ImageCache::getFromMemory(larus::assets::kBrattyTrumpetPiston1Png, static_cast<int>(larus::assets::kBrattyTrumpetPiston1PngSize));
+    if (k == 1) return juce::ImageCache::getFromMemory(larus::assets::kBrattyTrumpetPiston2Png, static_cast<int>(larus::assets::kBrattyTrumpetPiston2PngSize));
+    return juce::ImageCache::getFromMemory(larus::assets::kBrattyTrumpetPiston3Png, static_cast<int>(larus::assets::kBrattyTrumpetPiston3PngSize));
+}
+
+juce::Image BrattyOled3DMonitor::getFlugelBodyRender()
+{
+    return juce::ImageCache::getFromMemory(larus::assets::kBrattyFlugelBodyPng, static_cast<int>(larus::assets::kBrattyFlugelBodyPngSize));
+}
+
+juce::Image BrattyOled3DMonitor::getFlugelPistonRender(int idx)
+{
+    const int k = juce::jlimit(0, 2, idx);
+    if (k == 0) return juce::ImageCache::getFromMemory(larus::assets::kBrattyFlugelPiston1Png, static_cast<int>(larus::assets::kBrattyFlugelPiston1PngSize));
+    if (k == 1) return juce::ImageCache::getFromMemory(larus::assets::kBrattyFlugelPiston2Png, static_cast<int>(larus::assets::kBrattyFlugelPiston2PngSize));
+    return juce::ImageCache::getFromMemory(larus::assets::kBrattyFlugelPiston3Png, static_cast<int>(larus::assets::kBrattyFlugelPiston3PngSize));
+}
+
+void BrattyOled3DMonitor::refreshFrame(bool forceRepaint)
+{
+    const bool woodFam = (getParamRaw(ParamID::oscBOn) >= 0.5f);
+    const int slot     = juce::jlimit(0, 5, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+    const int instId   = resolveBrattyInstrumentId(woodFam, slot);
+    const int muteMode = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+    const int midiN    = juce::jlimit(24, 108, static_cast<int>(std::round(engine.getBrattyActiveMidi())));
+
+    const float rawBr = engine.getBrattyBreathEnv();
+    const float rawGl = engine.getBrattyBellGlow();
+    const float rawCh = engine.getBrattyChiffFlash();
+    const float rawVb = engine.getBrattyVibVal();
+    const float prevBr = smBreath, prevGl = smGlow, prevSl = smSlidePos;
+    smBreath = smBreath * 0.58f + rawBr * 0.42f;
+    smGlow   = smGlow   * 0.56f + rawGl * 0.44f;
+    smChiff  = smChiff  * 0.50f + rawCh * 0.50f;
+    smVib    = smVib    * 0.45f + rawVb * 0.55f;
+
+    // Smooth real-time 7-position Trombone slide tracking (tracks MIDI note + Pitch Bend + Legato Slide!)
+    const float targetSlide = computeTromboneSlidePos01(engine.getBrattyContMidi());
+    smSlidePos = smSlidePos * 0.62f + targetSlide * 0.38f;
+
+    // Smooth real-time mechanical valve / key-cup spring depression (0..1)
+    const uint32_t vMask = (rawGl > 0.015f || rawBr > 0.06f) ? engine.getBrattyValveMask() : 0u;
+    float valveDiff = 0.0f;
+    for (int k = 0; k < 6; ++k)
+    {
+        const float tgt = ((vMask & (1u << k)) != 0u) ? 1.0f : 0.0f;
+        const float nxt = smValves[static_cast<size_t>(k)] * 0.46f + tgt * 0.54f;
+        valveDiff = std::max(valveDiff, std::abs(nxt - smValves[static_cast<size_t>(k)]));
+        smValves[static_cast<size_t>(k)] = nxt;
+    }
+
+    float barDiff = 0.0f;
+    for (int h = 0; h < 12; ++h)
+    {
+        const float target = engine.getBrattyHarmonicBar(h);
+        const float next   = smBars[static_cast<size_t>(h)] * 0.56f + target * 0.44f;
+        barDiff = std::max(barDiff, std::abs(next - smBars[static_cast<size_t>(h)]));
+        smBars[static_cast<size_t>(h)] = next;
+        const float prevPk = peakBars[static_cast<size_t>(h)];
+        const float nextPk = std::max(next, prevPk * 0.93f);
+        barDiff = std::max(barDiff, std::abs(nextPk - prevPk));
+        peakBars[static_cast<size_t>(h)] = nextPk;
+    }
+
+    for (int w = 0; w < 32; ++w)
+        smWave[static_cast<size_t>(w)] = smWave[static_cast<size_t>(w)] * 0.35f + engine.getBrattyWaveSample(w) * 0.65f;
+
+    const bool playingNow = (smGlow > 0.012f || smBreath > 0.025f || smChiff > 0.015f);
+    if (playingNow)
+    {
+        animPhase += 0.14f + smBreath * 0.18f;
+        if (animPhase > 62.83185f) animPhase -= 62.83185f;
+    }
+
+    const bool changed = forceRepaint
+                      || playingNow
+                      || (instId != lastInstId)
+                      || (muteMode != lastMuteMode)
+                      || (midiN != lastMidiNote)
+                      || (std::abs(smBreath - prevBr) > 0.006f)
+                      || (std::abs(smGlow - prevGl) > 0.006f)
+                      || (std::abs(smSlidePos - prevSl) > 0.004f)
+                      || (valveDiff > 0.008f)
+                      || (barDiff > 0.008f);
+    if (changed)
+    {
+        lastInstId   = instId;
+        lastMuteMode = muteMode;
+        lastMidiNote = midiN;
+        repaint();
+    }
+}
+
+void BrattyOled3DMonitor::mouseMove(const juce::MouseEvent& e)
+{
+    int nz = 0;
+    if (leftArrowRect.contains(e.position))       nz = 1;
+    else if (rightArrowRect.contains(e.position)) nz = 2;
+    else if (mutePillRect.contains(e.position))   nz = 3;
+    if (nz != hoverZone)
+    {
+        hoverZone = nz;
+        repaint();
+    }
+}
+
+void BrattyOled3DMonitor::mouseExit(const juce::MouseEvent&)
+{
+    if (hoverZone != 0)
+    {
+        hoverZone = 0;
+        repaint();
+    }
+}
+
+void BrattyOled3DMonitor::mouseDown(const juce::MouseEvent& e)
+{
+    if (mutePillRect.contains(e.position))
+    {
+        const int cur = static_cast<int>(std::round(getParamRaw(ParamID::fltMode)));
+        setParamRaw(ParamID::fltMode, static_cast<float>((cur + 1) % 4));
+        refreshFrame(true);
+        return;
+    }
+    const bool woodFam = (getParamRaw(ParamID::oscBOn) >= 0.5f);
+    const int curSlot  = juce::jlimit(0, 5, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+    const int curId    = resolveBrattyInstrumentId(woodFam, curSlot);
+    const float nx     = e.position.x / static_cast<float>(std::max(1, getWidth()));
+    int nextId = curId;
+    if (leftArrowRect.contains(e.position) || nx < 0.22f)       nextId = (curId + Bratty_Count - 1) % Bratty_Count;
+    else if (rightArrowRect.contains(e.position) || nx > 0.78f) nextId = (curId + 1) % Bratty_Count;
+    else return;
+
+    setParamRaw(ParamID::oscBOn, (nextId >= 6) ? 1.0f : 0.0f);
+    setParamRaw(ParamID::oscAWt, static_cast<float>(nextId % 6));
+    refreshFrame(true);
+}
+
+void BrattyOled3DMonitor::paint(juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    if (bounds.getWidth() < 20.0f || bounds.getHeight() < 20.0f) return;
+
+    const bool woodFam = (getParamRaw(ParamID::oscBOn) >= 0.5f);
+    const int slot     = juce::jlimit(0, 5, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+    const int instId   = resolveBrattyInstrumentId(woodFam, slot);
+    const int muteMode = juce::jlimit(0, 3, static_cast<int>(std::round(getParamRaw(ParamID::fltMode))));
+    const auto& spec   = getBrattyInstrumentSpec(instId);
+
+    const juce::Colour accentCol = woodFam ? juce::Colour(0xFF38D9F5) : juce::Colour(0xFFE8BE6A);
+    const juce::Colour subAccCol = woodFam ? juce::Colour(0xFF3CE8A8) : juce::Colour(0xFFFF8844);
+
+    // 1. Sleek Modern Machined Dark-Titanium Flush OLED Bezel
+    g.setColour(juce::Colour(0xFF0A0D13));
+    g.fillRoundedRectangle(bounds, 10.0f);
+    g.setColour(juce::Colour(0xFF384359));
+    g.drawRoundedRectangle(bounds.reduced(0.6f), 10.0f, 1.4f);
+
+    const auto scr = bounds.reduced(5.0f);
+    juce::ColourGradient scrBg(juce::Colour(0xFF0B111C), scr.getCentreX(), scr.getY() + 30.0f,
+                               juce::Colour(0xFF04070C), scr.getCentreX(), scr.getBottom() - 44.0f, false);
+    g.setGradientFill(scrBg);
+    g.fillRoundedRectangle(scr, 7.0f);
+
+    {
+        juce::Graphics::ScopedSaveState clipState(g);
+        juce::Path clipPath;
+        clipPath.addRoundedRectangle(scr, 7.0f);
+        g.reduceClipRegion(clipPath);
+
+        const auto stageRect = scr.withTrimmedTop(30.0f).withTrimmedBottom(46.0f);
+        const float stCx = stageRect.getCentreX();
+        const float stCy = stageRect.getCentreY();
+
+        // 2. Volumetric Studio Rim-Glow & Floor Shadow
+        const float auraAlpha = 0.14f + juce::jlimit(0.0f, 0.34f, smGlow * 0.28f + smBreath * 0.16f);
+        juce::ColourGradient aura(accentCol.withAlpha(auraAlpha), stCx, stCy - 4.0f,
+                                  juce::Colour(0x0004070C), stCx + stageRect.getWidth() * 0.46f, stCy - 4.0f, true);
+        g.setGradientFill(aura);
+        g.fillRect(stageRect);
+
+        juce::Rectangle<float> floorShadow(stCx - stageRect.getWidth() * 0.32f, stageRect.getBottom() - 24.0f,
+                                           stageRect.getWidth() * 0.64f, 14.0f);
+        juce::ColourGradient floorG(juce::Colours::black.withAlpha(0.55f), floorShadow.getCentreX(), floorShadow.getCentreY(),
+                                    juce::Colours::transparentBlack, floorShadow.getRight(), floorShadow.getCentreY(), true);
+        g.setGradientFill(floorG);
+        g.fillEllipse(floorShadow);
+
+        // Live Real-Time Acoustic Bore Oscilloscope Horizon (actual audio waveform exiting the bore!)
+        {
+            const float oscY = stageRect.getBottom() - 21.0f;
+            const float oscX0 = stageRect.getX() + 38.0f;
+            const float oscW  = stageRect.getWidth() - 76.0f;
+            juce::Path waveP;
+            for (int i = 0; i < 32; ++i)
+            {
+                const float t  = static_cast<float>(i) / 31.0f;
+                const float wx = oscX0 + t * oscW;
+                const float win = std::sin(t * juce::MathConstants<float>::pi);
+                const float wy = oscY - smWave[static_cast<size_t>(i)] * 16.0f * win;
+                if (i == 0) waveP.startNewSubPath(wx, wy);
+                else        waveP.lineTo(wx, wy);
+            }
+            const float wAlpha = 0.16f + juce::jlimit(0.0f, 0.72f, smGlow * 0.75f);
+            g.setColour(accentCol.withAlpha(wAlpha * 0.35f));
+            g.strokePath(waveP, juce::PathStrokeType(3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(accentCol.brighter(0.28f).withAlpha(wAlpha));
+            g.strokePath(waveP, juce::PathStrokeType(1.35f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+        // 3. REAL-TIME ANIMATED 3D INSTRUMENT RIG!
+        // Compute exact drawn rectangle of the 460x240 3D asset inside heroArea + live 3D Breath-Lift/Tilt/Vibrato Transform!
+        const auto heroArea = stageRect.reduced(34.0f, 8.0f).translated(0.0f, -5.0f);
+        const float imgScale = std::min(heroArea.getWidth() / 460.0f, heroArea.getHeight() / 240.0f);
+        const float drawW = 460.0f * imgScale;
+        const float drawH = 240.0f * imgScale;
+        const float drawX = heroArea.getCentreX() - drawW * 0.5f;
+        const float drawY = heroArea.getCentreY() - drawH * 0.5f;
+        const juce::Rectangle<float> baseRect(drawX, drawY, drawW, drawH);
+
+        // Organic human breath-lift tilt, dynamic fortissimo swell, tongue recoil & vibrato sway!
+        const float liveLift  = juce::jlimit(0.0f, 1.0f, smBreath * 0.72f + smGlow * 0.45f);
+        const float tiltDir   = (instId == Bratty_Trumpet || instId == Bratty_Flugelhorn || instId == Bratty_Trombone || instId == Bratty_FrenchHorn) ? -1.0f : 1.0f;
+        const float tiltRad   = (liveLift * 0.048f + smVib * 0.022f) * tiltDir;
+        const float zoomScale = 1.0f + liveLift * 0.042f + smChiff * 0.015f;
+        const float liftDy    = -liveLift * 4.5f + smVib * 1.4f;
+        const auto  rigXform  = juce::AffineTransform::translation(-baseRect.getCentreX(), -baseRect.getCentreY())
+                                    .scaled(zoomScale, zoomScale)
+                                    .rotated(tiltRad)
+                                    .translated(baseRect.getCentreX(), baseRect.getCentreY() + liftDy);
+
+        // Helper mapping normalized 460x240 asset coordinates into live transformed OLED pixels!
+        auto mapPt = [&](float nx, float ny) -> juce::Point<float>
+        {
+            juce::Point<float> p(baseRect.getX() + nx * baseRect.getWidth(),
+                                 baseRect.getY() + ny * baseRect.getHeight());
+            return p.transformedBy(rigXform);
+        };
+
+        // Exact calibrated Bell (x, y, dirX, dirY) & Mouthpiece/Embouchure (x, y) landmarks for all 12 instruments!
+        struct InstRigMeta { float bx, by, dx, dy, mx, my; };
+        static constexpr InstRigMeta kRig[Bratty_Count] = {
+            { 0.11f, 0.42f, -1.00f,  0.00f, 0.95f, 0.28f }, // 0: Trumpet
+            { 0.12f, 0.35f, -1.00f,  0.00f, 0.94f, 0.37f }, // 1: Flugelhorn
+            { 0.48f, 0.27f, -0.96f,  0.28f, 0.74f, 0.54f }, // 2: Trombone
+            { 0.29f, 0.50f, -0.88f,  0.48f, 0.77f, 0.05f }, // 3: French Horn
+            { 0.47f, 0.07f,  0.00f, -1.00f, 0.40f, 0.41f }, // 4: Tuba
+            { 0.50f, 0.50f,  0.00f, -1.00f, 0.50f, 0.50f }, // 5: Brass Section
+            { 0.62f, 0.47f,  0.30f, -0.95f, 0.35f, 0.05f }, // 6: Alto Sax
+            { 0.63f, 0.34f, -0.18f, -0.98f, 0.13f, 0.48f }, // 7: Tenor Sax
+            { 0.94f, 0.72f,  0.94f,  0.35f, 0.06f, 0.20f }, // 8: Clarinet
+            { 0.80f, 0.90f,  0.70f,  0.71f, 0.20f, 0.09f }, // 9: Oboe
+            { 0.95f, 0.34f,  0.96f, -0.28f, 0.16f, 0.60f }, // 10: Flute
+            { 0.95f, 0.56f,  0.98f,  0.20f, 0.18f, 0.41f }  // 11: Piccolo
+        };
+        const auto& rm = kRig[instId];
+
+        // 3a. Directional Live Traveling Acoustic Shockwave Cones Shooting Out of the Bell!
+        if (smGlow > 0.025f)
+        {
+            const auto bellPt = mapPt(rm.bx, rm.by);
+            const float bellAng = std::atan2(rm.dy, rm.dx) + tiltRad;
+            const float cosA = std::cos(bellAng), sinA = std::sin(bellAng);
+            const float perpX = -sinA, perpY = cosA;
+
+            // Volumetric bell flare glow right inside the horn bell
+            const float flR = 26.0f + smGlow * 34.0f;
+            juce::ColourGradient bGlow(accentCol.brighter(0.30f).withAlpha(juce::jlimit(0.0f, 0.48f, smGlow * 0.42f)),
+                                       bellPt.x, bellPt.y,
+                                       accentCol.withAlpha(0.0f), bellPt.x + flR, bellPt.y, true);
+            g.setGradientFill(bGlow);
+            g.fillEllipse(bellPt.x - flR, bellPt.y - flR, flR * 2.0f, flR * 2.0f);
+
+            // 4 traveling directional wavefront arcs radiating outward from the bell mouth!
+            for (int w = 0; w < 4; ++w)
+            {
+                const float phase01 = std::fmod(animPhase * 0.28f + static_cast<float>(w) * 0.25f, 1.0f);
+                const float dist    = 10.0f + phase01 * (48.0f + smBreath * 44.0f);
+                const float halfW   = 10.0f + phase01 * (24.0f + smGlow * 18.0f);
+                const float fade    = (1.0f - phase01) * std::min(1.0f, phase01 * 5.0f);
+                const float alpha   = juce::jlimit(0.0f, 0.65f, fade * smGlow * 0.72f);
+                if (alpha < 0.02f) continue;
+
+                const float cx = bellPt.x + cosA * dist;
+                const float cy = bellPt.y + sinA * dist;
+                juce::Path arcP;
+                arcP.startNewSubPath(cx - perpX * halfW - cosA * (halfW * 0.35f),
+                                     cy - perpY * halfW - sinA * (halfW * 0.35f));
+                arcP.quadraticTo(cx + cosA * (halfW * 0.45f), cy + sinA * (halfW * 0.45f),
+                                 cx + perpX * halfW - cosA * (halfW * 0.35f),
+                                 cy + perpY * halfW - sinA * (halfW * 0.35f));
+                g.setColour(accentCol.brighter(0.25f).withAlpha(alpha));
+                g.strokePath(arcP, juce::PathStrokeType(1.6f + (1.0f - phase01) * 1.4f,
+                                                        juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            }
+        }
+
+        // 3b. Draw Photorealistic 3D Instrument with Live Transform (AND True Split-Part Moving 3D Slide for Trombone!)
+        {
+            juce::Graphics::ScopedSaveState xformState(g);
+            g.addTransform(rigXform);
+            g.setOpacity(1.0f);
+            g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+
+            if (instId == Bratty_Trombone)
+            {
+                const auto& tBody  = getTromboneBodyRender();
+                const auto& tSlide = getTromboneSlideRender();
+                if (!tBody.isNull() && !tSlide.isNull())
+                {
+                    // Draw bell & inner chrome stockings
+                    g.drawImage(tBody, baseRect);
+                    // Physically glide the REAL 3D chrome/brass outer slide across 7 real positions along (-0.955, +0.295)!
+                    const float slidePx = smSlidePos * 22.0f * imgScale;
+                    g.drawImage(tSlide, baseRect.translated(-0.955f * slidePx, 0.295f * slidePx));
+                }
+                else
+                {
+                    const auto& fallbackImg = getInstrumentRender(instId);
+                    if (!fallbackImg.isNull()) g.drawImage(fallbackImg, baseRect);
+                }
+            }
+            else if (instId == Bratty_Trumpet || instId == Bratty_Flugelhorn)
+            {
+                // REAL 2-LAYER SPLIT 3D PISTONS: draw the real 3D pearl-top brass caps & chrome stems FIRST,
+                // sliding smoothly down into the valve collars, then draw the instrument body ON TOP so the
+                // real 3D brass collars cleanly occlude the pressed stems — ZERO dark boxes or 2D ghosts!
+                const bool isTpt = (instId == Bratty_Trumpet);
+                const auto& bodyImg = isTpt ? getTrumpetBodyRender() : getFlugelBodyRender();
+                if (!bodyImg.isNull())
+                {
+                    struct PistonRect { float x, y, w, h; };
+                    static constexpr PistonRect kTptP[3] = {
+                        { 293.0f, 42.0f, 21.0f, 28.0f }, // Valve 1 (right, mouthpiece side)
+                        { 272.0f, 43.0f, 21.0f, 28.0f }, // Valve 2 (center)
+                        { 250.0f, 44.0f, 22.0f, 28.0f }  // Valve 3 (left, bell side)
+                    };
+                    static constexpr PistonRect kFlgP[3] = {
+                        { 290.0f, 14.0f, 22.0f, 28.0f }, // Valve 1
+                        { 269.0f, 15.0f, 21.0f, 28.0f }, // Valve 2
+                        { 247.0f, 17.0f, 22.0f, 27.0f }  // Valve 3
+                    };
+                    const auto* rects = isTpt ? kTptP : kFlgP;
+                    for (int k = 0; k < 3; ++k)
+                    {
+                        const auto& pImg = isTpt ? getTrumpetPistonRender(k) : getFlugelPistonRender(k);
+                        if (pImg.isNull()) continue;
+                        const float dep = juce::jlimit(0.0f, 1.0f, smValves[static_cast<size_t>(k)]);
+                        const float dyPx = dep * 11.0f * imgScale;
+                        const juce::Rectangle<float> pr(
+                            baseRect.getX() + rects[k].x * imgScale,
+                            baseRect.getY() + rects[k].y * imgScale + dyPx,
+                            rects[k].w * imgScale,
+                            rects[k].h * imgScale);
+                        g.drawImage(pImg, pr);
+                    }
+                    // Draw instrument body & valve collars cleanly OVER the sliding stems!
+                    g.drawImage(bodyImg, baseRect);
+                }
+                else
+                {
+                    const auto& fallbackImg = getInstrumentRender(instId);
+                    if (!fallbackImg.isNull()) g.drawImage(fallbackImg, baseRect);
+                }
+            }
+            else
+            {
+                const auto& instImg = getInstrumentRender(instId);
+                if (!instImg.isNull())
+                    g.drawImage(instImg, baseRect);
+            }
+
+            // 3c. REAL-TIME ROTARY PADDLES (French Horn / Tuba) & WOODWIND KEY-CUP ACTUATION!
+            if (instId == Bratty_FrenchHorn || instId == Bratty_Tuba)
+            {
+                // Exact pixel-calibrated rotary spatula coordinates on 460x240 assets (subtle crisp glints, zero blobs!)
+                struct Pt { float x, y; };
+                static constexpr Pt kFhnPts[3] = { { 366.0f, 133.0f }, { 366.0f, 146.0f }, { 362.0f, 160.0f } };
+                static constexpr Pt kTbaPts[4] = { { 247.0f, 143.0f }, { 247.0f, 151.0f }, { 247.0f, 159.0f }, { 247.0f, 167.0f } };
+                const int nV = (instId == Bratty_Tuba) ? 4 : 3;
+                const auto* pts = (instId == Bratty_Tuba) ? kTbaPts : kFhnPts;
+                for (int k = 0; k < nV; ++k)
+                {
+                    const float dep = smValves[static_cast<size_t>(k)];
+                    if (dep < 0.04f) continue;
+                    const float px = baseRect.getX() + (pts[k].x - dep * 2.2f) * imgScale;
+                    const float py = baseRect.getY() + (pts[k].y + dep * 0.8f) * imgScale;
+                    const float r  = (instId == Bratty_Tuba ? 3.2f : 4.2f) * imgScale;
+                    g.setColour(accentCol.withAlpha(dep * 0.36f));
+                    g.fillEllipse(px - r * 1.45f, py - r * 1.45f, r * 2.9f, r * 2.9f);
+                    g.setColour(juce::Colours::white.interpolatedWith(accentCol, 0.30f).withAlpha(dep * 0.78f));
+                    g.fillEllipse(px - r * 0.55f, py - r * 0.55f, r * 1.1f, r * 1.1f);
+                }
+            }
+            else if (instId >= Bratty_AltoSax)
+            {
+                // Woodwind 6-Key Real-Time Boehm / Saxophone Tone-Hole Actuation along the exact bore centerline!
+                struct LineSeg { float x0, y0, x1, y1; };
+                static constexpr LineSeg kWoodKeys[6] = {
+                    { 0.490f, 0.230f, 0.555f, 0.720f }, // Alto Sax
+                    { 0.340f, 0.365f, 0.650f, 0.750f }, // Tenor Sax
+                    { 0.310f, 0.330f, 0.740f, 0.580f }, // Bb Clarinet
+                    { 0.350f, 0.290f, 0.675f, 0.725f }, // Concert Oboe
+                    { 0.505f, 0.470f, 0.810f, 0.375f }, // Concert Flute
+                    { 0.480f, 0.470f, 0.855f, 0.550f }  // Piccolo
+                };
+                const auto& seg = kWoodKeys[instId - Bratty_AltoSax];
+                for (int k = 0; k < 6; ++k)
+                {
+                    const float dep = smValves[static_cast<size_t>(k)];
+                    if (dep < 0.04f) continue;
+                    const float t  = static_cast<float>(k) / 5.0f;
+                    const float px = baseRect.getX() + (seg.x0 + (seg.x1 - seg.x0) * t) * baseRect.getWidth();
+                    const float py = baseRect.getY() + (seg.y0 + (seg.y1 - seg.y0) * t) * baseRect.getHeight();
+                    const float r  = 4.8f * imgScale;
+                    g.setColour(accentCol.withAlpha(dep * 0.34f));
+                    g.fillEllipse(px - r * 1.45f, py - r * 1.45f, r * 2.9f, r * 2.9f);
+                    g.setColour(juce::Colours::white.interpolatedWith(accentCol, 0.30f).withAlpha(dep * 0.76f));
+                    g.drawEllipse(px - r * 0.72f, py - r * 0.72f, r * 1.44f, r * 1.44f, 1.2f);
+                }
+            }
+        }
+
+        // 3d. Live Embouchure Air-Jet Breath Stream (Flute / Piccolo silver headjoint & Woodwind reed breath!)
+        if ((instId == Bratty_Flute || instId == Bratty_Piccolo || instId == Bratty_AltoSax || instId == Bratty_TenorSax)
+            && (smBreath > 0.05f || smChiff > 0.04f))
+        {
+            const auto mp = mapPt(rm.mx, rm.my);
+            const float jetIntensity = juce::jlimit(0.0f, 1.0f, smBreath * 0.65f + smChiff * 0.85f);
+            for (int j = 0; j < 3; ++j)
+            {
+                const float ph = std::fmod(animPhase * 0.42f + static_cast<float>(j) * 0.33f, 1.0f);
+                const float r  = 5.0f + ph * (20.0f + jetIntensity * 16.0f);
+                const float a  = (1.0f - ph) * jetIntensity * 0.42f;
+                g.setColour(juce::Colours::white.interpolatedWith(accentCol, 0.55f).withAlpha(a));
+                g.drawEllipse(mp.x - r, mp.y - r * 0.55f, r * 2.0f, r * 1.1f, 1.1f);
+            }
+        }
+
+        // 3e. Live Compact Mechanical Status Pill on Stage Bottom-Left (Valves V1/V2/V3 OR Trombone POS 1..7!)
+        if (instId == Bratty_Trombone || instId == Bratty_Trumpet || instId == Bratty_Flugelhorn
+            || instId == Bratty_FrenchHorn || instId == Bratty_Tuba)
+        {
+            juce::String mechTxt;
+            if (instId == Bratty_Trombone)
+            {
+                const int posNum = juce::jlimit(1, 7, 1 + static_cast<int>(std::round(smSlidePos * 6.0f)));
+                mechTxt = "SLIDE POS " + juce::String(posNum);
+            }
+            else
+            {
+                const int nV = (instId == Bratty_Tuba) ? 4 : 3;
+                mechTxt = "VALVES: ";
+                bool any = false;
+                for (int k = 0; k < nV; ++k)
+                {
+                    if (smValves[static_cast<size_t>(k)] > 0.35f)
+                    {
+                        mechTxt += juce::String(k + 1);
+                        any = true;
+                    }
+                }
+                if (!any) mechTxt += "OPEN";
+            }
+            juce::Rectangle<float> mPill(scr.getX() + 10.0f, stageRect.getBottom() - 22.0f, 82.0f, 15.0f);
+            g.setColour(juce::Colour(0xFF0D1420).withAlpha(0.80f));
+            g.fillRoundedRectangle(mPill, 4.0f);
+            g.setColour(accentCol.withAlpha(0.45f));
+            g.drawRoundedRectangle(mPill, 4.0f, 0.8f);
+            g.setColour(accentCol.brighter(0.22f));
+            g.setFont(juce::FontOptions(7.4f, juce::Font::bold));
+            g.drawText(mechTxt, mPill, juce::Justification::centred, false);
+        }
+
+        // Sleek Translucent Interactive Prev/Next OLED Pills (< / >)
+        leftArrowRect  = juce::Rectangle<float>(scr.getX() + 7.0f, stCy - 18.0f, 22.0f, 36.0f);
+        rightArrowRect = juce::Rectangle<float>(scr.getRight() - 29.0f, stCy - 18.0f, 22.0f, 36.0f);
+        auto drawArrowPill = [&](const juce::Rectangle<float>& r, const char* txt, bool isHov)
+        {
+            g.setColour(isHov ? accentCol.withAlpha(0.24f) : juce::Colour(0xFF101725).withAlpha(0.65f));
+            g.fillRoundedRectangle(r, 6.0f);
+            g.setColour(isHov ? accentCol.withAlpha(0.85f) : juce::Colour(0xFF2D3952).withAlpha(0.75f));
+            g.drawRoundedRectangle(r, 6.0f, 0.9f);
+            g.setColour(isHov ? juce::Colours::white : juce::Colours::white.withAlpha(0.55f));
+            g.setFont(juce::FontOptions(12.5f, juce::Font::bold));
+            g.drawText(txt, r, juce::Justification::centred, false);
+        };
+        drawArrowPill(leftArrowRect,  "<", hoverZone == 1);
+        drawArrowPill(rightArrowRect, ">", hoverZone == 2);
+
+        // 12-Dot Instrument Bank Indicator (6 Brass Gold + 6 Woodwind Cyan, active dot elongated & glowing!)
+        {
+            const float dotY = stageRect.getBottom() - 9.0f;
+            const float totalW = 12.0f * 10.0f + 10.0f;
+            float dx = stCx - totalW * 0.5f;
+            for (int i = 0; i < Bratty_Count; ++i)
+            {
+                if (i == 6) dx += 10.0f;
+                const bool active = (i == instId);
+                const juce::Colour dc = (i < 6) ? juce::Colour(0xFFE8BE6A) : juce::Colour(0xFF38D9F5);
+                const float dw = active ? 11.0f : 4.2f;
+                const float dh = 4.2f;
+                if (active)
+                {
+                    g.setColour(dc.withAlpha(0.32f));
+                    g.fillRoundedRectangle(dx - 2.0f, dotY - 2.0f, dw + 4.0f, dh + 4.0f, 3.0f);
+                    g.setColour(dc.brighter(0.25f));
+                }
+                else
+                {
+                    g.setColour(dc.withAlpha(0.26f));
+                }
+                g.fillRoundedRectangle(dx, dotY, dw, dh, 2.1f);
+                dx += active ? 14.5f : 8.5f;
+            }
+        }
+
+        // 4. Crisp Modern Top OLED Telemetry Strip (Instrument Name, Family Pill, Physics Tag, Clickable Mute, Live Note)
+        auto topBar = scr.withHeight(28.0f).reduced(8.0f, 3.0f);
+        g.setColour(juce::Colour(0xFF0A0F18).withAlpha(0.88f));
+        g.fillRect(scr.withHeight(30.0f));
+        g.setColour(accentCol.withAlpha(0.30f));
+        g.drawHorizontalLine(static_cast<int>(scr.getY() + 30.0f), scr.getX(), scr.getRight());
+
+        auto barFlow = topBar;
+        auto famPill = barFlow.removeFromLeft(64.0f).reduced(0.0f, 2.0f);
+        barFlow.removeFromLeft(6.0f);
+        auto rightInfo = barFlow.removeFromRight(110.0f);
+        barFlow.removeFromRight(4.0f);
+
+        g.setColour(accentCol.withAlpha(0.22f));
+        g.fillRoundedRectangle(famPill, 4.0f);
+        g.setColour(accentCol.withAlpha(0.82f));
+        g.drawRoundedRectangle(famPill, 4.0f, 0.9f);
+        g.setColour(accentCol.brighter(0.35f));
+        g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
+        g.drawText(woodFam ? "WOODWIND" : "BRASS", famPill, juce::Justification::centred, false);
+
+        const float nameW = std::min(152.0f, barFlow.getWidth());
+        auto nameRect = barFlow.removeFromLeft(nameW);
+        g.setColour(juce::Colour(0xFFF6F8FC));
+        g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+        g.drawFittedText(juce::String(spec.name).toUpperCase(),
+                         nameRect.toNearestInt(), juce::Justification::centredLeft, 1, 0.78f);
+
+        if (barFlow.getWidth() >= 86.0f)
+        {
+            g.setColour(juce::Colour(0xFF8C9BB2));
+            g.setFont(juce::FontOptions(7.8f, juce::Font::bold));
+            g.drawFittedText(spec.physicsTag,
+                             barFlow.reduced(3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.72f);
+        }
+
+        static const char* kBrassM[4] = { "OPEN", "STRAIGHT", "HARMON", "CUP" };
+        static const char* kWoodM[4]  = { "OPEN", "BRIGHT", "SUBTONE", "VELVET" };
+        static const char* kNoteN[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        const int mn = juce::jlimit(24, 108, lastMidiNote >= 0 ? lastMidiNote : 60);
+        const juce::String noteStr = juce::String(kNoteN[mn % 12]) + juce::String((mn / 12) - 1);
+
+        mutePillRect = rightInfo.withWidth(66.0f).reduced(0.0f, 2.0f);
+        g.setColour(muteMode > 0 ? subAccCol.withAlpha(hoverZone == 3 ? 0.36f : 0.24f)
+                                 : juce::Colour(hoverZone == 3 ? 0xFF1E293D : 0xFF141B28));
+        g.fillRoundedRectangle(mutePillRect, 4.0f);
+        g.setColour(muteMode > 0 ? subAccCol.withAlpha(0.80f) : juce::Colour(0xFF33415A));
+        g.drawRoundedRectangle(mutePillRect, 4.0f, 0.85f);
+        g.setColour(muteMode > 0 ? subAccCol.brighter(0.25f) : juce::Colour(0xFF9EB0CC));
+        g.setFont(juce::FontOptions(7.8f, juce::Font::bold));
+        g.drawText(woodFam ? kWoodM[muteMode] : kBrassM[muteMode], mutePillRect, juce::Justification::centred, false);
+
+        auto noteBox = rightInfo.withLeft(rightInfo.getRight() - 38.0f).reduced(0.0f, 2.0f);
+        g.setColour(juce::Colour(0xFF121A26));
+        g.fillRoundedRectangle(noteBox, 4.0f);
+        g.setColour(accentCol.withAlpha(0.45f));
+        g.drawRoundedRectangle(noteBox, 4.0f, 0.8f);
+        g.setColour(accentCol.brighter(0.20f));
+        g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+        g.drawText(noteStr, noteBox, juce::Justification::centred, false);
+
+        // 5. High-Contrast Segmented Bottom OLED Acoustic Telemetry Bar (H1-H12 Spectrum + Peak Hold + Breath Bar)
+        auto botStrip = scr.withTop(scr.getBottom() - 46.0f);
+        g.setColour(juce::Colour(0xFF0A0F18).withAlpha(0.92f));
+        g.fillRect(botStrip);
+        g.setColour(accentCol.withAlpha(0.26f));
+        g.drawHorizontalLine(static_cast<int>(botStrip.getY()), scr.getX(), scr.getRight());
+
+        auto botIn = botStrip.reduced(10.0f, 4.0f);
+        auto specArea = botIn.withWidth(botIn.getWidth() * 0.58f);
+        g.setColour(juce::Colour(0xFF8393AD));
+        g.setFont(juce::FontOptions(7.2f, juce::Font::bold));
+        g.drawText("HARMONIC BORE SPECTRUM (H1-H12)", specArea.withHeight(10.0f), juce::Justification::centredLeft, false);
+
+        auto barBox = specArea.withTrimmedTop(11.0f);
+        const float bw = (barBox.getWidth() - 11.0f * 2.5f) / 12.0f;
+        constexpr int kSegs = 6;
+        const float segH = (barBox.getHeight() - static_cast<float>(kSegs - 1) * 1.4f) / static_cast<float>(kSegs);
+        for (int h = 0; h < 12; ++h)
+        {
+            const float bx = barBox.getX() + static_cast<float>(h) * (bw + 2.5f);
+            const float v  = juce::jlimit(0.0f, 1.0f, smBars[static_cast<size_t>(h)]);
+            const float pk = juce::jlimit(0.0f, 1.0f, peakBars[static_cast<size_t>(h)]);
+            const int litSegs = static_cast<int>(std::ceil(v * static_cast<float>(kSegs)));
+            const int pkSeg   = juce::jlimit(0, kSegs - 1, static_cast<int>(std::floor(pk * static_cast<float>(kSegs - 0.01f))));
+            const juce::Colour bc = (h < 4) ? accentCol : ((h < 8) ? accentCol.interpolatedWith(subAccCol, 0.5f) : subAccCol);
+
+            for (int s = 0; s < kSegs; ++s)
+            {
+                const float sy = barBox.getBottom() - static_cast<float>(s + 1) * segH - static_cast<float>(s) * 1.4f;
+                const bool isLit = (s < litSegs);
+                const bool isPk  = (pk > 0.08f && s == pkSeg);
+                if (isPk)
+                    g.setColour(juce::Colours::white.interpolatedWith(bc, 0.35f));
+                else if (isLit)
+                    g.setColour(bc.withAlpha(0.55f + 0.45f * (static_cast<float>(s + 1) / static_cast<float>(kSegs))));
+                else
+                    g.setColour(juce::Colour(0xFF151E2E));
+                g.fillRoundedRectangle(bx, sy, bw, segH, 1.1f);
+            }
+        }
+
+        // Right: Segmented Real-Time Breath Pressure Meter + CC2/Expression Hint
+        auto meterArea = botIn.withTrimmedLeft(specArea.getWidth() + 14.0f);
+        g.setColour(juce::Colour(0xFF8393AD));
+        g.setFont(juce::FontOptions(7.2f, juce::Font::bold));
+        g.drawText("BREATH PRESSURE", meterArea.withHeight(10.0f), juce::Justification::centredLeft, false);
+        const float brDisp = std::max(smBreath, getParamRaw(ParamID::oscAWtPos) * 0.22f);
+        g.setColour(accentCol.brighter(0.18f));
+        g.drawText(juce::String(static_cast<int>(std::round(brDisp * 100.0f))) + "%",
+                   meterArea.withHeight(10.0f), juce::Justification::centredRight, false);
+
+        auto mBar = meterArea.withTrimmedTop(14.0f).withHeight(12.0f);
+        constexpr int kBrSegs = 16;
+        const float bsw = (mBar.getWidth() - static_cast<float>(kBrSegs - 1) * 2.0f) / static_cast<float>(kBrSegs);
+        const int litBr = static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, brDisp) * static_cast<float>(kBrSegs)));
+        for (int s = 0; s < kBrSegs; ++s)
+        {
+            const float sx = mBar.getX() + static_cast<float>(s) * (bsw + 2.0f);
+            const float frac = static_cast<float>(s) / static_cast<float>(kBrSegs - 1);
+            const juce::Colour sc = accentCol.interpolatedWith(subAccCol, frac);
+            g.setColour(s < litBr ? sc : juce::Colour(0xFF141D2D));
+            g.fillRoundedRectangle(sx, mBar.getY(), bsw, mBar.getHeight(), 1.6f);
+        }
+        g.setColour(juce::Colour(0xFF6B7B96));
+        g.setFont(juce::FontOptions(6.8f, juce::Font::bold));
+        g.drawText("CC2 BREATH / CC11 EXPR / AT READY", meterArea.withTop(mBar.getBottom() + 2.0f), juce::Justification::centredLeft, false);
+
+        // Sleek Gorilla-Glass Subtle Top Diagonal Reflection Sheen
+        juce::ColourGradient sheen(juce::Colours::white.withAlpha(0.055f), scr.getTopLeft(),
+                                   juce::Colours::transparentWhite, juce::Point<float>(scr.getCentreX(), scr.getY() + scr.getHeight() * 0.24f), false);
+        g.setGradientFill(sheen);
+        g.fillRect(scr.withHeight(scr.getHeight() * 0.24f));
+    }
+
+    // Crisp illuminated OLED hairline inner border
+    g.setColour(accentCol.withAlpha(0.36f));
+    g.drawRoundedRectangle(scr, 7.0f, 1.0f);
 }
 
 } // namespace larus
