@@ -892,7 +892,7 @@ private:
         synthRows.clear();
 
         // Master "All Instruments" row
-        synthRows.push_back({ false, -1, "All Instruments", "38 Synths", countMatchingForSynth(-1) });
+        synthRows.push_back({ false, -1, "All Instruments", "39 Synths", countMatchingForSynth(-1) });
 
         struct GroupDef { const char* title; std::vector<int> models; };
         const std::vector<GroupDef> groups = {
@@ -905,7 +905,7 @@ private:
                 Model_PutneyVCS3, Model_NordicLead
             } },
             { "VOCAL SYNTHS (1)", { Model_ModelV } },
-            { "PHYSICAL MODELING (1)", { Model_Clav } },
+            { "PHYSICAL MODELING (2)", { Model_Clav, Model_Slap } },
             { "EXPERIMENTAL SYNTHS (3)", { Model_MagneOM1, Model_ChromaPlane, Model_Cosmograph } },
             { "PERCUSSIVE SYNTHS (1)", { Model_Subharmonix } }
         };

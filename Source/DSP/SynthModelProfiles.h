@@ -375,6 +375,13 @@ inline const SynthModelProfile& getSynthModelProfile(int modelIndex) noexcept
             12, 0.02f, 0.04f, 0.12f, 0.22f, 0.26f, 0.0f, 0.08f,
             0xFF17191Du, 0xFF0C0E11u, 0xFF111318u, 0xFF22262Eu, 0xFF0B0C0Fu,
             0xFF2CE0D0u, 0xFFFF5244u, 0xFFF4F7FCu, 0xFF9AA4B2u, false, false
+        },
+        // 39: Lowline (Physical Modeling Real-Time Electric Bass Synth - Analog Studio Chassis + Center 1980s Macro Fretboard Vector CRT!)
+        {
+            Model_Slap, "Lowline", "LL-4", "REAL-TIME PHYSICAL MODELING ELECTRIC BASS (28-MODE FTM + DUAL PICKUPS + 80s MACRO CRT)",
+            8, 0.04f, 0.06f, 0.14f, 0.24f, 0.20f, 0.0f, 0.08f,
+            0xFF1E2124u, 0xFF111316u, 0xFF171A1Du, 0xFF7B4A27u, 0xFF3A1E0Cu,
+            0xFF34F58Cu, 0xFFF5A623u, 0xFFF2EFE8u, 0xFFA4A8AEu, true, false
         }
     }};
 
@@ -1596,6 +1603,37 @@ inline std::map<juce::String, float> getClassicInitParams(int modelIndex)
             };
             break;
 
+        case Model_Slap: // Slap — 3D Real-Time Physical Modeling Organic Electric & Slap Bass (Clean Studio J-Bass Fingerstyle Init!)
+            p = {
+                {"synth_model", 39.0f}, {"poly_mode", 0.0f}, {"glide_time", 0.015f}, {"vintage_drift", 0.05f},
+                {"osca_on", 1.0f}, {"osca_engine", 3.0f}, {"oscb_on", 1.0f}, {"oscb_engine", 3.0f},
+                // Articulation (0=FINGERSTYLE, 1=AUTO SLAP, 2=THUMB SLAP, 3=INDEX POP, 4=PICK / MUTE)
+                {"osca_wt", 0.0f},        // Clean organic studio Fingerstyle Electric Bass init (zero distortion/noise!)
+                {"osca_oct", -1.0f},      // Authentic 4-string electric bass register (E1..G3)
+                {"osca_semi", 0.0f}, {"osca_fine", 0.0f},
+                {"osca_level", 0.74f},    // PLUCK / SLAP FORCE
+                {"flt_drive", 0.04f},     // FRET CLANK (clean on fingerstyle; raise for fret growl & slap!)
+                {"osca_wt_pos", 0.26f},   // STRIKE POS (warm sweet spot between neck & bridge)
+                {"osca_detune", 0.28f},   // STIFFNESS (wound steel inharmonicity B)
+                {"oscb_detune", 0.24f},   // STRING AGE (0=fresh roundwound steel .. 1=vintage flatwound)
+                {"env1_attack", 0.001f}, {"env1_decay", 1.35f}, {"env1_sustain", 0.85f}, {"env1_release", 0.12f},
+                // Dual Magnetic Pickups + Clean 18V Preamp + Wood Body + Gentle Optical Comp + Clean Amp Cab
+                {"osca_blend", 0.42f},    // PICKUP BLEND (warm organic J-Bass neck+bridge blend)
+                {"flt_cutoff", 4200.0f},  // COIL TONE (clean magnetic pickup passive/active LPF)
+                {"flt_res", 0.18f},       // COIL Q (subtle pickup LCR resonance)
+                {"oscb_level", 0.36f},    // BODY WOOD (Ash/Alder 4-mode FTM solidbody wood warmth)
+                {"sub_level", 0.38f},     // BASS EQ (clean warm 68 Hz low shelf)
+                {"flt_fat", 0.28f},       // OPT COMP (gentle studio optical bass leveler)
+                {"flt2_drive", 0.0f},     // AMP DRIVE = 0.0 (100% CLEAN studio headroom by default!)
+                {"sub_on", 0.0f},         // MID SCOOP off on clean fingerstyle init (on for studio slap!)
+                {"noise_on", 0.0f},       // BRIGHT off on warm fingerstyle init (on for slap sparkle!)
+                {"flt2_on", 1.0f},        // AMP CAB (clean studio bass cab voicing)
+                {"flt_on", 0.0f},         // ENV FILTER (Mu-Tron funk auto-wah)
+                {"sub_direct", 0.0f},     // 80s CRT Phosphor Color: 0=P31 GREEN, 1=AMBER EL
+                {"fx_reverb_on", 0.0f}, {"fx_chorus_on", 0.0f}, {"fx_delay_on", 0.0f}
+            };
+            break;
+
         case Model_LarusDefault:
         default:
             p = {
@@ -2145,6 +2183,15 @@ inline const char* getOpBoxIIFilterName(int idx) noexcept
 {
     static constexpr const char* kFlt[6] = { "MULTI-MODE", "LOWPASS 4", "LEGACY LP/HP", "COMB-", "COMB+", "EQUALIZER" };
     return kFlt[juce::jlimit(0, 5, idx)];
+}
+
+// =========================================================================
+// SHARED SLAP (3D PHYSICAL MODELING ELECTRIC & SLAP BASS) ARTICULATION NAMES
+// =========================================================================
+inline const char* getSlapArticulationName(int idx) noexcept
+{
+    static constexpr const char* kArt[5] = { "FINGERSTYLE", "AUTO SLAP", "THUMB SLAP", "INDEX POP", "PICK / MUTE" };
+    return kArt[juce::jlimit(0, 4, idx)];
 }
 
 } // namespace larus

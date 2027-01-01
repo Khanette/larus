@@ -387,7 +387,10 @@ bool LarusAudioProcessor::applyAIPatchJson(const juce::var& json, juce::String& 
             if (!stepsVar.isArray()) stepsVar = json.getProperty("arpSteps", juce::var());
             if (!stepsVar.isArray()) stepsVar = json.getProperty("steps", juce::var());
 
-            if (seqVar.isObject() || (stepsVar.isArray() && stepsVar.size() > 0))
+            const bool hasStepsArr = (stepsVar.isArray() && stepsVar.size() > 0);
+            const bool hasExplicitArpMode = (seqVar.isObject() && seqVar.hasProperty("arp_mode")
+                                             && static_cast<int>(seqVar.getProperty("arp_mode", 5)) < 5);
+            if (hasStepsArr || hasExplicitArpMode)
             {
                 auto setSeqP = [&](const char* pid, const char* key)
                 {

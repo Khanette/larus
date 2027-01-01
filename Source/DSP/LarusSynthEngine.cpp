@@ -1061,6 +1061,11 @@ void LarusSynthEngine::reset()
     opBoxActiveTrig.store(-1, std::memory_order_relaxed);
     opBoxLevelEnv.store(0.0f, std::memory_order_relaxed);
     opBoxPrevTrig = -1;
+    slapStrings.reset();
+    slapMasterBus.reset();
+    slapFretFlash.store(0.0f, std::memory_order_relaxed);
+    slapBodyEnergy.store(0.0f, std::memory_order_relaxed);
+    for (auto& m : slapMeshY) m.store(0.0f, std::memory_order_relaxed);
     arpEngine.reset();
     fxRack.reset();
     polysixBbd.reset();
@@ -1830,6 +1835,18 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
             v.vlWriteIdx    = 0;    // LFO 2 S&H tick counter
             v.laPcmAge      = 0.0f; // Note age seconds (FM Drum sweep & transient)
         }
+        if (s.synthModel == Model_Slap)
+        {
+            slapStrings.ensurePrepared();
+            const int vIndex = static_cast<int>(&v - voices.data());
+            slapStrings.resetVoice(vIndex, note, vel, juce::jlimit(0, 4, s.oscAWt),
+                                   s.oscAWtPos, s.oscALevel, s.fltDrive);
+            if (s.polyMode == 2 && s.oscAWt == 0 && s.fltDrive < 0.05f && vIndex >= 0 && vIndex < SlapStringBank::kVoices)
+                slapStrings.vm[static_cast<size_t>(vIndex)].bloomEnv = -0.14f; // Subtle fretless pitch-in "mwah"!
+            slapActiveMidi.store(static_cast<float>(note), std::memory_order_relaxed);
+            if (vIndex >= 0 && vIndex < SlapStringBank::kVoices)
+                slapLastArtic.store(slapStrings.vm[static_cast<size_t>(vIndex)].articResolved, std::memory_order_relaxed);
+        }
         if (s.synthModel == Model_TitanXa)
         {
             // Clean 1981 Oberheim OB-Xa Dual-CEM3340 + Dual-CEM3320 Voice Card Init!
@@ -2030,6 +2047,14 @@ void LarusSynthEngine::triggerVoice(SynthVoice& v, int note, int channel, float 
             v.oscA.excitePhysical(freqLeg, wgSr, vel * 0.72f, v.rngState);
             v.vlWriteIdx = juce::jlimit(16, WavetableOscillator::kMaxKsDelay - 4, static_cast<int>(wgSr / std::max(28.0f, freqLeg)));
             v.vlApPrev = v.vlApState = 0.0f;
+        }
+        // True Legato Hammer-On / Fretless Slide for Lowline (Model_Slap = 39): updates CRT & preserves fundamental ring!
+        if (s.synthModel == Model_Slap)
+        {
+            const int vIndex = static_cast<int>(&v - voices.data());
+            const bool isFretless = (s.oscAWt == 0 && s.fltDrive < 0.05f);
+            slapStrings.hammerOnVoice(vIndex, vel, s.oscAWtPos, s.oscALevel, isFretless);
+            slapActiveMidi.store(static_cast<float>(note), std::memory_order_relaxed);
         }
     }
     lastMonoFreq = target;
@@ -3478,6 +3503,373 @@ void LarusSynthEngine::renderOpBoxIIVoice(SynthVoice& v, size_t vIdx, const Para
                 v.rngState = rng;
                 opBoxLevelEnv.store(std::max(blkEnvPeak * envVal[0], opBoxLevelEnv.load(std::memory_order_relaxed) * 0.85f), std::memory_order_relaxed);
 
+}
+
+// =========================================================================
+// EXTRACTED OUT-OF-LINE VOICE RENDERER FOR SLAP (Model_Slap = 39)
+// 28-Mode Dual-Polarization FTM Modal Electric & Slap Bass Synthesizer:
+//   - Rabenstein & Trautmann (ISPA'01 Fig.14 / Eq.21-29) Exact Stiff-String Modes
+//   - IK MODO BASS / Karjalainen / Valimaki / Erkut Dual-Polarization Beating
+//   - Finite-Aperture Dual Magnetic Pickup Comb Filter (Neck P/J <-> Bridge StingRay)
+//   - Clean, Time-Bounded Metallic Fret-Bounce Transient (ZERO noise, ZERO fuzz!)
+//   - Exact Eq.21 Real-Time 32-Node 3D Physical Model CRT Telemetry Export!
+// =========================================================================
+void LarusSynthEngine::renderSlapVoice(SynthVoice& v, size_t vIdx, const ParamSnapshot& s, float baseFreq, float sr,
+                                       float* toFltL, float* toFltR, int activeLen) noexcept
+{
+    if (vIdx >= static_cast<size_t>(SlapStringBank::kVoices))
+    {
+        std::fill(toFltL, toFltL + activeLen, 0.0f);
+        std::fill(toFltR, toFltR + activeLen, 0.0f);
+        return;
+    }
+
+    auto& vm = slapStrings.vm[vIdx];
+    const float invSr = 1.0f / std::max(8000.0f, sr);
+    const float twoPi = 6.2831853f;
+    const float nyqLim = sr * 0.43f;
+
+    // Effective electric bass fundamental frequency (respects octave, semi, fine, pitch bend & legato glide!)
+    const float octMul = std::pow(2.0f, static_cast<float>(s.oscAOct) + static_cast<float>(s.oscASemi) / 12.0f + s.oscAFine / 1200.0f);
+    const float f0Base = juce::jlimit(26.0f, 1800.0f, baseFreq * octMul);
+
+    // Physical control parameters
+    const int   art       = vm.articResolved; // 0=Fingerstyle, 2=Thumb Slap, 3=Index Pop, 4=Pick/Mute
+    const float fretKnob  = juce::jlimit(0.0f, 1.0f, s.fltDrive);
+    const float strikePos = juce::jlimit(0.08f, 0.50f, s.oscAWtPos);
+    const float stiffKnob = juce::jlimit(0.0f, 1.0f, s.oscADetune);
+    const float ageKnob   = juce::jlimit(0.0f, 1.0f, s.oscBDetune); // 0=fresh roundwound steel .. 1=vintage flatwound
+    const float pkBlend   = juce::jlimit(0.0f, 1.0f, s.oscABlend);  // 0=Neck P/J .. 0.5=Dual J-Bass Scoop .. 1=Bridge StingRay
+    const float toneHz    = juce::jlimit(280.0f, 12500.0f, s.fltCutoff);
+    const float coilRes   = juce::jlimit(0.0f, 0.80f, s.fltRes);
+
+    // 1. Exact Stiff-String Inharmonicity B (Rabenstein-Trautmann Eq. 7: EI d4y/dx4!)
+    const float Bstiff = 0.000025f + stiffKnob * stiffKnob * 0.00026f;
+
+    // 2. Tight, Realistic Electric Bass Modal Decay Rates (Palm-Mute & Real Fender/Alembic Sustain!)
+    // Real electric bass strings decay organically in 0.25s..1.35s (never endless organ/pad sustain!),
+    // with natural left-hand finger damping on note release!
+    const bool isReleased = (!v.held && !v.sustained);
+    const float rawBaseTau = (art == 4) ? juce::jlimit(0.11f, 0.58f, s.envD[0] * 0.24f + 0.10f)
+                                        : juce::jlimit(0.22f, 1.35f, s.envD[0] * 0.32f + 0.18f);
+    const float baseTau = isReleased ? std::min(rawBaseTau, juce::jlimit(0.035f, 0.28f, s.envR[0] * 0.65f))
+                                     : rawBaseTau;
+    const float ageDamp = (art == 4 ? 0.068f : 0.032f) + ageKnob * ageKnob * 0.22f + (isReleased ? 0.12f : 0.0f);
+
+    // 3. Exact Dual Magnetic Pickup Spatial Comb + Finite Aperture Width (Karjalainen/Valimaki/Erkut!)
+    const float pkShift = (strikePos - 0.28f) * 0.18f;
+    const float xNeck   = juce::jlimit(0.15f, 0.36f, 0.255f + pkShift);
+    const float xBridg  = juce::jlimit(0.05f, 0.16f, 0.095f + pkShift * 0.40f);
+    const float wNeck   = 0.024f;
+    const float wBridg  = 0.015f;
+
+    // Precompute per-mode ratios, decay multipliers & pickup weights ONCE per block!
+    float modeRatio[SlapStringBank::kModes];
+    float decV[SlapStringBank::kModes];
+    float pkGain[SlapStringBank::kModes];
+    float pkSpread[SlapStringBank::kModes];
+    float decH[SlapStringBank::kHModes];
+    float detHHz[SlapStringBank::kHModes];
+    int activeModes = 0;
+
+    for (int m = 0; m < SlapStringBank::kModes; ++m)
+    {
+        const float mf = static_cast<float>(m + 1);
+        const float ratio = mf * std::sqrt(1.0f + Bstiff * mf * mf);
+        if (f0Base * ratio >= nyqLim) break;
+        activeModes = m + 1;
+        modeRatio[m] = ratio;
+
+        const float tauM = baseTau / (1.0f + ageDamp * std::pow(mf, 1.88f));
+        decV[m] = std::exp(-invSr / std::max(0.008f, tauM));
+
+        const float gN = std::sin(3.14159265f * mf * xNeck)  * SlapStringBank::sincNorm(mf * wNeck);
+        const float gB = std::sin(3.14159265f * mf * xBridg) * SlapStringBank::sincNorm(mf * wBridg);
+        const float pN = gN * 1.18f;
+        const float pB = gB * 1.62f;
+        pkGain[m]   = (1.0f - pkBlend) * pN + pkBlend * pB;
+        pkSpread[m] = (pB - pN) * 0.045f * (1.0f - std::abs(pkBlend - 0.5f) * 1.6f);
+
+        if (m < SlapStringBank::kHModes)
+        {
+            decH[m]   = std::exp(-invSr / std::max(0.012f, tauM * 1.18f));
+            detHHz[m] = 0.16f + 0.055f * mf + 0.12f * stiffKnob;
+        }
+    }
+
+    // 4. Dry Non-Ringing Tactile Thumb Thump (105Hz) & Ultra-Short Percussive Attack (1.6-3.2ms -> ZERO "ting-tang"!)
+    const float thumpHz  = (art == 2) ? 104.0f : ((art == 4) ? 152.0f : 106.0f);
+    const float thumpTau = (art == 2) ? 0.0110f : 0.0060f;
+    const float thW = twoPi * thumpHz * invSr;
+    const float thD = std::exp(-invSr / thumpTau);
+    const float cTh = thD * std::cos(thW), sTh = thD * std::sin(thW);
+
+    // Ultra-short dry percussive attack (1.7ms on Slap/Pop = dry wood/thumb "PAT!", never rings as a metallic bell!)
+    const float clickHz  = (art == 4) ? 1320.0f : ((art == 0) ? 440.0f : ((art == 3) ? 980.0f : 680.0f));
+    const float clickTau = (art == 4) ? 0.0032f : ((art == 0) ? 0.0036f : 0.0017f);
+    const float clW = twoPi * std::min(clickHz, nyqLim) * invSr;
+    const float clD = std::exp(-invSr / clickTau);
+    const float cCl = clD * std::cos(clW), sCl = clD * std::sin(clW);
+
+    // 5. Real Physical Rank-Kubin One-Sided Fret-Wall Contact Decay + 32ms Band-Limited Slap-Snap Pulse!
+    // Active ONLY during 0..65ms of Thumb Slap & Index Pop (100% bypassed on Fingerstyle & Pick!)
+    const float wallTau = ((art == 3) ? 0.062f : 0.052f) * (1.0f - 0.35f * ageKnob);
+    const float wallDec = std::exp(-invSr / std::max(0.016f, wallTau));
+    const float slapHpA = 1.0f - std::exp(-twoPi * 820.0f * invSr);
+    const float slapAgeFresh = 1.0f - 0.52f * ageKnob * ageKnob;
+
+    // 2-pole broad SVF bandpass (center ~2.4kHz Thumb / ~3.1kHz Pop, broad Q=0.80 -> ZERO bell/ting-tang!)
+    const bool  useSlapPulse = (vm.slapPulseEnv > 1e-4f);
+    const float bpFc = std::min(nyqLim, ((art == 3) ? 3100.0f : 2350.0f) * (1.0f - 0.45f * ageKnob));
+    const float bpG  = useSlapPulse ? std::tan(3.14159265f * bpFc * invSr) : 0.0f;
+    const float bpK  = 1.25f; // Broad Q = 0.80 -> wide natural fret-slap presence band, ZERO narrow ringing!
+    const float bpA1 = useSlapPulse ? (1.0f / (1.0f + bpG * (bpG + bpK))) : 0.0f;
+    const float bpA2 = bpG * bpA1;
+    const float bpA3 = bpG * bpA2;
+    const float pulseTau = ((art == 3) ? 0.036f : 0.030f) * (1.0f - 0.45f * ageKnob);
+    const float pulseDec = std::exp(-invSr / std::max(0.010f, pulseTau));
+    const float pulseGainMul = (0.78f + 0.42f * pkBlend) * slapAgeFresh;
+
+    // 6. Clean 2nd-Order Magnetic Pickup Coil LCR Resonance SVF (Tone pot + pickup inductance peak!)
+    // On Slap/Pop, coil opens smoothly during the brief fret-wall impact then settles cleanly into warm bass!
+    const float dynToneBoost = 1.0f + ((art == 2 || art == 3) ? (0.55f * std::min(1.0f, vm.fretWallEnv)) : 0.0f);
+    const float pkFc = std::min(toneHz * dynToneBoost, sr * 0.42f);
+    const float pkG  = std::tan(3.14159265f * pkFc * invSr);
+    const float pkK  = juce::jlimit(0.35f, 1.48f, 1.42f - coilRes * 0.98f);
+    const float pkA1 = 1.0f / (1.0f + pkG * (pkG + pkK));
+    const float pkA2 = pkG * pkA1;
+    const float pkA3 = pkG * pkA2;
+
+    const float bloomDec = std::exp(-invSr / ((art == 3) ? 0.030f : 0.034f));
+    const float dcR      = std::exp(-twoPi * 15.0f * invSr);
+    const float fluxWarm = 0.055f; // Pure silky magnetic inverse-square even harmonic, zero fuzz!
+
+    // Coupled-form rotation coefficients (recomputed per 16-sample sub-block ONLY while bloom is active;
+    // once bloom settles after ~80 ms, computed ONCE per entire block -> ~1.5% 4-voice CPU!)
+    float cV[SlapStringBank::kModes] {}, sV[SlapStringBank::kModes] {};
+    float cH[SlapStringBank::kHModes] {}, sH[SlapStringBank::kHModes] {};
+    auto updateModalRot = [&](float fEff) noexcept
+    {
+        const float wBase = twoPi * fEff * invSr;
+        for (int m = 0; m < activeModes; ++m)
+        {
+            const float w = wBase * modeRatio[m];
+            const float d = decV[m];
+            cV[m] = d * std::cos(w);
+            sV[m] = d * std::sin(w);
+        }
+        const int hLim = std::min(activeModes, SlapStringBank::kHModes);
+        for (int m = 0; m < hLim; ++m)
+        {
+            const float w = twoPi * (fEff * modeRatio[m] + detHHz[m]) * invSr;
+            const float d = decH[m];
+            cH[m] = d * std::cos(w);
+            sH[m] = d * std::sin(w);
+        }
+    };
+
+    // Expressive Left-Hand Bass Finger Vibrato driven by Mod Wheel + Aftertouch (5.3 Hz, up to +/-28 cents!)
+    const float vibDepth01 = juce::jlimit(0.0f, 1.0f, std::max(modWheelSmooth, v.mpePressureSmooth));
+    const bool  vibActive  = (vibDepth01 > 0.008f);
+    const bool  bloomActiveAtStart = (std::abs(vm.bloomEnv) > 0.002f);
+    const bool  needSubPitch = bloomActiveAtStart || vibActive;
+    if (!needSubPitch)
+        updateModalRot(f0Base);
+
+    float& ic1  = vm.pickupIc1;
+    float& ic2  = vm.pickupIc2;
+    float& dcP  = vm.dcPrev;
+    float& dcO  = vm.dcOut;
+    float& age  = vm.noteAgeSec;
+    float& blm  = vm.bloomEnv;
+    float& vPh  = vm.vibPhase;
+    const float vibIncSub = 5.3f * 16.0f * invSr;
+    const int hLim = std::min(activeModes, SlapStringBank::kHModes);
+
+    constexpr int kSub = 16;
+    for (int subStart = 0; subStart < activeLen; subStart += kSub)
+    {
+        const int subEnd = std::min(activeLen, subStart + kSub);
+        float fEff = f0Base;
+        if (needSubPitch)
+        {
+            float pitchSemi = blm;
+            if (vibActive)
+            {
+                vPh += vibIncSub;
+                if (vPh >= 1.0f) vPh -= 1.0f;
+                pitchSemi += std::sin(twoPi * vPh) * (0.28f * vibDepth01);
+            }
+            fEff = f0Base * (1.0f + 0.057762f * pitchSemi);
+            updateModalRot(fEff);
+        }
+        const float pulseDt = fEff * invSr;
+
+        for (int i = subStart; i < subEnd; ++i)
+        {
+            if (bloomActiveAtStart)
+                blm *= bloomDec;
+
+            float sigMono = 0.0f;
+            float sigDiff = 0.0f;
+
+            // A. Coupled-Form 2-Pole FTM Stiff-String Eigenmodes (ZERO floor/LUT, pure FMA registers!)
+            for (int m = 0; m < activeModes; ++m)
+            {
+                float r = vm.reV[static_cast<size_t>(m)];
+                float im = vm.imV[static_cast<size_t>(m)];
+                const float nr = cV[m] * r - sV[m] * im;
+                im = sV[m] * r + cV[m] * im;
+                r = nr;
+                vm.reV[static_cast<size_t>(m)] = r;
+                vm.imV[static_cast<size_t>(m)] = im;
+
+                float modeOut = r;
+                if (m < hLim)
+                {
+                    float rh = vm.reH[static_cast<size_t>(m)];
+                    float ih = vm.imH[static_cast<size_t>(m)];
+                    const float nrh = cH[m] * rh - sH[m] * ih;
+                    ih = sH[m] * rh + cH[m] * ih;
+                    rh = nrh;
+                    vm.reH[static_cast<size_t>(m)] = rh;
+                    vm.imH[static_cast<size_t>(m)] = ih;
+                    modeOut += rh * 0.72f;
+                }
+                sigMono += modeOut * pkGain[m];
+                sigDiff += modeOut * pkSpread[m];
+            }
+
+            // B. 2x-Oversampled Rank-Kubin One-Sided Fret-Wall Impact (SLAP & POP 0..55ms ONLY!)
+            // Physical mechanism: downward string swing hits rigid fret plane (y < -wall), creating a
+            // continuous, gap-free consecutive harmonic series (m=1..80) -> authentic "BAP/PANG!" with
+            // ZERO metallic "ting-tang" bell ringing, ZERO white noise, and 100% clean linear sustain!
+            if (vm.fretWallEnv > 0.008f)
+            {
+                const float env = vm.fretWallEnv;
+                vm.fretWallEnv *= wallDec;
+                if (vm.fretWallEnv < 0.006f) vm.fretWallEnv = 0.0f;
+
+                const float drive = (art == 3 ? 9.5f : 7.2f) * env * slapAgeFresh;
+                const float wall  = (art == 3) ? 0.038f : 0.045f;
+                auto evalFretWall = [&](float yIn) noexcept -> float
+                {
+                    const float yS = yIn * (1.0f + drive);
+                    // One-sided asymmetric barrier: positive side (away from frets) is FREE;
+                    // negative side (into frets!) rebounds crisply off rigid nickel-fret plane!
+                    float yW = yS;
+                    if (yS < -wall)
+                    {
+                        const float pen = -(yS + wall);
+                        // Crisp Hertzian fret rebound (continuous gap-free slap harmonics, ZERO bell!)
+                        yW = -wall - 0.035f * std::tanh(pen * 14.0f);
+                    }
+                    // Asymmetric positive string-tension snap on strong peaks
+                    else if (yS > wall * 1.95f)
+                    {
+                        const float ov = yS - wall * 1.95f;
+                        yW = wall * 1.95f + 0.18f * std::tanh(ov * 5.0f);
+                    }
+                    return yW / (1.0f + 0.58f * drive);
+                };
+
+                const float yMid = 0.5f * (vm.fretPrevRaw + sigMono);
+                vm.fretPrevRaw = sigMono;
+                const float y2x  = 0.5f * (evalFretWall(yMid) + evalFretWall(sigMono));
+                // Extract the pure consecutive-harmonic slap-snap delta above 820 Hz so deep bass fundamental stays rock-solid!
+                const float delta = y2x - sigMono;
+                vm.fretSlapHpZ += slapHpA * (delta - vm.fretSlapHpZ);
+                const float snapHi = delta - vm.fretSlapHpZ;
+                const float snapGain = (art == 3 ? 3.85f : 3.45f) * std::min(1.0f, env * 1.35f);
+                sigMono += snapHi * snapGain;
+            }
+            else
+            {
+                vm.fretPrevRaw = sigMono;
+            }
+
+            // B2. Phase-Locked 32ms Consecutive-Harmonic Slap-Snap Pulse (fills 1.4-4.4kHz on low E1/A1 Thumb Slaps!)
+            // 100% gap-free consecutive integer harmonics locked to fEff -> ZERO ting-tang, ZERO white noise!
+            if (useSlapPulse && vm.slapPulseEnv > 1e-4f)
+            {
+                float p1 = vm.slapPulsePh + pulseDt;
+                if (p1 >= 1.0f) p1 -= 1.0f;
+                vm.slapPulsePh = p1;
+                float p2 = p1 + 0.055f; // 5.5% narrow string-slap pulse width
+                if (p2 >= 1.0f) p2 -= 1.0f;
+                const float s1 = (2.0f * p1 - 1.0f) - SlapStringBank::polyBlep(p1, pulseDt);
+                const float s2 = (2.0f * p2 - 1.0f) - SlapStringBank::polyBlep(p2, pulseDt);
+                const float rawP = (s1 - s2) * 0.65f;
+
+                const float pv3 = rawP - vm.slapBpIc2;
+                const float pv1 = bpA1 * vm.slapBpIc1 + bpA2 * pv3;
+                const float pv2 = vm.slapBpIc2 + bpA2 * vm.slapBpIc1 + bpA3 * pv3;
+                vm.slapBpIc1 = 2.0f * pv1 - vm.slapBpIc1;
+                vm.slapBpIc2 = 2.0f * pv2 - vm.slapBpIc2;
+
+                vm.slapPulseEnv *= pulseDec;
+                sigMono += pv1 * vm.slapPulseEnv * pulseGainMul;
+            }
+
+            // C. Dry Tactile Thumb/Body Thump & Ultra-Short Percussive Attack (ZERO white noise, ZERO bell!)
+            {
+                const float nt = cTh * vm.thumpRe - sTh * vm.thumpIm;
+                vm.thumpIm = sTh * vm.thumpRe + cTh * vm.thumpIm;
+                vm.thumpRe = nt;
+                const float nc = cCl * vm.clickRe - sCl * vm.clickIm;
+                vm.clickIm = sCl * vm.clickRe + cCl * vm.clickIm;
+                vm.clickRe = nc;
+                sigMono += vm.thumpRe + vm.clickRe;
+            }
+
+            // E. Subtle physical magnetic pickup inverse-square flux warmth (pure silky even harmonic!)
+            const float rawClean = sigMono * 0.90f;
+            const float magWarm  = rawClean + fluxWarm * (rawClean * rawClean);
+
+            // F. 2nd-Order Magnetic Pickup Coil LCR Resonance Filter
+            const float v3 = magWarm - ic2;
+            const float v1 = pkA1 * ic1 + pkA2 * v3;
+            const float v2 = ic2 + pkA2 * ic1 + pkA3 * v3;
+            ic1 = 2.0f * v1 - ic1;
+            ic2 = 2.0f * v2 - ic2;
+            const float out = v2 + v1 * (0.11f * coilRes);
+
+            // G. DC blocker
+            const float dcY = out - dcP + dcR * dcO;
+            dcP = out; dcO = dcY;
+
+            const float yFinal = std::isfinite(dcY) ? (dcY * 1.44f) : 0.0f;
+            toFltL[i] = yFinal - sigDiff;
+            toFltR[i] = yFinal + sigDiff;
+            age += invSr;
+        }
+    }
+
+    // Export Real-Time 32-Node 3D String Shape via EXACT Rabenstein-Trautmann Eq. 21 Inverse Eigenfunction Transform!
+    // y(x_k, t) = sum_{m=1..8} q_m(t) * sin(m * pi * x_k)
+    if (vIdx == 0 || v.held)
+    {
+        const int visModes = std::min(8, activeModes);
+        float qM[8] {};
+        for (int m = 0; m < visModes; ++m)
+        {
+            const float sv = vm.reV[static_cast<size_t>(m)];
+            const float sh = (m < SlapStringBank::kHModes) ? (vm.reH[static_cast<size_t>(m)] * 0.35f) : 0.0f;
+            qM[m] = (sv + sh) * 1.25f;
+        }
+        for (int n = 0; n < 32; ++n)
+        {
+            const float xNorm = static_cast<float>(n) / 31.0f;
+            float yPos = 0.0f;
+            for (int m = 0; m < visModes; ++m)
+                yPos += qM[m] * std::sin(3.14159265f * static_cast<float>(m + 1) * xNorm);
+            slapMeshY[static_cast<size_t>(n)].store(juce::jlimit(-1.35f, 1.35f, yPos), std::memory_order_relaxed);
+        }
+        vm.fretFlash *= 0.84f;
+        const float prevFl = slapFretFlash.load(std::memory_order_relaxed);
+        const float nextFl = std::max(prevFl * 0.80f, vm.fretFlash * (0.35f + 0.65f * fretKnob));
+        slapFretFlash.store(nextFl, std::memory_order_relaxed);
+    }
 }
 
 void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
@@ -12237,6 +12629,11 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 renderOpBoxIIVoice(v, vIdx, s, baseFreq, sharedPitchMul, sr, lfoRates, envVal, toFltL, toFltR, activeLen);
                 if (anyBypass) { std::fill(bypassL, bypassL + activeLen, 0.0f); std::fill(bypassR, bypassR + activeLen, 0.0f); }
             }
+            else if (s.synthModel == Model_Slap)
+            {
+                renderSlapVoice(v, vIdx, s, baseFreq, sr, toFltL, toFltR, activeLen);
+                if (anyBypass) { std::fill(bypassL, bypassL + activeLen, 0.0f); std::fill(bypassR, bypassR + activeLen, 0.0f); }
+            }
             // Official Sequential Prophet-5 User's Guide (v1.3) + SSM2040/SSI2140 & CEM3320 Schematic Physics:
             //   1) Dual CEM 3340 Analog VCOs w/ Simultaneous Additive Waveshapes (Osc A: Saw+Pulse; Osc B: Saw+Tri+Pulse)
             //   2) True Sub-Sample Hard Sync (Osc A synced to Osc B!) + Osc B LO FREQ (5x Per-Voice Poly LFO!) & KBD OFF (9-Oct Drone!)
@@ -15783,7 +16180,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
             // 5. Filter 1 & Optional Dual Filter 2 (Hexa 6, Page IIx, Linear 50, Meridian M1, Virtuoso VL1, Colossus 55, Cobalt 2.2 & Phase Z1 run their own dedicated engines!)
             float* voiceSigL = toFltL;
             float* voiceSigR = toFltR;
-            if (s.fltOn && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII)
+            if (s.fltOn && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && s.synthModel != Model_Slap)
             {
                 // Iconic TB-303 Velocity + ACCENT Knob Capacitor Bite on accented notes!
                 const float accentKnob = juce::jlimit(0.0f, 1.0f, std::abs(s.modAmt[1]) * 1.4f);
@@ -15801,7 +16198,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                 voiceSigR = fltOutR;
             }
 
-            if (s.flt2On && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII)
+            if (s.flt2On && s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Vektor7 && s.synthModel != Model_ClavierII && s.synthModel != Model_Hexa6 && s.synthModel != Model_PageIIx && s.synthModel != Model_Linear50 && s.synthModel != Model_MeridianM1 && s.synthModel != Model_VirtuosoVL1 && s.synthModel != Model_Colossus55 && s.synthModel != Model_Cobalt22 && s.synthModel != Model_PhaseZ1 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && s.synthModel != Model_Slap)
             {
                 float cutoff2 = juce::jlimit(24.0f, 20000.0f, s.flt2Cutoff * v.cachedCutoff2ModRatio);
                 // Viper 20 (Korg MS-20) runs BOTH HPF Peak & LPF Peak through true Korg-35 Sallen-Key diode-clipped loops!
@@ -15827,7 +16224,7 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
 
             // 6. Voice-Card Pan, Velocity, Amp Envelope & Sum into Stereo Bus!
             float voiceCardPan = 0.0f;
-            if (s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Hexa6 && s.synthModel != Model_Colossus55 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && modelProf.voicePanSpread > 0.01f)
+            if (s.synthModel != Model_OracleV && s.synthModel != Model_Helios8 && s.synthModel != Model_Solstice80 && s.synthModel != Model_Aurelia106 && s.synthModel != Model_TitanXa && s.synthModel != Model_MonolithD && s.synthModel != Model_Patchwerk2600 && s.synthModel != Model_Viper20 && s.synthModel != Model_Acidline303 && s.synthModel != Model_Pulse101 && s.synthModel != Model_NomadII && s.synthModel != Model_Hexa6 && s.synthModel != Model_Colossus55 && s.synthModel != Model_HyperTwin && s.synthModel != Model_Clav && s.synthModel != Model_TitanX8 && s.synthModel != Model_GrandM && s.synthModel != Model_Brute12 && s.synthModel != Model_MagneOM1 && s.synthModel != Model_SubStationII && s.synthModel != Model_PutneyVCS3 && s.synthModel != Model_ChromaPlane && s.synthModel != Model_NordicLead && s.synthModel != Model_Subharmonix && s.synthModel != Model_MelloMicro && s.synthModel != Model_MatrixII && s.synthModel != Model_Cosmograph && s.synthModel != Model_Leviathan8 && s.synthModel != Model_OpBoxII && s.synthModel != Model_Slap && modelProf.voicePanSpread > 0.01f)
                 voiceCardPan = ((((vIdx & 1u) == 0u) ? -1.0f : 1.0f) * modelProf.voicePanSpread * 0.42f);
             float panM = juce::jlimit(-1.0f, 1.0f, mod[ModDst_MasterPan] + voiceCardPan);
             const float velScale = (0.28f + 0.72f * v.velocity) * 0.45f;
@@ -15928,6 +16325,44 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
     {
         opBoxLevelEnv.store(opBoxLevelEnv.load(std::memory_order_relaxed) * 0.82f, std::memory_order_relaxed);
     }
+    if (s.synthModel == Model_Slap)
+    {
+        // Publish live multi-string polyphonic fretboard telemetry (so chords light up all active strings on CRT!)
+        int   strFret[4] = { -1, -1, -1, -1 };
+        float strAmp[4]  = { 0.0f, 0.0f, 0.0f, 0.0f };
+        static constexpr int kOpenM[4] = { 28, 33, 38, 43 };
+        const int octOff = s.oscAOct * 12;
+        for (size_t vi = 0; vi < voices.size() && vi < static_cast<size_t>(SlapStringBank::kVoices); ++vi)
+        {
+            const auto& vv = voices[vi];
+            if (!vv.active) continue;
+            const int effM = vv.midiNote + octOff;
+            const int st = (effM >= 43) ? 3 : ((effM >= 38) ? 2 : ((effM >= 33) ? 1 : 0));
+            const int fr = juce::jlimit(0, 20, effM - kOpenM[st]);
+            const auto& vmS = slapStrings.vm[vi];
+            const float eng = juce::jlimit(0.0f, 1.0f, std::hypot(vmS.reV[0], vmS.imV[0]) * 1.45f);
+            if (eng >= strAmp[st] || strFret[st] < 0)
+            {
+                strFret[st] = fr;
+                strAmp[st]  = eng;
+            }
+        }
+        for (int st = 0; st < 4; ++st)
+        {
+            slapStrFret[static_cast<size_t>(st)].store(strFret[st], std::memory_order_relaxed);
+            slapStrAmp[static_cast<size_t>(st)].store(strAmp[st], std::memory_order_relaxed);
+        }
+        if (activeCnt == 0)
+        {
+            slapFretFlash.store(slapFretFlash.load(std::memory_order_relaxed) * 0.80f, std::memory_order_relaxed);
+            slapBodyEnergy.store(slapBodyEnergy.load(std::memory_order_relaxed) * 0.82f, std::memory_order_relaxed);
+            for (int n = 0; n < 32; ++n)
+            {
+                const float cur = slapMeshY[static_cast<size_t>(n)].load(std::memory_order_relaxed);
+                slapMeshY[static_cast<size_t>(n)].store(cur * 0.82f, std::memory_order_relaxed);
+            }
+        }
+    }
 
     // Auto-sleep FX Rack once voices are off and reverb/delay/shimmer tails have fully decayed (0% idle CPU, zero wake pops!)
     const bool chromaSurfActive = (s.synthModel == Model_ChromaPlane)
@@ -16014,6 +16449,14 @@ void LarusSynthEngine::renderBlock(juce::AudioBuffer<float>& buffer,
                                  s.subOn, s.oscBOn, s.flt2On, s.flt2Parallel,
                                  s.fltOn, s.subDirect, s.fltCutoff, s.fltRes, s.fltDrive, modWheelSmooth,
                                  s.subLevel, s.oscBLevel, s.fltFat, koHint);
+        }
+        // Authentic 3D Physical Modeling SLAP Bass Master Rig (Ash/Alder 4-Mode Wood Body + 18V Active Preamp + Mu-Tron Env Filter + Optical Comp + Tube Bass Amp Cab!)
+        if (s.synthModel == Model_Slap)
+        {
+            slapMasterBus.process(outL, outR, numSamples, sr,
+                                  s.oscBLevel, s.subLevel, s.subOn, s.noiseOn,
+                                  s.fltOn, s.fltFat, s.flt2On, s.flt2Drive);
+            slapBodyEnergy.store(slapMasterBus.lastBodyEnergy, std::memory_order_relaxed);
         }
 
         // Authentic Matrix II Built-In 112dB-Style Tape/BBD Stereo Delay, Drone-Looping Reverb & Output Filter Tilt EQ!

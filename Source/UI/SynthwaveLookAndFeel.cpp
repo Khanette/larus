@@ -363,6 +363,23 @@ void applySynthHardwareOverride(int modelIdx, LarusThemeId baseTheme)
         screwMetal = juce::Colour(0xFFD2D6DC);
         keybedFelt = juce::Colour(0xFFB83416); // Signature vermilion-red velvet felt above keybed!
     }
+    else if (activeSynthModel == Model_Slap)
+    {
+        // Slap (3D Real-Time Physical Modeling Slap Bass): Satin Dark Gunmetal Steel, Warm Walnut Cheeks & 1980s P31 Green-Phosphor CRT Bridge!
+        headerTop  = juce::Colour(0xFF212427);
+        headerBot  = juce::Colour(0xFF121417);
+        deckTop    = juce::Colour(0xFF1B1E21);
+        deckBot    = juce::Colour(0xFF0E1012);
+        bgDeep     = juce::Colour(0xFF0D0F11);
+        bgPanel    = juce::Colour(0xFF171A1D);
+        bgCard     = juce::Colour(0xFF23272C);
+        bgInset    = juce::Colour(0xFF070A09);
+        borderDim  = juce::Colour(0xFF3A4145);
+        borderGlow = juce::Colour(0xFF34F58C); // Classic 1980s P31 CRT phosphor green!
+        chassisRim = juce::Colour(0xFF6B533B); // Warm walnut/bronze accent rim!
+        screwMetal = juce::Colour(0xFFD2D5D8);
+        keybedFelt = juce::Colour(0xFF6E1A1E); // Studio bass-case deep burgundy velvet felt!
+    }
     else if (activeSynthModel == Model_Clav)
     {
         // Clav (1971 Hohner Clavinet D6): Warm American Walnut, Pebbled Black Tolex, Vintage Ivory & Burnt Amber Studio Bridge!
@@ -1088,7 +1105,7 @@ void SynthwaveLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button&
             g.setColour(LarusColors::cyan);
             g.fillRoundedRectangle(cap.getX() + 18.0f, cap.getY() + 1.0f, cap.getWidth() - 36.0f, 2.0f, 1.0f);
         }
-        const float lx = cap.getX() + 11.0f, ly = cap.getCentreY(), lr = 2.8f;
+        const float lx = cap.getX() + 12.0f, ly = cap.getCentreY(), lr = 3.2f;
         g.setColour(juce::Colours::black.withAlpha(0.85f));
         g.fillEllipse(lx - lr - 1.0f, ly - lr - 1.0f, (lr + 1.0f) * 2.0f, (lr + 1.0f) * 2.0f);
         if (toggled)
@@ -1148,11 +1165,11 @@ void SynthwaveLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& b
     const bool isMicroChip = static_cast<bool>(button.getProperties().getWithDefault("larusMicroChip", false));
     const bool toggled     = button.getToggleState();
 
-    float fontSize = isMicroChip ? 8.8f : (isHwTab ? 10.8f : std::min(12.0f, static_cast<float>(button.getHeight()) * 0.52f));
+    float fontSize = isMicroChip ? 11.2f : (isHwTab ? 13.0f : std::min(13.5f, static_cast<float>(button.getHeight()) * 0.54f));
     g.setFont(juce::FontOptions(fontSize, juce::Font::bold));
 
     auto textArea = button.getLocalBounds().toFloat().reduced(isHwTab ? 6.0f : 3.0f, 1.0f);
-    if (isHwTab) textArea = textArea.withTrimmedLeft(12.0f); // Clear of glowing 3D left LED dome!
+    if (isHwTab) textArea = textArea.withTrimmedLeft(15.0f); // Clear of glowing 3D left LED dome!
     if (isDown)  textArea = textArea.translated(0.0f, 0.7f);
 
     juce::Colour textCol = toggled ? juce::Colour(0xFFFFFCF5)
@@ -1217,6 +1234,12 @@ void SynthwaveLookAndFeel::drawComboBox(juce::Graphics& g, int width, int height
     g.drawRoundedRectangle(bounds, corner, 0.95f);
     g.setColour(juce::Colours::white.withAlpha(0.14f));
     g.drawHorizontalLine(static_cast<int>(bounds.getBottom()), bounds.getX() + 2.0f, bounds.getRight() - 2.0f);
+}
+
+juce::Font SynthwaveLookAndFeel::getComboBoxFont(juce::ComboBox& box)
+{
+    const float h = static_cast<float>(box.getHeight());
+    return juce::Font(juce::FontOptions(juce::jlimit(11.5f, 14.5f, h * 0.54f)));
 }
 
 void SynthwaveLookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int width, int height)

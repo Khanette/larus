@@ -2351,6 +2351,144 @@ inline void appendPart4(std::vector<PresetData>& list)
             {"env1_attack", 0.002f}, {"env1_decay", 0.44f}, {"env1_sustain", 0.82f}, {"env1_release", 0.22f},
             {"fx_chorus_on", 0.0f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.24f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.18f}
         });
+
+    // =========================================================================
+    // 39. SLAP (3D Real-Time Physical Modeling Organic Electric & Slap Bass -
+    //     28-Mode Dual-Polarization FTM String + Finite-Aperture Pickups + Clean 18V Preamp!)
+    //     5 Bass + 5 Keys + 5 Lead
+    // =========================================================================
+    // --- BASS (5) ---
+    pushPreset(list, Model_Slap, "Bass", "1964 Vintage P-Bass Finger",
+        "Tight, warm, woody Motown fingerstyle electric bass (zero distortion, zero noise) with Neck split-coil punch & flatwound decay!",
+        { "FORCE", "AGE", "TONE", "WOOD" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 0.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.74f}, {"flt_drive", 0.0f},
+            {"osca_wt_pos", 0.30f}, {"osca_detune", 0.16f}, {"oscb_detune", 0.52f}, {"env1_decay", 1.35f}, {"env1_release", 0.12f},
+            {"osca_blend", 0.14f}, {"flt_cutoff", 2400.0f}, {"flt_res", 0.14f}, {"oscb_level", 0.46f}, {"sub_level", 0.44f},
+            {"flt_fat", 0.28f}, {"flt2_drive", 0.0f}, {"sub_on", 0.0f}, {"noise_on", 0.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 1.0f}
+        });
+    pushPreset(list, Model_Slap, "Bass", "70s Studio Jazz Bass Finger",
+        "Tight, crystal-clear organic dual-pickup J-Bass fingerstyle with articulate bridge growl & controlled studio pocket decay!",
+        { "PICKUP", "TONE", "WOOD", "COMP" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.76f}, {"flt_drive", 0.04f},
+            {"osca_wt_pos", 0.24f}, {"osca_detune", 0.28f}, {"oscb_detune", 0.22f}, {"env1_decay", 1.50f}, {"env1_release", 0.12f},
+            {"osca_blend", 0.54f}, {"flt_cutoff", 4200.0f}, {"flt_res", 0.22f}, {"oscb_level", 0.40f}, {"sub_level", 0.36f},
+            {"flt_fat", 0.32f}, {"flt2_drive", 0.0f}, {"sub_on", 0.0f}, {"noise_on", 0.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 0.0f}
+        });
+    pushPreset(list, Model_Slap, "Bass", "Marcus 77 J-Bass Slap",
+        "Authentic 1977 Jazz Bass thumb-slap & velocity-pop with crisp double-impact 20th-fret clack, mid-scoop & glassy roundwounds!",
+        { "SLAP FORCE", "FRET CLANK", "PICKUP", "BASS EQ" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 1.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.86f}, {"flt_drive", 0.64f},
+            {"osca_wt_pos", 0.22f}, {"osca_detune", 0.42f}, {"oscb_detune", 0.06f}, {"env1_decay", 1.15f}, {"env1_release", 0.10f},
+            {"osca_blend", 0.50f}, {"flt_cutoff", 6200.0f}, {"flt_res", 0.28f}, {"oscb_level", 0.34f}, {"sub_level", 0.52f},
+            {"flt_fat", 0.48f}, {"flt2_drive", 0.0f}, {"sub_on", 1.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 0.0f}
+        });
+    pushPreset(list, Model_Slap, "Bass", "StingRay Active Funk Finger",
+        "Articulate bridge-humbucker modern funk electric bass with tight rhythmic pocket, 18V sheen & surgical optical glue!",
+        { "BRIDGE PK", "TONE", "COIL Q", "COMP" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 1.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.78f}, {"flt_drive", 0.26f},
+            {"osca_wt_pos", 0.20f}, {"osca_detune", 0.36f}, {"oscb_detune", 0.16f}, {"env1_decay", 1.20f}, {"env1_release", 0.10f},
+            {"osca_blend", 0.84f}, {"flt_cutoff", 4600.0f}, {"flt_res", 0.30f}, {"oscb_level", 0.34f}, {"sub_level", 0.44f},
+            {"flt_fat", 0.46f}, {"flt2_drive", 0.0f}, {"sub_on", 1.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 0.0f}
+        });
+    pushPreset(list, Model_Slap, "Bass", "Jaco Fretless Bridge Sing",
+        "Warm, singing, organic bridge-pickup jazz electric bass with smooth legato glide, natural decay & zero fuzz!",
+        { "BRIDGE PK", "WOOD", "TONE", "SUSTAIN" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.042f}, {"osca_wt", 0.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.72f}, {"flt_drive", 0.0f},
+            {"osca_wt_pos", 0.20f}, {"osca_detune", 0.22f}, {"oscb_detune", 0.34f}, {"env1_decay", 2.15f}, {"env1_release", 0.18f},
+            {"osca_blend", 0.90f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.34f}, {"oscb_level", 0.50f}, {"sub_level", 0.34f},
+            {"flt_fat", 0.28f}, {"flt2_drive", 0.0f}, {"sub_on", 0.0f}, {"noise_on", 0.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 1.0f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.20f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.16f}
+        });
+
+    // --- KEYS (5) ---
+    pushPreset(list, Model_Slap, "Keys", "Neo-Soul Warm Bass Chords",
+        "Silky, pure polyphonic fingerstyle electric bass chords with warm woody body & smooth studio room - zero distortion!",
+        { "PICKUP", "TONE", "WOOD", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f}, {"osca_level", 0.70f}, {"flt_drive", 0.0f},
+            {"osca_wt_pos", 0.28f}, {"osca_detune", 0.22f}, {"oscb_detune", 0.34f}, {"env1_decay", 1.95f}, {"env1_release", 0.24f},
+            {"osca_blend", 0.36f}, {"flt_cutoff", 3400.0f}, {"flt_res", 0.16f}, {"oscb_level", 0.46f}, {"sub_level", 0.28f},
+            {"flt_fat", 0.26f}, {"flt2_drive", 0.0f}, {"sub_on", 0.0f}, {"noise_on", 0.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 1.0f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.22f}
+        });
+    pushPreset(list, Model_Slap, "Keys", "Jaco 12th-Fret Harmonics",
+        "Pure crystalline bass harmonics & lyric polyphonic chords bathed in lush 1976 stereo chorus and studio concert hall!",
+        { "BRIDGE PK", "STIFF", "CHORUS", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f}, {"osca_level", 0.72f}, {"flt_drive", 0.0f},
+            {"osca_wt_pos", 0.16f}, {"osca_detune", 0.42f}, {"oscb_detune", 0.12f}, {"env1_decay", 2.30f}, {"env1_release", 0.30f},
+            {"osca_blend", 0.88f}, {"flt_cutoff", 5000.0f}, {"flt_res", 0.30f}, {"oscb_level", 0.42f}, {"sub_level", 0.22f},
+            {"flt_fat", 0.26f}, {"flt2_drive", 0.0f}, {"sub_on", 0.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 0.0f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.36f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.28f}
+        });
+    pushPreset(list, Model_Slap, "Keys", "Wooten Two-Hand Tap Chords",
+        "Crystal-clear polyphonic two-hand bass tapping chords with clean roundwound shimmer, tight envelope & airy hall!",
+        { "STIFF", "PICKUP", "CHORUS", "REVERB" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 1.0f}, {"osca_oct", 0.0f}, {"osca_level", 0.74f}, {"flt_drive", 0.20f},
+            {"osca_wt_pos", 0.20f}, {"osca_detune", 0.38f}, {"oscb_detune", 0.14f}, {"env1_decay", 1.85f}, {"env1_release", 0.22f},
+            {"osca_blend", 0.62f}, {"flt_cutoff", 5200.0f}, {"flt_res", 0.24f}, {"oscb_level", 0.40f}, {"sub_level", 0.26f},
+            {"flt_fat", 0.34f}, {"flt2_drive", 0.0f}, {"sub_on", 1.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 0.0f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.28f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.22f}
+        });
+    pushPreset(list, Model_Slap, "Keys", "80s LA Studio Chorus Bass",
+        "Polished 1984 studio DI + BBD stereo chorus electric bass with tight groove decay for city-pop & R&B!",
+        { "PICKUP", "TONE", "CHORUS", "DELAY" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f}, {"osca_level", 0.74f}, {"flt_drive", 0.08f},
+            {"osca_wt_pos", 0.22f}, {"osca_detune", 0.32f}, {"oscb_detune", 0.16f}, {"env1_decay", 1.65f}, {"env1_release", 0.18f},
+            {"osca_blend", 0.62f}, {"flt_cutoff", 4800.0f}, {"flt_res", 0.24f}, {"oscb_level", 0.38f}, {"sub_level", 0.32f},
+            {"flt_fat", 0.36f}, {"flt2_drive", 0.0f}, {"sub_on", 1.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 0.0f},
+            {"fx_chorus_on", 1.0f}, {"fx_chorus_mix", 0.34f}, {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.16f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.18f}
+        });
+    pushPreset(list, Model_Slap, "Keys", "Palm-Mute Disco Pocket",
+        "Clean, tight, woody palm-muted finger/pick bass pocket with crisp attack & short percussive decay for disco and funk!",
+        { "FORCE", "AGE", "SUSTAIN", "COMP" }, {
+            {"poly_mode", 0.0f}, {"osca_wt", 4.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.78f}, {"flt_drive", 0.12f},
+            {"osca_wt_pos", 0.26f}, {"osca_detune", 0.24f}, {"oscb_detune", 0.42f}, {"env1_decay", 0.65f}, {"env1_release", 0.10f},
+            {"osca_blend", 0.38f}, {"flt_cutoff", 3200.0f}, {"flt_res", 0.18f}, {"oscb_level", 0.44f}, {"sub_level", 0.42f},
+            {"flt_fat", 0.38f}, {"flt2_drive", 0.0f}, {"sub_on", 0.0f}, {"noise_on", 0.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 1.0f}
+        });
+
+    // --- LEAD (5) ---
+    pushPreset(list, Model_Slap, "Lead", "Larry Graham Thumb Slap",
+        "Iconic 1970s funk thumb-slap groove with deep chest-thumping neck punch, crisp double-impact fret snap & tight pocket!",
+        { "THUMB", "FRET CLANK", "PICKUP", "BASS" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 2.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.88f}, {"flt_drive", 0.68f},
+            {"osca_wt_pos", 0.24f}, {"osca_detune", 0.38f}, {"oscb_detune", 0.08f}, {"env1_decay", 0.98f}, {"env1_release", 0.09f},
+            {"osca_blend", 0.40f}, {"flt_cutoff", 5400.0f}, {"flt_res", 0.26f}, {"oscb_level", 0.40f}, {"sub_level", 0.58f},
+            {"flt_fat", 0.50f}, {"flt2_drive", 0.0f}, {"sub_on", 1.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 1.0f}
+        });
+    pushPreset(list, Model_Slap, "Lead", "Seinfeld Studio Pop Lead",
+        "Explosive, glassy, ultra-clean index-finger popped funk bass with +58c tension snap, double-impact clack & zero hiss!",
+        { "POP FORCE", "FRET CLANK", "STIFF", "COMP" }, {
+            {"poly_mode", 1.0f}, {"glide_time", 0.015f}, {"osca_wt", 3.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.88f}, {"flt_drive", 0.72f},
+            {"osca_wt_pos", 0.18f}, {"osca_detune", 0.48f}, {"oscb_detune", 0.04f}, {"env1_decay", 0.95f}, {"env1_release", 0.09f},
+            {"osca_blend", 0.64f}, {"flt_cutoff", 6800.0f}, {"flt_res", 0.30f}, {"oscb_level", 0.34f}, {"sub_level", 0.46f},
+            {"flt_fat", 0.52f}, {"flt2_drive", 0.0f}, {"sub_on", 1.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 0.0f},
+            {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.12f}
+        });
+    pushPreset(list, Model_Slap, "Lead", "Stanley Clarke Piccolo Solo",
+        "Singing octave-up electric piccolo bass melodic solo with articulate bridge-coil warmth & studio stereo echo!",
+        { "FORCE", "BRIDGE PK", "WOOD", "DELAY" }, {
+            {"poly_mode", 2.0f}, {"glide_time", 0.032f}, {"osca_wt", 0.0f}, {"osca_oct", 0.0f}, {"osca_level", 0.76f}, {"flt_drive", 0.16f},
+            {"osca_wt_pos", 0.18f}, {"osca_detune", 0.40f}, {"oscb_detune", 0.12f}, {"env1_decay", 2.90f}, {"env1_release", 0.26f},
+            {"osca_blend", 0.84f}, {"flt_cutoff", 5200.0f}, {"flt_res", 0.30f}, {"oscb_level", 0.46f}, {"sub_level", 0.30f},
+            {"flt_fat", 0.34f}, {"flt2_drive", 0.0f}, {"sub_on", 0.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 0.0f},
+            {"fx_delay_on", 1.0f}, {"fx_delay_mix", 0.22f}, {"fx_reverb_on", 1.0f}, {"fx_reverb_mix", 0.20f}
+        });
+    pushPreset(list, Model_Slap, "Lead", "Bootsy Mu-Tron Funk Bass",
+        "Tight organic electric bass driving the juicy vocal Mu-Tron envelope auto-filter for authentic P-Funk grooves!",
+        { "FORCE", "TONE", "COIL Q", "BASS" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 1.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.82f}, {"flt_drive", 0.26f},
+            {"osca_wt_pos", 0.24f}, {"osca_detune", 0.28f}, {"oscb_detune", 0.18f}, {"env1_decay", 1.15f}, {"env1_release", 0.11f},
+            {"osca_blend", 0.50f}, {"flt_cutoff", 4200.0f}, {"flt_res", 0.30f}, {"oscb_level", 0.40f}, {"sub_level", 0.50f},
+            {"flt_fat", 0.38f}, {"flt2_drive", 0.0f}, {"sub_on", 0.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 1.0f}, {"sub_direct", 1.0f}
+        });
+    pushPreset(list, Model_Slap, "Lead", "SVT Tube Pick Rock Bass",
+        "Tight plectrum-picked rock electric bass with warm SVT tube punch, controlled decay & zero harsh fizz!",
+        { "PICK FORCE", "DRIVE", "PICKUP", "BASS" }, {
+            {"poly_mode", 1.0f}, {"osca_wt", 4.0f}, {"osca_oct", -1.0f}, {"osca_level", 0.82f}, {"flt_drive", 0.18f},
+            {"osca_wt_pos", 0.20f}, {"osca_detune", 0.34f}, {"oscb_detune", 0.18f}, {"env1_decay", 1.10f}, {"env1_release", 0.10f},
+            {"osca_blend", 0.64f}, {"flt_cutoff", 4400.0f}, {"flt_res", 0.26f}, {"oscb_level", 0.38f}, {"sub_level", 0.46f},
+            {"flt_fat", 0.40f}, {"flt2_drive", 0.28f}, {"sub_on", 0.0f}, {"noise_on", 1.0f}, {"flt2_on", 1.0f}, {"flt_on", 0.0f}, {"sub_direct", 1.0f}
+        });
 }
 
 } // namespace larus::preset_bank

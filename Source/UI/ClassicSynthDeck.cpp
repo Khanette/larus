@@ -1,6 +1,7 @@
 #include "ClassicSynthDeck.h"
 #include "ArturiaButtonSprites.h"
 #include "ArturiaHardwareSprites.h"
+#include "LowlineLogoAsset.h"
 #include <cmath>
 
 namespace larus
@@ -1337,7 +1338,7 @@ void ClassicSynthDeck::setSynthModel(int modelIdx)
 {
     currentModel = juce::jlimit(static_cast<int>(Model_OracleV), static_cast<int>(Model_Count) - 1, modelIdx);
     rebuildControlsForModel();
-    lastCosmoStateKey = lastLv8StateKey = lastOpBoxStateKey = lastMatrixIIStateKey = -1;
+    lastCosmoStateKey = lastLv8StateKey = lastOpBoxStateKey = lastMatrixIIStateKey = lastSlapStateKey = -1;
     refreshLiveTelemetry();
     faceCache = {};
     resized();
@@ -1353,6 +1354,7 @@ void ClassicSynthDeck::rebuildControlsForModel()
     ribbonStrip.reset();
     anatomyCrt.reset();
     fairlightCrt.reset();
+    slapCrt.reset();
     linear50Joy.reset();
     meridianM1Joy.reset();
     virtuosoVL1Wheels.reset();
@@ -7846,6 +7848,78 @@ void ClassicSynthDeck::rebuildControlsForModel()
             break;
         }
 
+        case Model_Slap: // SLAP — Analog Studio Slap Bass Synthesizer w/ Center 1980s Digital 3D Physical Model CRT!
+        {
+            const juce::Colour slCream(0xFFF0ECE1);
+            const juce::Colour slPhos(0xFF34F58C);
+            const juce::Colour slAmb(0xFFF5A623);
+            const juce::Colour slRed(0xFFE84A3C);
+            const juce::Colour slCyan(0xFF3AD8E8);
+            const juce::Colour slDark(0xFF1A1D20);
+
+            auto addSlKnob = [&](const juce::String& pid, const char* lbl, juce::Colour acc, float rx, float ry, float rw, float rh)
+            {
+                addCtrl(pid, lbl, St::KnobProphetBlack, acc, rx, ry, rw, rh);
+                if (!controls.empty()) controls.back().ctrl->setLabelColour(slCream);
+            };
+            auto addSlSw = [&](const char* lbl, juce::Colour ledCol, float rx, float ry, float rw, float rh,
+                               std::function<bool()> getSt, std::function<void()> onTap)
+            {
+                addSwitch(lbl, Sw::ProphetButton, slDark, ledCol, rx, ry, rw, rh, std::move(getSt), std::move(onTap));
+                if (!switches.empty()) switches.back().sw->setLabelColour(slCream);
+            };
+
+            // === LEFT ANALOG MODULE RACK: EXCITER & STRING PHYSICS (x: 0.044..0.276) ===
+            addSlKnob(ParamID::oscALevel,   "FORCE",   slAmb,  0.044f, 0.168f, 0.072f, 0.205f);
+            addSlKnob(ParamID::fltDrive,    "FRET",    slRed,  0.124f, 0.168f, 0.072f, 0.205f);
+            addSlKnob(ParamID::oscAWtPos,   "STRIKE",  slPhos, 0.204f, 0.168f, 0.072f, 0.205f);
+
+            addSlKnob(ParamID::oscADetune,  "STIFF",   slPhos, 0.044f, 0.418f, 0.072f, 0.205f);
+            addSlKnob(ParamID::oscBDetune,  "AGE",     slAmb,  0.124f, 0.418f, 0.072f, 0.205f);
+            addSlKnob(ParamID::envDecay(1), "SUSTAIN", slCream,0.204f, 0.418f, 0.072f, 0.205f);
+
+            // Bottom-Left: ARTICULATION 5-Mode Analog Selector Switch + OCTAVE Register Knob
+            addSlSw("AUTO SLAP", slPhos, 0.046f, 0.768f, 0.146f, 0.126f,
+                [this]() { return true; },
+                [this]() {
+                    const int cur = static_cast<int>(std::round(getParamRaw(ParamID::oscAWt)));
+                    setParamRaw(ParamID::oscAWt, static_cast<float>((cur + 1) % 5));
+                    if (slapCrt) slapCrt->refreshFrame(true);
+                    repaint();
+                });
+            addSlKnob(ParamID::oscAOct, "OCTAVE", slAmb, 0.204f, 0.740f, 0.072f, 0.195f);
+
+            // === CENTERPIECE: 1980s DIGITAL PHOSPHOR 3D REAL-TIME PHYSICAL MODEL CRT MONITOR ===
+            slapCrt = std::make_unique<SlapCrt3DMonitor>(apvts, engine);
+            addAndMakeVisible(*slapCrt);
+
+            // === RIGHT ANALOG MODULE RACK: PICKUPS, 18V PREAMP & AMP STAGE (x: 0.722..0.954) ===
+            addSlKnob(ParamID::oscABlend,  "PICKUP", slPhos,  0.722f, 0.168f, 0.072f, 0.205f);
+            addSlKnob(ParamID::fltCutoff,  "TONE",   slAmb,   0.802f, 0.168f, 0.072f, 0.205f);
+            addSlKnob(ParamID::fltRes,     "COIL Q", slCyan,  0.882f, 0.168f, 0.072f, 0.205f);
+
+            addSlKnob(ParamID::oscBLevel,  "WOOD",   slAmb,   0.722f, 0.418f, 0.072f, 0.205f);
+            addSlKnob(ParamID::subLevel,   "BASS",   slRed,   0.802f, 0.418f, 0.072f, 0.205f);
+            addSlKnob(ParamID::fltFat,     "COMP",   slPhos,  0.882f, 0.418f, 0.072f, 0.205f);
+
+            // Bottom-Right: TUBE DRIVE Knob + 4 Illuminated 1980s Analog Console Switches
+            addSlKnob(ParamID::flt2Drive, "DRIVE", slRed, 0.722f, 0.740f, 0.072f, 0.195f);
+
+            addSlSw("SCOOP", slPhos, 0.804f, 0.744f, 0.072f, 0.086f,
+                [this]() { return getParamRaw(ParamID::subOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::subOn, getParamRaw(ParamID::subOn) < 0.5f ? 1.0f : 0.0f); if (slapCrt) slapCrt->refreshFrame(true); repaint(); });
+            addSlSw("BRIGHT", slCyan, 0.884f, 0.744f, 0.072f, 0.086f,
+                [this]() { return getParamRaw(ParamID::noiseOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::noiseOn, getParamRaw(ParamID::noiseOn) < 0.5f ? 1.0f : 0.0f); if (slapCrt) slapCrt->refreshFrame(true); repaint(); });
+            addSlSw("AMPCAB", slAmb, 0.804f, 0.846f, 0.072f, 0.086f,
+                [this]() { return getParamRaw(ParamID::flt2On) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::flt2On, getParamRaw(ParamID::flt2On) < 0.5f ? 1.0f : 0.0f); if (slapCrt) slapCrt->refreshFrame(true); repaint(); });
+            addSlSw("ENVFLT", slRed, 0.884f, 0.846f, 0.072f, 0.086f,
+                [this]() { return getParamRaw(ParamID::fltOn) >= 0.5f; },
+                [this]() { setParamRaw(ParamID::fltOn, getParamRaw(ParamID::fltOn) < 0.5f ? 1.0f : 0.0f); if (slapCrt) slapCrt->refreshFrame(true); repaint(); });
+            break;
+        }
+
     }
 }
 
@@ -10977,6 +11051,115 @@ void ClassicSynthDeck::rebuildFaceplateCache()
         g.setColour(juce::Colour(0xFF9EA8B6).withAlpha(0.70f));
         g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
         g.drawText("4-OCTAVE RIBBON CONTROLLER", juce::Rectangle<float>(0.032f * fw, 0.861f * fh, 0.220f * fw, 12.0f), juce::Justification::centredLeft, false);
+        return;
+    }
+
+    // === DEDICATED SLAP 1980s ANALOG DEVICE CHASSIS + WALNUT CHEEKS + CENTER 3D CRT BAY (Model_Slap) ===
+    if (currentModel == Model_Slap)
+    {
+        const float fw = static_cast<float>(w);
+        const float fh = static_cast<float>(h);
+        const int cheekW = std::max(16, static_cast<int>(fw * 0.024f));
+
+        // 1. Bead-Blasted Satin Charcoal/Gunmetal 1980s Analog Hardware Steel Faceplate
+        renderPhotorealisticMetal(faceCache, { cheekW - 2, 0, w - cheekW * 2 + 4, h },
+                                  juce::Colour(0xFF23272B), juce::Colour(0xFF131619), false, 0.026f, 3901u);
+
+        // 2. Oiled American Walnut Wood End-Cheeks (Authentic 1980s Analog Studio Console!)
+        renderPhotorealisticWood(faceCache, { 0, 0, cheekW, h },
+                                 juce::Colour(0xFF8C552E), juce::Colour(0xFF5D3418), juce::Colour(0xFF2D1608), true, 3902u);
+        renderPhotorealisticWood(faceCache, { w - cheekW, 0, cheekW, h },
+                                 juce::Colour(0xFF8C552E), juce::Colour(0xFF5D3418), juce::Colour(0xFF2D1608), true, 3903u);
+
+        // Warm wood bevel rim & cast AO shadows onto steel faceplate
+        g.setColour(juce::Colours::black.withAlpha(0.62f));
+        g.fillRect(static_cast<float>(cheekW), 0.0f, 5.0f, fh);
+        g.fillRect(fw - static_cast<float>(cheekW) - 5.0f, 0.0f, 5.0f, fh);
+        g.setColour(juce::Colour(0xFFFFD0A0).withAlpha(0.18f));
+        g.drawVerticalLine(cheekW - 1, 0.0f, fh);
+        g.drawVerticalLine(w - cheekW, 0.0f, fh);
+
+        // 3. Top Analog Device Silkscreen Header Strip (y: 0.015..0.095)
+        const float innerX = static_cast<float>(cheekW) + 10.0f;
+        const float innerW = fw - 2.0f * innerX;
+        g.setColour(juce::Colour(0xFFF5A623).withAlpha(0.85f));
+        g.fillRect(innerX, 0.090f * fh, innerW, 2.0f);
+        g.setColour(juce::Colour(0xFF34F58C).withAlpha(0.55f));
+        g.fillRect(innerX, 0.094f * fh, innerW, 1.0f);
+
+        // 3D Die-Cast Embossed Brushed-Chrome "LOWLINE" Metal Hardware Badge (Left)
+        {
+            static juce::Image lowlineBadge;
+            if (lowlineBadge.isNull())
+                lowlineBadge = juce::ImageFileFormat::loadFrom(larus::assets::kLowlineLogoPng, larus::assets::kLowlineLogoPngSize);
+
+            if (!lowlineBadge.isNull())
+            {
+                g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+                const float badgeH = std::clamp(0.068f * fh, 26.0f, 36.0f);
+                const float aspect = static_cast<float>(lowlineBadge.getWidth()) / static_cast<float>(std::max(1, lowlineBadge.getHeight()));
+                const float badgeW = badgeH * aspect;
+                const float badgeY = (0.090f * fh - badgeH) * 0.50f + 1.0f;
+                g.drawImage(lowlineBadge,
+                            juce::Rectangle<float>(innerX + 16.0f, badgeY, badgeW, badgeH),
+                            juce::RectanglePlacement::centred);
+            }
+            else
+            {
+                g.setColour(juce::Colour(0xFFF6F2E8));
+                g.setFont(juce::FontOptions(24.0f, juce::Font::bold));
+                g.drawText("LOWLINE", juce::Rectangle<float>(innerX + 16.0f, 0.014f * fh, 150.0f, 28.0f), juce::Justification::centredLeft, false);
+            }
+        }
+        g.setColour(juce::Colour(0xFFF5A623));
+        g.setFont(juce::FontOptions(9.2f, juce::Font::bold));
+        g.drawText("PHYSICAL MODELING ELECTRIC BASS",
+                   juce::Rectangle<float>(innerX + 206.0f, 0.026f * fh, 260.0f, 18.0f), juce::Justification::centredLeft, false);
+
+        // Right Technical Plate Legend + Analog Power Jewel
+        g.setColour(juce::Colour(0xFFAAB4BC));
+        g.setFont(juce::FontOptions(8.4f, juce::Font::bold));
+        g.drawText("MODEL LL-4  //  REAL-TIME FTM MODAL ENGINE  +  DUAL PICKUP COMB  +  18V ACTIVE PREAMP",
+                   juce::Rectangle<float>(innerX + 430.0f, 0.026f * fh, innerW - 460.0f, 16.0f), juce::Justification::centredRight, false);
+        drawHardwareDomeLed(g, innerX + innerW - 14.0f, 0.044f * fh, 4.5f, juce::Colour(0xFF34F58C), true);
+
+        // 4. Recessed Analog Module Enclosures (Left Rack & Right Rack flanking the Center 80s CRT!)
+        auto drawAnalogBay = [&](float rx, float ry, float rw, float rh, const char* title, juce::Colour barCol)
+        {
+            auto r = juce::Rectangle<float>(rx * fw, ry * fh, rw * fw, rh * fh);
+            g.setColour(juce::Colour(0xFF0E1013).withAlpha(0.55f));
+            g.fillRoundedRectangle(r, 5.0f);
+            g.setColour(juce::Colour(0xFF474E56).withAlpha(0.55f));
+            g.drawRoundedRectangle(r, 5.0f, 1.1f);
+            // Vintage silkscreen top title bar
+            auto hdr = r.withHeight(18.0f);
+            g.setColour(barCol.withAlpha(0.18f));
+            g.fillRoundedRectangle(hdr.reduced(2.0f, 1.0f), 3.0f);
+            g.setColour(barCol.withAlpha(0.82f));
+            g.fillRect(r.getX() + 6.0f, r.getY() + 18.0f, r.getWidth() - 12.0f, 1.2f);
+            g.setColour(juce::Colour(0xFFF0ECE1));
+            g.setFont(juce::FontOptions(8.6f, juce::Font::bold));
+            g.drawText(title, hdr, juce::Justification::centred, false);
+            // Corner micro-screws
+            SynthwaveLookAndFeel::drawHardwareScrew(g, r.getX() + 8.0f, r.getY() + 9.0f, 2.2f);
+            SynthwaveLookAndFeel::drawHardwareScrew(g, r.getRight() - 8.0f, r.getY() + 9.0f, 2.2f);
+        };
+
+        drawAnalogBay(0.036f, 0.112f, 0.250f, 0.562f, "EXCITER & STRING PHYSICS", juce::Colour(0xFFF5A623));
+        drawAnalogBay(0.036f, 0.692f, 0.250f, 0.264f, "ARTICULATION & REGISTER",  juce::Colour(0xFF34F58C));
+        drawAnalogBay(0.714f, 0.112f, 0.250f, 0.562f, "PICKUPS & 18V PREAMP",     juce::Colour(0xFF34F58C));
+        drawAnalogBay(0.714f, 0.692f, 0.250f, 0.264f, "AMP STAGE & CONTOUR",      juce::Colour(0xFFE84A3C));
+
+        // Subtle silkscreen sub-label under ARTICULATION selector
+        g.setColour(juce::Colour(0xFF9EA6AE));
+        g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+        g.drawText("PLAY MODE (CLICK)", juce::Rectangle<float>(0.044f * fw, 0.902f * fh, 0.150f * fw, 14.0f), juce::Justification::centred, false);
+
+        // 4 Chassis Corner Mounting Bolts
+        SynthwaveLookAndFeel::drawHardwareScrew(g, static_cast<float>(cheekW) + 10.0f, 12.0f, 3.0f);
+        SynthwaveLookAndFeel::drawHardwareScrew(g, fw - static_cast<float>(cheekW) - 10.0f, 12.0f, 3.0f);
+        SynthwaveLookAndFeel::drawHardwareScrew(g, static_cast<float>(cheekW) + 10.0f, fh - 12.0f, 3.0f);
+        SynthwaveLookAndFeel::drawHardwareScrew(g, fw - static_cast<float>(cheekW) - 10.0f, fh - 12.0f, 3.0f);
         return;
     }
 
@@ -15115,6 +15298,11 @@ void ClassicSynthDeck::resized()
         fairlightCrt->setBounds(static_cast<int>(0.040f * w), static_cast<int>(0.078f * h),
                                 static_cast<int>(0.684f * w), static_cast<int>(0.790f * h));
     }
+    if (slapCrt)
+    {
+        slapCrt->setBounds(static_cast<int>(0.298f * w), static_cast<int>(0.112f * h),
+                           static_cast<int>(0.404f * w), static_cast<int>(0.844f * h));
+    }
     if (linear50Joy)
     {
         linear50Joy->setBounds(static_cast<int>(0.168f * w), static_cast<int>(0.148f * h),
@@ -16084,6 +16272,23 @@ void ClassicSynthDeck::refreshLiveTelemetry()
             lastOpBoxEnv = envNow;
             if (!opBoxOledBounds.isEmpty())
                 repaint(opBoxOledBounds.toNearestInt().expanded(2));
+        }
+        return;
+    }
+    if (currentModel == Model_Slap)
+    {
+        if (slapCrt)
+            slapCrt->refreshFrame();
+        const int art = juce::jlimit(0, 4, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+        if (art != lastSlapStateKey)
+        {
+            lastSlapStateKey = art;
+            for (auto& sw : switches)
+            {
+                if (std::abs(sw.relBounds.getX() - 0.046f) < 0.01f)
+                    sw.sw->setLabelText(getSlapArticulationName(art));
+            }
+            repaint();
         }
         return;
     }
@@ -19819,6 +20024,809 @@ void ChromaPlaneSurface::paint(juce::Graphics& g)
                    juce::Rectangle<float>(pl.getX() + 28.0f, pl.getBottom() - 18.0f, pw - 116.0f, 14.0f),
                    juce::Justification::centredLeft, false);
     }
+}
+
+// =========================================================================
+// SlapCrt3DMonitor — Authentic 1980s Digital Phosphor Vector CRT Monitor
+// Ultra-Detailed Macro Horizontal Bass Fingerboard & Pickup Engine (Left->Right):
+// Slotted bone nut + G/D/A/E gauge badges -> 20 equal-tempered nickel frets with
+// 1970s Jazz Bass pearloid block inlays, maple binding, side dots & fret ruler ->
+// dual Alnico V single-coil pickups (mounting ears, 8 polepieces, live magnetic
+// flux) & 4-saddle bridge -> 4 gauge-graduated wound-steel strings driven live
+// by 32 real-time DSP modal nodes + CRT afterglow persistence + mini scope!
+// =========================================================================
+float SlapCrt3DMonitor::getParamRaw(const juce::String& id) const
+{
+    if (auto* v = apvts.getRawParameterValue(id))
+        return v->load(std::memory_order_relaxed);
+    return 0.0f;
+}
+
+void SlapCrt3DMonitor::setParamRaw(const juce::String& id, float rawVal)
+{
+    if (auto* p = apvts.getParameter(id))
+        p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(rawVal)));
+}
+
+void SlapCrt3DMonitor::applyStrikeFromMouseX(float mouseX)
+{
+    if (activeScreenRect.getWidth() < 20.0f) return;
+    // Map mouse X along the playing/pickup zone (u=0.72..0.96) -> strikePos [0.50 .. 0.08]
+    const float uLeft  = activeScreenRect.getX() + activeScreenRect.getWidth() * 0.72f;
+    const float uRight = activeScreenRect.getX() + activeScreenRect.getWidth() * 0.96f;
+    const float t = juce::jlimit(0.0f, 1.0f, (mouseX - uLeft) / std::max(10.0f, uRight - uLeft));
+    const float strikeVal = 0.48f - t * 0.38f;
+    setParamRaw(ParamID::oscAWtPos, strikeVal);
+}
+
+void SlapCrt3DMonitor::rebuildCrtShellCache()
+{
+    const int w = getWidth(), h = getHeight();
+    if (w <= 4 || h <= 4) return;
+    crtShellCache = juce::Image(juce::Image::RGB, w, h, true, juce::SoftwareImageType());
+    juce::Graphics g(crtShellCache);
+
+    const float fw = static_cast<float>(w);
+    const float fh = static_cast<float>(h);
+
+    // 1. Thick Molded 1980s Vintage Digital Monitor Bezel (Fairlight / Tektronix / Synclavier aesthetic!)
+    juce::ColourGradient bezelG(juce::Colour(0xFF282D32), 0.0f, 0.0f,
+                                juce::Colour(0xFF14171A), 0.0f, fh, false);
+    g.setGradientFill(bezelG);
+    g.fillRoundedRectangle(0.0f, 0.0f, fw, fh, 8.0f);
+
+    // Chamfered outer bezel catchlight & dark drop frame
+    g.setColour(juce::Colours::white.withAlpha(0.14f));
+    g.drawRoundedRectangle(0.8f, 0.8f, fw - 1.6f, fh - 1.6f, 7.5f, 1.1f);
+    g.setColour(juce::Colours::black.withAlpha(0.82f));
+    g.drawRoundedRectangle(2.0f, 2.0f, fw - 4.0f, fh - 4.0f, 6.5f, 1.5f);
+
+    // Top Molded Bezel Nameplate
+    g.setColour(juce::Colour(0xFF9EA6AE));
+    g.setFont(juce::FontOptions(8.4f, juce::Font::bold));
+    g.drawText("LOWLINE LL-4  //  1984 DIGITAL VECTOR CRT MONITOR",
+               juce::Rectangle<float>(14.0f, 5.0f, fw - 28.0f, 14.0f), juce::Justification::centredLeft, false);
+
+    // Deep Recessed CRT Hood Cavity
+    auto hood = juce::Rectangle<float>(10.0f, 22.0f, fw - 20.0f, fh - 46.0f);
+    juce::ColourGradient hoodG(juce::Colour(0xFF050708), hood.getTopLeft(),
+                               juce::Colour(0xFF14181C), hood.getBottomRight(), false);
+    g.setGradientFill(hoodG);
+    g.fillRoundedRectangle(hood, 12.0f);
+    g.setColour(juce::Colours::black.withAlpha(0.92f));
+    g.drawRoundedRectangle(hood, 12.0f, 2.0f);
+
+    // Bottom Bezel Engraved Technical Stamp
+    g.setColour(juce::Colour(0xFF7D858D));
+    g.setFont(juce::FontOptions(7.5f, juce::Font::bold));
+    g.drawText("DRAG PICKUP ZONE TO MOVE PLUCK / SLAP SPOT  |  DBL-CLICK CENTER",
+               juce::Rectangle<float>(14.0f, fh - 19.0f, fw - 108.0f, 14.0f), juce::Justification::centredLeft, false);
+}
+
+void SlapCrt3DMonitor::refreshFrame(bool forceRepaint)
+{
+    float peakNode = 0.0f;
+    for (int i = 0; i < 32; ++i)
+    {
+        const float target = engine.getSlapMeshNode(i);
+        ghostMesh[static_cast<size_t>(i)] += 0.24f * (smMesh[static_cast<size_t>(i)] - ghostMesh[static_cast<size_t>(i)]);
+        smMesh[static_cast<size_t>(i)]    += 0.62f * (target - smMesh[static_cast<size_t>(i)]);
+        const float a = std::max(std::abs(smMesh[static_cast<size_t>(i)]), std::abs(ghostMesh[static_cast<size_t>(i)]));
+        if (a > peakNode) peakNode = a;
+    }
+    const float fFlash = engine.getSlapFretFlash();
+    const float bEng   = engine.getSlapBodyEnergy();
+    smFretFlash  += 0.50f * (fFlash - smFretFlash);
+    smBodyEnergy += 0.42f * (bEng   - smBodyEnergy);
+
+    const int art   = juce::jlimit(0, 4, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+    const int phos  = getParamRaw(ParamID::subDirect) >= 0.5f ? 1 : 0;
+    const int qPk   = static_cast<int>(std::round(getParamRaw(ParamID::oscABlend) * 40.0f));
+    const int qStr  = static_cast<int>(std::round(getParamRaw(ParamID::oscAWtPos) * 40.0f));
+    const int qFr   = static_cast<int>(std::round(getParamRaw(ParamID::fltDrive) * 40.0f));
+    const int qWd   = static_cast<int>(std::round(getParamRaw(ParamID::oscBLevel) * 40.0f));
+    const int qOct  = static_cast<int>(std::round(getParamRaw(ParamID::oscAOct))) + 4;
+    const int qMidi = static_cast<int>(std::round(engine.getSlapActiveMidi()));
+    int polyMask = 0;
+    for (int st = 0; st < 4; ++st)
+    {
+        const int fr = engine.getSlapStringFret(st);
+        polyMask = (polyMask * 31) ^ (fr + 2);
+    }
+    const int key   = (art << 25) ^ (phos << 23) ^ (qOct << 20) ^ (qMidi << 13) ^ (qPk << 8) ^ (qStr << 3) ^ qFr ^ (qWd << 1) ^ polyMask;
+
+    const bool activeAnim = (peakNode > 0.004f || smFretFlash > 0.012f || smBodyEnergy > 0.012f);
+    if (activeAnim)
+        idleBreath += 0.24f;
+
+    if (forceRepaint || key != lastStateKey || activeAnim)
+    {
+        lastStateKey = key;
+        repaint();
+    }
+}
+
+void SlapCrt3DMonitor::mouseDown(const juce::MouseEvent& e)
+{
+    if (phosphorToggleRect.expanded(3.0f).contains(e.position))
+    {
+        setParamRaw(ParamID::subDirect, getParamRaw(ParamID::subDirect) < 0.5f ? 1.0f : 0.0f);
+        draggingStrike = false;
+        refreshFrame(true);
+        return;
+    }
+    if (activeScreenRect.contains(e.position))
+    {
+        draggingStrike = true;
+        applyStrikeFromMouseX(e.position.x);
+        refreshFrame(true);
+    }
+}
+
+void SlapCrt3DMonitor::mouseDrag(const juce::MouseEvent& e)
+{
+    if (!draggingStrike) return;
+    applyStrikeFromMouseX(e.position.x);
+    refreshFrame(true);
+}
+
+void SlapCrt3DMonitor::mouseDoubleClick(const juce::MouseEvent&)
+{
+    setParamRaw(ParamID::oscAWtPos, 0.26f);
+    refreshFrame(true);
+}
+
+void SlapCrt3DMonitor::paint(juce::Graphics& g)
+{
+    if (crtShellCache.isNull() || crtShellCache.getWidth() != getWidth() || crtShellCache.getHeight() != getHeight())
+        rebuildCrtShellCache();
+    if (!crtShellCache.isNull())
+        g.drawImageAt(crtShellCache, 0, 0);
+
+    const float fw = static_cast<float>(getWidth());
+    const float fh = static_cast<float>(getHeight());
+    if (fw < 40.0f || fh < 40.0f) return;
+
+    // 1980s Digital CRT Phosphor Palette: P31 Emerald Green (default) OR Warm 1984 Amber EL!
+    const bool isAmber = getParamRaw(ParamID::subDirect) >= 0.5f;
+    const juce::Colour phBright = isAmber ? juce::Colour(0xFFFFD878) : juce::Colour(0xFF78FFB4);
+    const juce::Colour phMain   = isAmber ? juce::Colour(0xFFFFA822) : juce::Colour(0xFF2AF282);
+    const juce::Colour phMid    = isAmber ? juce::Colour(0xFFBD6E12) : juce::Colour(0xFF15A856);
+    const juce::Colour phDim    = isAmber ? juce::Colour(0xFF4D2D08) : juce::Colour(0xFF0A4C29);
+    const juce::Colour phFaint  = isAmber ? juce::Colour(0xFF241503) : juce::Colour(0xFF062514);
+    const juce::Colour crtBg0   = isAmber ? juce::Colour(0xFF140C03) : juce::Colour(0xFF04140B);
+    const juce::Colour crtBg1   = isAmber ? juce::Colour(0xFF060301) : juce::Colour(0xFF020704);
+    const juce::Colour phHot    = juce::Colour(0xFFFFFEF6);
+
+    // Bottom-right clickable phosphor toggle badge on bezel
+    phosphorToggleRect = juce::Rectangle<float>(fw - 88.0f, fh - 20.0f, 76.0f, 15.0f);
+    g.setColour(phDim.withAlpha(0.75f));
+    g.fillRoundedRectangle(phosphorToggleRect, 3.0f);
+    g.setColour(phMain.withAlpha(0.85f));
+    g.drawRoundedRectangle(phosphorToggleRect, 3.0f, 0.9f);
+    g.setFont(juce::FontOptions(7.6f, juce::Font::bold));
+    g.drawText(isAmber ? "CRT: AMBER" : "CRT: P31 GRN", phosphorToggleRect, juce::Justification::centred, false);
+
+    // Curved Smoked-Glass CRT Screen Viewport
+    auto scr = juce::Rectangle<float>(16.0f, 28.0f, fw - 32.0f, fh - 58.0f);
+    activeScreenRect = scr;
+    juce::Path scrClip;
+    scrClip.addRoundedRectangle(scr, 14.0f);
+    {
+        juce::Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(scrClip);
+
+        // 1. Radial CRT Phosphor Tube Background Glow
+        juce::ColourGradient tubeG(crtBg0.brighter(0.18f), scr.getCentreX(), scr.getCentreY() - 6.0f,
+                                   crtBg1, scr.getX(), scr.getY(), true);
+        g.setGradientFill(tubeG);
+        g.fillRect(scr);
+
+        // 2. Vintage 1980s Tektronix / Fairlight Oscilloscope Reticle Grid
+        const float gridTop = scr.getY() + 24.0f;
+        const float gridBot = scr.getBottom() - 44.0f;
+        const float gridH   = std::max(30.0f, gridBot - gridTop);
+        const float neckCy  = gridTop + gridH * 0.53f;
+        const float spanH   = gridH * 0.88f;
+
+        g.setColour(phFaint.withAlpha(0.95f));
+        for (int ix = 1; ix < 16; ++ix)
+        {
+            const float x = scr.getX() + (scr.getWidth() * static_cast<float>(ix)) / 16.0f;
+            g.drawVerticalLine(static_cast<int>(x), gridTop, gridBot);
+        }
+        for (int iy = 1; iy < 8; ++iy)
+        {
+            const float y = gridTop + (gridH * static_cast<float>(iy)) / 8.0f;
+            g.drawHorizontalLine(static_cast<int>(y), scr.getX() + 6.0f, scr.getRight() - 6.0f);
+        }
+
+        // Coordinate helper: u in [0..1] left->right, v in [-0.5..+0.5] top->bottom
+        const float bx0 = scr.getX() + 8.0f;
+        const float bw  = scr.getWidth() - 16.0f;
+        auto bp = [&](float u, float v) -> juce::Point<float>
+        {
+            return { bx0 + u * bw, neckCy + v * spanH };
+        };
+
+        // Live Engine & Parameter Telemetry
+        const float pkBlend   = juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscABlend));
+        const float strikePos = juce::jlimit(0.08f, 0.50f, getParamRaw(ParamID::oscAWtPos));
+        const float fretKnob  = juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::fltDrive));
+        const float woodKnob  = juce::jlimit(0.0f, 1.0f, getParamRaw(ParamID::oscBLevel));
+        const float activeMid = engine.getSlapActiveMidi();
+        const int   octShift  = static_cast<int>(std::round(getParamRaw(ParamID::oscAOct)));
+        const float effMidi   = activeMid + static_cast<float>(octShift * 12);
+        const int   effMidiI  = static_cast<int>(std::round(effMidi));
+
+        // Real 4-string bass mapping: 0=E1[28] (bottom!), 1=A1[33], 2=D2[38], 3=G2[43] (top!)
+        // Matches DAW piano-roll & TAB orientation: LOW on bottom-left -> HIGH on top-right!
+        int activeStr = 0;
+        if (effMidiI >= 43)      activeStr = 3;
+        else if (effMidiI >= 38) activeStr = 2;
+        else if (effMidiI >= 33) activeStr = 1;
+        else                     activeStr = 0;
+        static constexpr int kOpenMidi[4] = { 28, 33, 38, 43 };
+        const int activeFrt = juce::jlimit(0, 20, effMidiI - kOpenMidi[activeStr]);
+
+        // =====================================================================
+        // 3A. ULTRA-DETAILED MACRO 20-FRET BASS FINGERBOARD (LEFT -> RIGHT!)
+        // =====================================================================
+        const float uNut    = 0.082f; // Left: Slotted Bone Nut (Fret 0 / Low pitch)
+        const float uNeckEd = 0.772f; // Right end of 20-fret fingerboard (Slap Heel!)
+        const float uNeckPk = 0.830f; // Neck Single-Coil Pickup
+        const float uBrdgPk = 0.908f; // Bridge Single-Coil Pickup
+        const float uBridge = 0.968f; // 4-Saddle Staggered Bridge Rail
+
+        // Authentic macro fingerboard vertical half-height (gently tapers wider left -> right!)
+        const float neckHN = 0.245f; // Half-height at Nut
+        const float neckHE = 0.305f; // Half-height at 20th Fret
+        const float bindV  = 0.022f; // Outer Maple/Pearloid Binding thickness
+
+        // Equal-tempered logarithmic fret spacing across 20 frets (Fret 0 = Nut -> Fret 20 = Heel!)
+        const float fretScaleNorm = 1.0f / (1.0f - std::pow(2.0f, -20.0f / 12.0f));
+        auto getFretU = [&](int f) -> float
+        {
+            if (f <= 0) return uNut;
+            const float norm = (1.0f - std::pow(2.0f, -static_cast<float>(f) / 12.0f)) * fretScaleNorm;
+            return uNut + norm * (uNeckEd - uNut);
+        };
+        auto getNeckHalfV = [&](float u) -> float
+        {
+            const float t = juce::jlimit(0.0f, 1.0f, (u - uNut) / std::max(0.001f, uNeckEd - uNut));
+            return neckHN + t * (neckHE - neckHN);
+        };
+
+        // 1) Outer Neck Maple/Binding Chassis Shell (with curved 20th-fret heel lip!)
+        juce::Path outerNeck;
+        outerNeck.startNewSubPath(bp(uNut - 0.012f, -(neckHN + bindV)));
+        outerNeck.lineTo(         bp(uNeckEd - 0.008f, -(neckHE + bindV)));
+        outerNeck.quadraticTo(    bp(uNeckEd + 0.010f, -(neckHE + bindV)), bp(uNeckEd + 0.010f, -(neckHE - 0.020f)));
+        outerNeck.lineTo(         bp(uNeckEd + 0.010f,  (neckHE - 0.020f)));
+        outerNeck.quadraticTo(    bp(uNeckEd + 0.010f,  (neckHE + bindV)), bp(uNeckEd - 0.008f,  (neckHE + bindV)));
+        outerNeck.lineTo(         bp(uNut - 0.012f,  (neckHN + bindV)));
+        outerNeck.closeSubPath();
+
+        // Subtle glowing phosphor body-resonance halo behind fingerboard!
+        const float bodyPulse = juce::jlimit(0.0f, 1.0f, smBodyEnergy * (0.45f + 0.55f * woodKnob));
+        g.setColour(phMain.withAlpha(0.16f + bodyPulse * 0.18f));
+        g.strokePath(outerNeck, juce::PathStrokeType(4.5f));
+        g.setColour(phDim.withAlpha(0.52f + bodyPulse * 0.16f));
+        g.fillPath(outerNeck);
+        g.setColour(phBright.withAlpha(0.84f));
+        g.strokePath(outerNeck, juce::PathStrokeType(1.35f));
+
+        // 2) Inner Rosewood Fingerboard Surface + Subtle Phosphor Wood-Grain Lines!
+        juce::Path innerBoard;
+        innerBoard.startNewSubPath(bp(uNut,    -neckHN));
+        innerBoard.lineTo(         bp(uNeckEd, -neckHE));
+        innerBoard.lineTo(         bp(uNeckEd,  neckHE));
+        innerBoard.lineTo(         bp(uNut,     neckHN));
+        innerBoard.closeSubPath();
+        {
+            juce::ColourGradient fbG(crtBg0.brighter(0.16f), bp(0.40f, -0.26f),
+                                     crtBg1.brighter(0.06f), bp(0.40f,  0.28f), false);
+            g.setGradientFill(fbG);
+            g.fillPath(innerBoard);
+
+            // Delicate horizontal rosewood grain lines clipped inside the fingerboard!
+            juce::Graphics::ScopedSaveState fbClip(g);
+            g.reduceClipRegion(innerBoard);
+            g.setColour(phDim.withAlpha(0.28f));
+            for (int gl = -6; gl <= 6; ++gl)
+            {
+                const float gv = static_cast<float>(gl) * 0.044f;
+                const auto p0 = bp(uNut,    gv * 0.85f);
+                const auto p1 = bp(uNeckEd, gv * 1.04f);
+                g.drawLine(p0.x, p0.y, p1.x, p1.y, 0.7f);
+            }
+        }
+        g.setColour(phMid.withAlpha(0.88f));
+        g.strokePath(innerBoard, juce::PathStrokeType(1.05f));
+
+        // 3) Iconic 1977 Fender Jazz Bass Pearloid Block Inlays (Frets 3, 5, 7, 9, 12, 15, 17, 19) + Side Dots!
+        static constexpr int kBlockFrets[8] = { 3, 5, 7, 9, 12, 15, 17, 19 };
+        for (int bf : kBlockFrets)
+        {
+            const float uL = getFretU(bf - 1);
+            const float uR = getFretU(bf);
+            const float uSpan = uR - uL;
+            const float uInL = uL + uSpan * 0.22f;
+            const float uInR = uR - uSpan * 0.22f;
+            const float uMid = 0.5f * (uL + uR);
+            const float hvL  = getNeckHalfV(uInL) * (bf == 12 ? 0.56f : 0.44f);
+            const float hvR  = getNeckHalfV(uInR) * (bf == 12 ? 0.56f : 0.44f);
+
+            juce::Path block;
+            block.startNewSubPath(bp(uInL, -hvL));
+            block.lineTo(         bp(uInR, -hvR));
+            block.lineTo(         bp(uInR,  hvR));
+            block.lineTo(         bp(uInL,  hvL));
+            block.closeSubPath();
+
+            const bool isPlayedBlock = (bf == activeFrt);
+            g.setColour(isPlayedBlock ? phMain.withAlpha(0.26f) : phDim.withAlpha(0.42f));
+            g.fillPath(block);
+            g.setColour(isPlayedBlock ? phBright.withAlpha(0.88f) : phMid.withAlpha(0.55f));
+            g.strokePath(block, juce::PathStrokeType(0.95f));
+
+            // Double inner split accent line on the 12th-fret octave block!
+            if (bf == 12)
+            {
+                const auto c0 = bp(uInL + 0.004f, 0.0f);
+                const auto c1 = bp(uInR - 0.004f, 0.0f);
+                g.setColour(phMid.withAlpha(0.65f));
+                g.drawLine(c0.x, c0.y, c1.x, c1.y, 0.85f);
+            }
+
+            // Tiny precision side-dot marker embedded in the top maple binding strip!
+            const float topBindV = -(getNeckHalfV(uMid) + bindV * 0.50f);
+            if (bf == 12)
+            {
+                const auto sd1 = bp(uMid - 0.0045f, topBindV);
+                const auto sd2 = bp(uMid + 0.0045f, topBindV);
+                g.setColour(phBright.withAlpha(0.85f));
+                g.fillEllipse(sd1.x - 1.4f, sd1.y - 1.4f, 2.8f, 2.8f);
+                g.fillEllipse(sd2.x - 1.4f, sd2.y - 1.4f, 2.8f, 2.8f);
+            }
+            else
+            {
+                const auto sd = bp(uMid, topBindV);
+                g.setColour(phBright.withAlpha(0.75f));
+                g.fillEllipse(sd.x - 1.4f, sd.y - 1.4f, 2.8f, 2.8f);
+            }
+        }
+
+        // 4) 20 Precision Nickel-Silver Metallic Crowned Fret Wires + Top Fret Ruler Numbers!
+        for (int f = 1; f <= 20; ++f)
+        {
+            const float uf = getFretU(f);
+            const float hv = getNeckHalfV(uf);
+            const bool isPlayedFret = (f == activeFrt && activeFrt > 0);
+            const bool isSlapFret   = (f >= 19);
+
+            const auto fTop = bp(uf, -hv + 0.004f);
+            const auto fBot = bp(uf,  hv - 0.004f);
+
+            // Subtle recessed fret-slot shadow (right side of wire)
+            g.setColour(crtBg1.withAlpha(0.85f));
+            g.drawLine(fTop.x + 1.2f, fTop.y, fBot.x + 1.2f, fBot.y, 1.3f);
+
+            // Metallic nickel-silver fret crown highlight!
+            const juce::Colour fCol = (isSlapFret && smFretFlash > 0.05f)
+                ? phBright.interpolatedWith(phHot, juce::jlimit(0.0f, 1.0f, smFretFlash * 1.4f))
+                : (isPlayedFret ? phHot : phMain.withAlpha(0.76f));
+            const float fThick = (isSlapFret && smFretFlash > 0.05f) ? 2.5f : (isPlayedFret ? 2.2f : 1.35f);
+            g.setColour(fCol);
+            g.drawLine(fTop.x, fTop.y, fBot.x, fBot.y, fThick);
+
+            // Tiny bright crown glint along the center of every fret wire
+            if (!isPlayedFret)
+            {
+                g.setColour(phBright.withAlpha(0.45f));
+                g.drawLine(fTop.x - 0.4f, fTop.y + 3.0f, fBot.x - 0.4f, fBot.y - 3.0f, 0.65f);
+            }
+
+            // Top 1980s Digital Fret Number Ruler (0, 3, 5, 7, 9, 12, 15, 17, 20 + live active fret!)
+            const bool showNum = (f == 3 || f == 5 || f == 7 || f == 9 || f == 12 || f == 15 || f == 17 || f == 20 || f == activeFrt);
+            if (showNum)
+            {
+                const float uMid = 0.5f * (getFretU(f - 1) + uf);
+                const auto lblPt = bp(uMid, -(getNeckHalfV(uMid) + bindV + 0.055f));
+                g.setColour(isPlayedFret ? phHot : phMid.withAlpha(0.82f));
+                g.setFont(juce::FontOptions(isPlayedFret ? 8.2f : 7.0f, juce::Font::bold));
+                g.drawText(juce::String(f), juce::Rectangle<float>(lblPt.x - 10.0f, lblPt.y - 6.0f, 20.0f, 12.0f),
+                           juce::Justification::centred, false);
+            }
+        }
+
+        // 5) Detailed Slotted Bone Nut (u = uNut) + Left-Edge "0" Marker
+        {
+            const auto nTL = bp(uNut - 0.008f, -(neckHN + 0.004f));
+            const auto nBR = bp(uNut + 0.003f,  (neckHN + 0.004f));
+            juce::Rectangle<float> nutR(nTL.x, nTL.y, nBR.x - nTL.x, nBR.y - nTL.y);
+            g.setColour(phBright.withAlpha(0.28f));
+            g.fillRoundedRectangle(nutR, 1.5f);
+            g.setColour(activeFrt == 0 ? phHot : phBright.withAlpha(0.92f));
+            g.drawRoundedRectangle(nutR, 1.5f, 1.4f);
+
+            const auto zeroPt = bp(uNut - 0.002f, -(neckHN + bindV + 0.055f));
+            g.setColour(activeFrt == 0 ? phHot : phMid.withAlpha(0.82f));
+            g.setFont(juce::FontOptions(activeFrt == 0 ? 8.2f : 7.0f, juce::Font::bold));
+            g.drawText("0", juce::Rectangle<float>(zeroPt.x - 8.0f, zeroPt.y - 6.0f, 16.0f, 12.0f),
+                       juce::Justification::centred, false);
+        }
+
+        // =====================================================================
+        // 3B. RIGHT-SIDE CUTAWAY DUAL ALNICO V PICKUP BAY & 4-SADDLE BRIDGE
+        //     (No clumsy body polygon — pure sleek studio hardware bay!)
+        // =====================================================================
+        {
+            const auto bayTL = bp(uNeckEd + 0.012f, -(neckHE + 0.065f));
+            const auto bayBR = bp(0.986f,            (neckHE + 0.065f));
+            juce::Rectangle<float> bayR(bayTL.x, bayTL.y, bayBR.x - bayTL.x, bayBR.y - bayTL.y);
+            g.setColour(phFaint.withAlpha(0.60f + bodyPulse * 0.22f));
+            g.fillRoundedRectangle(bayR, 6.0f);
+            g.setColour(phDim.withAlpha(0.88f));
+            g.drawRoundedRectangle(bayR, 6.0f, 1.0f);
+        }
+
+        // String vertical coordinates: st=0 is E (bottom!), st=1 is A, st=2 is D, st=3 is G (top!)
+        auto getStrV = [&](int st, float u) -> float
+        {
+            // st=3 (G) -> top negative v; st=0 (E) -> bottom positive v!
+            const float normPos = 1.5f - static_cast<float>(st); // +1.5 (E bottom), +0.5 (A), -0.5 (D), -1.5 (G top)
+            const float vNut = normPos * 0.125f; // Span -0.1875 .. +0.1875 at nut
+            const float vBrg = normPos * 0.162f; // Span -0.2430 .. +0.2430 at bridge
+            const float t = juce::jlimit(0.0f, 1.0f, (u - uNut) / std::max(0.001f, uBridge - uNut));
+            return vNut + t * (vBrg - vNut);
+        };
+
+        // Detailed Dual Alnico V Single-Coil Pickups (Mounting Ears + Screws + 8 Paired Polepieces + Live Flux!)
+        auto drawMacroPickup = [&](float uC, float activeWeight, const char* tag)
+        {
+            const float halfU = 0.019f;
+            const float halfV = 0.315f;
+            const auto tl = bp(uC - halfU, -halfV);
+            const auto br = bp(uC + halfU,  halfV);
+            juce::Rectangle<float> pr(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+            const juce::Colour pCol = phDim.interpolatedWith(phBright, 0.28f + 0.72f * activeWeight);
+
+            // Live Magnetic Flux Field Glow behind active pickup!
+            if (activeWeight > 0.16f)
+            {
+                g.setColour(phMain.withAlpha((0.08f + smBodyEnergy * 0.24f) * activeWeight));
+                g.fillRoundedRectangle(pr.expanded(5.0f, 4.0f), 7.0f);
+            }
+
+            // Top & Bottom Mounting Ears + Height Adjustment Screws
+            for (float sgn : { -1.0f, 1.0f })
+            {
+                const auto earC = bp(uC, sgn * (halfV + 0.025f));
+                g.setColour(crtBg0);
+                g.fillEllipse(earC.x - 4.5f, earC.y - 3.6f, 9.0f, 7.2f);
+                g.setColour(pCol.withAlpha(0.75f));
+                g.drawEllipse(earC.x - 4.5f, earC.y - 3.6f, 9.0f, 7.2f, 0.95f);
+                g.drawLine(earC.x - 1.8f, earC.y, earC.x + 1.8f, earC.y, 0.8f);
+                g.drawLine(earC.x, earC.y - 1.8f, earC.x, earC.y + 1.8f, 0.8f);
+            }
+
+            // Pickup Bobbin Housing
+            g.setColour(crtBg0);
+            g.fillRoundedRectangle(pr, 4.5f);
+            g.setColour(pCol);
+            g.drawRoundedRectangle(pr, 4.5f, 1.35f);
+            g.setColour(pCol.withAlpha(0.32f));
+            g.drawRoundedRectangle(pr.reduced(2.2f), 3.0f, 0.75f);
+
+            // 8 Paired Alnico V Polepieces (2 bevelled magnets straddling each of the 4 strings!)
+            for (int st = 0; st < 4; ++st)
+            {
+                const float sv = getStrV(st, uC);
+                for (float dv : { -0.024f, 0.024f })
+                {
+                    const auto pp = bp(uC, sv + dv);
+                    g.setColour(pCol.withAlpha(0.35f + 0.40f * activeWeight));
+                    g.fillEllipse(pp.x - 2.4f, pp.y - 2.4f, 4.8f, 4.8f);
+                    g.setColour(pCol.withAlpha(0.85f));
+                    g.drawEllipse(pp.x - 2.4f, pp.y - 2.4f, 4.8f, 4.8f, 0.9f);
+                }
+            }
+
+            // Crisp CAD Tag above Pickup ("NECK" / "BRDG")
+            g.setColour(pCol.withAlpha(0.90f));
+            g.setFont(juce::FontOptions(6.9f, juce::Font::bold));
+            g.drawText(tag, juce::Rectangle<float>(pr.getCentreX() - 20.0f, pr.getY() - 18.0f, 40.0f, 10.0f),
+                       juce::Justification::centred, false);
+        };
+        drawMacroPickup(uNeckPk, 1.0f - pkBlend, "NECK");
+        drawMacroPickup(uBrdgPk, pkBlend,        "BRDG");
+
+        // 4-Saddle Staggered Chrome Bridge Termination Bar (Right Edge!)
+        {
+            const auto bTL = bp(uBridge - 0.010f, -0.315f);
+            const auto bBR = bp(uBridge + 0.012f,  0.315f);
+            juce::Rectangle<float> br(bTL.x, bTL.y, bBR.x - bTL.x, bBR.y - bTL.y);
+            g.setColour(phDim.withAlpha(0.55f));
+            g.fillRoundedRectangle(br, 3.0f);
+            g.setColour(phBright.withAlpha(0.88f));
+            g.drawRoundedRectangle(br, 3.0f, 1.25f);
+            static constexpr float kStagU[4] = { 0.002f, -0.001f, -0.003f, 0.001f };
+            for (int st = 0; st < 4; ++st)
+            {
+                const float sv = getStrV(st, uBridge);
+                const auto s0 = bp(uBridge + kStagU[st], sv - 0.042f);
+                const auto s1 = bp(uBridge + kStagU[st], sv + 0.042f);
+                g.setColour(phHot.withAlpha(0.88f));
+                g.drawLine(s0.x, s0.y, s1.x, s1.y, 2.6f);
+            }
+        }
+
+        // Interactive Strike / Pluck Zone Reticle (tracks STRIKE knob live across neck-end..bridge!)
+        {
+            const float uStrike = juce::jlimit(0.735f, 0.955f, 0.745f + ((0.48f - strikePos) / 0.38f) * 0.205f);
+            const auto stTop = bp(uStrike, -0.365f);
+            const auto stBot = bp(uStrike,  0.365f);
+            g.setColour(phBright.withAlpha(0.32f + smFretFlash * 0.35f));
+            for (float y = stTop.y; y < stBot.y; y += 6.0f)
+                g.drawVerticalLine(static_cast<int>(stTop.x), y, std::min(stBot.y, y + 3.0f));
+            juce::Path triTop, triBot;
+            triTop.addTriangle(stTop.x, stTop.y + 4.5f, stTop.x - 3.6f, stTop.y - 1.5f, stTop.x + 3.6f, stTop.y - 1.5f);
+            triBot.addTriangle(stBot.x, stBot.y - 4.5f, stBot.x - 3.6f, stBot.y + 1.5f, stBot.x + 3.6f, stBot.y + 1.5f);
+            g.setColour(phBright.withAlpha(0.86f));
+            g.fillPath(triTop);
+            g.fillPath(triBot);
+        }
+
+        // =====================================================================
+        // 3C. 4 GAUGE-GRADUATED ROUNDWOUND STEEL STRINGS (E-A-D-G) + MULTI-STRING LIVE WAVE!
+        // =====================================================================
+        const float uActiveFret = getFretU(activeFrt);
+        static constexpr float kGaugeW[4]       = { 2.55f, 2.05f, 1.60f, 1.20f }; // Thick E (bottom) -> Thin G (top)
+        static constexpr const char* kStrTag[4] = { "E1", "A1", "D2", "G2" };
+
+        for (int st = 0; st < 4; ++st)
+        {
+            const int   polyFrt = engine.getSlapStringFret(st);
+            const float polyAmp = engine.getSlapStringAmp(st);
+            const bool  isHero  = (st == activeStr);
+            const bool  isPolyChordStr = (!isHero && polyFrt >= 0 && polyAmp > 0.025f);
+            const bool  isLit   = isHero || isPolyChordStr;
+
+            // Left-Margin Illuminated String Gauge Badge ("G2", "D2", "A1", "E1")
+            {
+                const auto badgeC = bp(0.036f, getStrV(st, uNut));
+                juce::Rectangle<float> br(badgeC.x - 12.0f, badgeC.y - 7.5f, 24.0f, 15.0f);
+                g.setColour(isLit ? phMain.withAlpha(isHero ? 0.28f : 0.18f) : crtBg1.withAlpha(0.85f));
+                g.fillRoundedRectangle(br, 3.0f);
+                g.setColour(isHero ? phHot : (isPolyChordStr ? phBright : phDim.withAlpha(0.90f)));
+                g.drawRoundedRectangle(br, 3.0f, isLit ? 1.25f : 0.85f);
+                g.setColour(isHero ? phHot : (isPolyChordStr ? phBright : phMid.withAlpha(0.85f)));
+                g.setFont(juce::FontOptions(7.8f, juce::Font::bold));
+                g.drawText(kStrTag[st], br, juce::Justification::centred, false);
+                // Short lead wire from badge into nut groove
+                g.setColour(isLit ? phBright.withAlpha(0.80f) : phDim.withAlpha(0.80f));
+                g.drawLine(br.getRight() + 1.0f, badgeC.y, bp(uNut - 0.008f, getStrV(st, uNut)).x, badgeC.y, kGaugeW[st] * 0.72f);
+            }
+
+            if (isPolyChordStr)
+            {
+                // Polyphonic Chord Companion String: lights up its exact fret ring & vibrates live in harmony!
+                const float uPolyFrt = getFretU(polyFrt);
+                if (polyFrt > 0)
+                {
+                    const auto pNut = bp(uNut, getStrV(st, uNut));
+                    const auto pFrt = bp(uPolyFrt, getStrV(st, uPolyFrt));
+                    g.setColour(phMid.withAlpha(0.82f));
+                    g.drawLine(pNut.x, pNut.y, pFrt.x, pFrt.y, kGaugeW[st]);
+                }
+                juce::Path chordP;
+                for (int n = 0; n < 24; ++n)
+                {
+                    const float uNorm = static_cast<float>(n) / 23.0f;
+                    const float u = uPolyFrt + uNorm * (uBridge - uPolyFrt);
+                    const float vBase = getStrV(st, u);
+                    const float wave = std::sin(3.14159265f * uNorm) * std::sin(idleBreath * 4.2f + static_cast<float>(st) * 1.7f + uNorm * 3.14f);
+                    const auto pt = bp(u, vBase + wave * 0.052f * polyAmp);
+                    if (n == 0) chordP.startNewSubPath(pt); else chordP.lineTo(pt);
+                }
+                g.setColour(phMain.withAlpha(0.28f));
+                g.strokePath(chordP, juce::PathStrokeType(kGaugeW[st] + 3.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                g.setColour(phBright.withAlpha(0.88f));
+                g.strokePath(chordP, juce::PathStrokeType(kGaugeW[st] + 0.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+                const float uPress = (polyFrt > 0) ? (0.35f * getFretU(polyFrt - 1) + 0.65f * uPolyFrt) : uNut;
+                const auto fp = bp(uPress, getStrV(st, uPress));
+                g.setColour(phBright.withAlpha(0.85f));
+                g.drawEllipse(fp.x - 5.0f, fp.y - 5.0f, 10.0f, 10.0f, 1.3f);
+                g.fillEllipse(fp.x - 2.0f, fp.y - 2.0f, 4.0f, 4.0f);
+                continue;
+            }
+
+            if (!isHero)
+            {
+                // Resting inactive string with subtle wound-steel texture & sympathetic body shimmer!
+                const auto pStart = bp(uNut,    getStrV(st, uNut));
+                const auto pEnd   = bp(uBridge, getStrV(st, uBridge));
+                g.setColour(phDim.withAlpha(0.85f));
+                g.drawLine(pStart.x, pStart.y + 1.1f, pEnd.x, pEnd.y + 1.1f, kGaugeW[st] * 0.70f);
+                g.setColour(phMid.withAlpha(0.76f));
+                g.drawLine(pStart.x, pStart.y, pEnd.x, pEnd.y, kGaugeW[st]);
+                // Subtle fine roundwound wire ribbing ticks on thick E/A/D strings!
+                if (st <= 2)
+                {
+                    g.setColour(phBright.withAlpha(0.24f));
+                    const float dx = pEnd.x - pStart.x;
+                    const float dy = pEnd.y - pStart.y;
+                    const int nRibs = static_cast<int>(dx / 5.5f);
+                    for (int r = 1; r < nRibs; ++r)
+                    {
+                        const float t = static_cast<float>(r) / static_cast<float>(nRibs);
+                        const float rx = pStart.x + t * dx;
+                        const float ry = pStart.y + t * dy;
+                        g.drawLine(rx, ry - kGaugeW[st] * 0.42f, rx + 0.8f, ry + kGaugeW[st] * 0.42f, 0.65f);
+                    }
+                }
+                continue;
+            }
+
+            // Hero Active String:
+            // (a) Taut damped segment behind fretted finger (Nut -> Active Fret)
+            if (activeFrt > 0)
+            {
+                const auto pNut = bp(uNut, getStrV(st, uNut));
+                const auto pFrt = bp(uActiveFret, getStrV(st, uActiveFret));
+                g.setColour(phMid.withAlpha(0.85f));
+                g.drawLine(pNut.x, pNut.y, pFrt.x, pFrt.y, kGaugeW[st]);
+            }
+
+            // (b) Live vibrating segment (Active Fret -> Bridge) driven by all 32 DSP modal nodes!
+            juce::Path ghostP, liveP;
+            for (int n = 0; n < 32; ++n)
+            {
+                const float uNorm = static_cast<float>(n) / 31.0f;
+                const float u     = uActiveFret + uNorm * (uBridge - uActiveFret);
+                const float vBase = getStrV(st, u);
+                const float endWin = std::sin(3.14159265f * uNorm);
+                const float ampScale = 0.095f * (0.35f + 0.65f * endWin);
+                const float dyLive  = smMesh[static_cast<size_t>(n)]    * ampScale;
+                const float dyGhost = ghostMesh[static_cast<size_t>(n)] * ampScale;
+                const auto pL = bp(u, vBase + dyLive);
+                const auto pG = bp(u, vBase + dyGhost);
+                if (n == 0) { liveP.startNewSubPath(pL); ghostP.startNewSubPath(pG); }
+                else        { liveP.lineTo(pL);          ghostP.lineTo(pG); }
+
+                // Subtle 1980s Tektronix standing-wave vertical envelope comb ticks!
+                if ((n % 2 == 0) && std::abs(dyLive) > 0.006f)
+                {
+                    const auto pZero = bp(u, vBase);
+                    g.setColour(phMain.withAlpha(0.28f));
+                    g.drawLine(pZero.x, pZero.y, pL.x, pL.y, 0.85f);
+                }
+            }
+
+            // CRT Afterglow Persistence Ghost Trace + 3-Pass Glowing Phosphor String Core
+            g.setColour(phMain.withAlpha(0.24f));
+            g.strokePath(ghostP, juce::PathStrokeType(kGaugeW[st] + 3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(phMain.withAlpha(0.36f));
+            g.strokePath(liveP, juce::PathStrokeType(kGaugeW[st] + 5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(phBright.withAlpha(0.90f));
+            g.strokePath(liveP, juce::PathStrokeType(kGaugeW[st] + 0.9f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour(phHot.withAlpha(0.96f));
+            g.strokePath(liveP, juce::PathStrokeType(std::max(1.1f, kGaugeW[st] * 0.56f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            // Glowing Fretting Finger Marker Ring (centered in fret space or right on Nut for OPEN!)
+            const float uPress = (activeFrt > 0) ? (0.35f * getFretU(activeFrt - 1) + 0.65f * uActiveFret) : uNut;
+            const auto fretPt = bp(uPress, getStrV(st, uPress));
+            g.setColour(phMain.withAlpha(0.35f));
+            g.fillEllipse(fretPt.x - 8.5f, fretPt.y - 8.5f, 17.0f, 17.0f);
+            g.setColour(phBright.withAlpha(0.90f));
+            g.drawEllipse(fretPt.x - 6.0f, fretPt.y - 6.0f, 12.0f, 12.0f, 1.5f);
+            g.setColour(phHot);
+            g.fillEllipse(fretPt.x - 2.4f, fretPt.y - 2.4f, 4.8f, 4.8f);
+
+            // Real-Time Concentric Fret-Impact Shockwave & Vector Crosshairs at 20th Fret on Slap/Pop!
+            if (smFretFlash > 0.04f)
+            {
+                const float fl = juce::jlimit(0.0f, 1.0f, smFretFlash);
+                const auto hitPt = bp(uNeckEd - 0.008f, getStrV(st, uNeckEd - 0.008f));
+                const float r1 = 7.0f + fl * 18.0f;
+                const float r2 = 13.0f + fl * 28.0f;
+                g.setColour(phBright.withAlpha(fl * 0.36f));
+                g.drawEllipse(hitPt.x - r2, hitPt.y - r2, r2 * 2.0f, r2 * 2.0f, 1.4f);
+                g.setColour(phHot.withAlpha(fl * 0.90f));
+                g.drawEllipse(hitPt.x - r1, hitPt.y - r1, r1 * 2.0f, r1 * 2.0f, 1.5f);
+                g.drawLine(hitPt.x - r1 * 1.15f, hitPt.y, hitPt.x + r1 * 1.15f, hitPt.y, 1.0f);
+                g.drawLine(hitPt.x, hitPt.y - r1 * 1.15f, hitPt.x, hitPt.y + r1 * 1.15f, 1.0f);
+            }
+        }
+
+        // =====================================================================
+        // 4. 1980s DIGITAL SYNTH CRT TELEMETRY HUD (TOP BAR + BOTTOM SCOPE & METERS)
+        // =====================================================================
+        const int modeIdx  = juce::jlimit(0, 4, static_cast<int>(std::round(getParamRaw(ParamID::oscAWt))));
+        const int liveArt  = engine.getSlapLastArtic();
+        const char* modeLbl = (modeIdx == 1 && liveArt >= 0 && liveArt <= 4)
+            ? getSlapArticulationName(liveArt) : getSlapArticulationName(modeIdx);
+        const float f0Hz = 440.0f * std::pow(2.0f, (effMidi - 69.0f) / 12.0f);
+        static constexpr const char* kNoteNames[12] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
+        static constexpr const char* kStrNames[4]   = { "E","A","D","G" };
+        const int noteIdx = ((effMidiI % 12) + 12) % 12;
+        const int noteOct = (effMidiI / 12) - 1;
+        const juce::String noteStr = juce::String(kNoteNames[noteIdx]) + juce::String(noteOct);
+        const juce::String fretStr = (activeFrt == 0) ? "OPEN" : ("F" + (activeFrt < 10 ? juce::String("0") : juce::String()) + juce::String(activeFrt));
+
+        auto topHud = scr.withHeight(22.0f).reduced(10.0f, 3.0f);
+        g.setColour(phBright);
+        g.setFont(juce::FontOptions(8.8f, juce::Font::bold));
+        g.drawText("LL-4 MACRO FRETBOARD", topHud.withWidth(145.0f), juce::Justification::centredLeft, false);
+        g.setColour(phHot.withAlpha(0.92f));
+        g.drawText(noteStr + " " + juce::String(f0Hz, 1) + "Hz  |  " + juce::String(kStrNames[activeStr])
+                   + "-STR " + fretStr + "  |  " + juce::String(modeLbl),
+                   topHud.withTrimmedLeft(132.0f), juce::Justification::centredRight, false);
+        g.setColour(phMid.withAlpha(0.65f));
+        g.drawHorizontalLine(static_cast<int>(gridTop - 1.0f), scr.getX() + 8.0f, scr.getRight() - 8.0f);
+
+        // Bottom HUD Strip: Left Mini Oscilloscope + Right 3 Segmented Phosphor Bars
+        auto botHud = scr.withTop(gridBot + 2.0f).reduced(10.0f, 4.0f);
+        g.setColour(phMid.withAlpha(0.65f));
+        g.drawHorizontalLine(static_cast<int>(gridBot), scr.getX() + 8.0f, scr.getRight() - 8.0f);
+
+        auto scopeBox = botHud.withWidth(botHud.getWidth() * 0.34f);
+        g.setColour(crtBg1);
+        g.fillRoundedRectangle(scopeBox, 3.0f);
+        g.setColour(phDim.withAlpha(0.90f));
+        g.drawRoundedRectangle(scopeBox, 3.0f, 0.9f);
+        g.drawHorizontalLine(static_cast<int>(scopeBox.getCentreY()), scopeBox.getX() + 3.0f, scopeBox.getRight() - 3.0f);
+        {
+            juce::Path scP;
+            for (int n = 0; n < 32; ++n)
+            {
+                const float x = scopeBox.getX() + 4.0f + (scopeBox.getWidth() - 8.0f) * (static_cast<float>(n) / 31.0f);
+                const float y = scopeBox.getCentreY() - juce::jlimit(-1.0f, 1.0f, smMesh[static_cast<size_t>(n)] * 1.15f)
+                                                        * (scopeBox.getHeight() * 0.40f);
+                if (n == 0) scP.startNewSubPath(x, y); else scP.lineTo(x, y);
+            }
+            g.setColour(phBright.withAlpha(0.92f));
+            g.strokePath(scP, juce::PathStrokeType(1.25f));
+        }
+
+        auto metersArea = botHud.withTrimmedLeft(scopeBox.getWidth() + 10.0f);
+        auto drawSegBar = [&](juce::Rectangle<float> r, const char* lbl, float val01)
+        {
+            g.setColour(phMain.withAlpha(0.88f));
+            g.setFont(juce::FontOptions(7.5f, juce::Font::bold));
+            g.drawText(lbl, r.withHeight(11.0f), juce::Justification::centredLeft, false);
+            auto bar = r.withTop(r.getY() + 14.0f).withHeight(11.0f);
+            const int nSeg = 10;
+            const float sw = (bar.getWidth() - static_cast<float>(nSeg - 1) * 1.5f) / static_cast<float>(nSeg);
+            const int litN = static_cast<int>(std::round(juce::jlimit(0.0f, 1.0f, val01) * static_cast<float>(nSeg)));
+            for (int k = 0; k < nSeg; ++k)
+            {
+                const float sx = bar.getX() + static_cast<float>(k) * (sw + 1.5f);
+                g.setColour(k < litN ? (k >= 8 ? phHot : phBright) : phDim.withAlpha(0.60f));
+                g.fillRect(sx, bar.getY(), sw, bar.getHeight());
+            }
+        };
+        const float colW = (metersArea.getWidth() - 14.0f) / 3.0f;
+        drawSegBar(metersArea.withWidth(colW),                                                  "FRET CLACK", std::max(smFretFlash, fretKnob * 0.25f));
+        drawSegBar(metersArea.withX(metersArea.getX() + colW + 7.0f).withWidth(colW),           "BODY WOOD",  std::max(smBodyEnergy, woodKnob * 0.22f));
+        drawSegBar(metersArea.withX(metersArea.getX() + (colW + 7.0f) * 2.0f).withWidth(colW),  "PICKUP N/B", pkBlend);
+
+        // 5. Authentic 1980s CRT Horizontal Phosphor Scanlines + Curved Glass Glare
+        g.setColour(juce::Colours::black.withAlpha(0.22f));
+        for (int y = static_cast<int>(scr.getY()); y < static_cast<int>(scr.getBottom()); y += 3)
+            g.drawHorizontalLine(y, scr.getX(), scr.getRight());
+
+        juce::ColourGradient glassGlare(juce::Colours::white.withAlpha(0.075f), scr.getTopLeft(),
+                                        juce::Colours::transparentWhite, juce::Point<float>(scr.getCentreX(), scr.getY() + scr.getHeight() * 0.34f), false);
+        g.setGradientFill(glassGlare);
+        g.fillRoundedRectangle(scr.withHeight(scr.getHeight() * 0.32f).reduced(2.0f), 12.0f);
+    }
+
+    // Inner recessed glass rim highlight
+    g.setColour(phMain.withAlpha(0.34f));
+    g.drawRoundedRectangle(scr, 14.0f, 1.2f);
 }
 
 } // namespace larus

@@ -76,6 +76,9 @@ public:
 
         // AI Arp Pattern Generator
         aiArpEdit.setTextToShowWhenEmpty("Describe an AI arpeggio / sequence (e.g. 'Kavinsky dark 16th bassline' - any language)...", LarusColors::textDim);
+        aiArpEdit.setFont(juce::FontOptions(14.5f));
+        aiArpEdit.setJustification(juce::Justification::centredLeft);
+        aiArpEdit.setIndents(7, 0);
         aiArpEdit.onReturnKey = [this]()
         {
             if (onAiArp && aiArpEdit.getText().trim().isNotEmpty())

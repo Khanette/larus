@@ -163,11 +163,11 @@ bool runInstallation(const InstallConfig& cfg,
         {
             if (onProgress) onProgress(0.95f, "Creating Start Menu & Desktop shortcuts...");
             auto desk = juce::File::getSpecialLocation(juce::File::userDesktopDirectory).getChildFile("Larus.lnk");
-            createWindowsShortcut(exe, desk, "Larus 35-Synth AI Studio Suite");
+            createWindowsShortcut(exe, desk, "Larus 40-Synth AI Studio Suite");
 
             auto startMenu = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
                                  .getChildFile("Microsoft/Windows/Start Menu/Programs/Larus/Larus.lnk");
-            createWindowsShortcut(exe, startMenu, "Larus 35-Synth AI Studio Suite");
+            createWindowsShortcut(exe, startMenu, "Larus 40-Synth AI Studio Suite");
         }
     }
 
@@ -286,7 +286,7 @@ public:
         g.drawText("LARUS  v1.4.0", 62, 13, 280, 28, juce::Justification::centredLeft);
         g.setColour(juce::Colour(0xFF38BDF8));
         g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-        g.drawText("39-SYNTH AI STUDIO SUITE  |  570 PRESETS  |  WINDOWS x64", 63, 42, 480, 18, juce::Justification::centredLeft);
+        g.drawText("40-SYNTH AI STUDIO SUITE  |  585 PRESETS  |  WINDOWS x64", 63, 42, 480, 18, juce::Justification::centredLeft);
 
         // Progress Bar Bezel
         if (!progRect.isEmpty())

@@ -161,7 +161,7 @@ public:
         modelListBox.setMultiLine(true);
         modelListBox.setReadOnly(true);
         modelListBox.setScrollbarsShown(true);
-        modelListBox.setFont(juce::FontOptions(11.5f));
+        modelListBox.setFont(juce::FontOptions(12.5f));
         modelListBox.setText("Enter your API key to auto-select the latest Flash-Lite model.\nAutomatically falls back to the next ranked model under heavy load.");
         addAndMakeVisible(modelListBox);
 
@@ -243,7 +243,7 @@ public:
         // --- RIGHT COLUMN: Prompt + Audio-to-Synth + 4x Variations + XY Morph Pad + Log ---
         promptEditor.setMultiLine(true);
         promptEditor.setReturnKeyStartsNewLine(false);
-        promptEditor.setFont(juce::FontOptions(13.0f));
+        promptEditor.setFont(juce::FontOptions(15.0f));
         promptEditor.setTextToShowWhenEmpty("Describe any sound you imagine (English, Turkish, or any language)...", LarusColors::textDim);
         promptEditor.onReturnKey = [this]()
         {

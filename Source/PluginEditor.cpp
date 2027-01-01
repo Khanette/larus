@@ -30,7 +30,7 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
                 modernMenu.addItem(itemId, names[i]);
             else if (i == Model_ModelV)
                 vocalMenu.addItem(itemId, names[i]);
-            else if (i == Model_Clav)
+            else if (i == Model_Clav || i == Model_Slap)
                 physicalMenu.addItem(itemId, names[i]);
             else if (i == Model_MagneOM1 || i == Model_ChromaPlane || i == Model_Cosmograph)
                 experimentalMenu.addItem(itemId, names[i]);
@@ -47,7 +47,7 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
         rootMenu->addSubMenu("Experimental Synths",      experimentalMenu);
         rootMenu->addSubMenu("Percussive Synths",        percussiveMenu);
     }
-    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 39 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental / Percussive - or let Gemini AI auto-pick!)");
+    synthModelBox.setTooltip("Larus Lab Instrument Library: Choose from 40 Studio Synthesizers (Iconic / Modern / Vocal / Physical Modeling / Experimental / Percussive - or let Gemini AI auto-pick!)");
     synthModelBox.onChange = [this]()
     {
         if (updatingSynthModelBox) return;
@@ -192,7 +192,9 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
 
     // --- Always-Visible Gemini AI Quick Bar ---
     quickPromptEdit.setTextToShowWhenEmpty("Gemini AI: Describe any sound (e.g. 'Prophet-5 warm brass', 'acoustic harp', 'analog bass' - any language)...", LarusColors::textDim);
-    quickPromptEdit.setFont(juce::FontOptions(13.0f));
+    quickPromptEdit.setFont(juce::FontOptions(15.5f));
+    quickPromptEdit.setJustification(juce::Justification::centredLeft);
+    quickPromptEdit.setIndents(7, 0);
     quickPromptEdit.onTextChange = [this]()
     {
         // Prevent QWERTY piano keys from getting latched while typing in the AI prompt bar!
@@ -244,7 +246,7 @@ LarusAudioProcessorEditor::LarusAudioProcessorEditor(LarusAudioProcessor& p)
     apiKeyBtn.onClick = [this]() { selectTab(4); };
     addAndMakeVisible(apiKeyBtn);
 
-    aiStatusLabel.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    aiStatusLabel.setFont(juce::FontOptions(13.0f, juce::Font::bold));
     aiStatusLabel.setJustificationType(juce::Justification::centredLeft);
     setAiStatus("Enter Gemini API Key -> Latest Flash-Lite auto-selected  |  Right-Click any Knob: MIDI Learn  |  Click Scope: OSC/FFT/VEC", LarusColors::textDim);
     addAndMakeVisible(aiStatusLabel);
@@ -1125,8 +1127,8 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
         g.drawImageAt(shadowLayer, 0, 4);
     }
 
-    // 2. Unified Machined Studio Master Bridge (48px Header + 44px Flush AI OLED Console + 24px Bank Rail = 124px)
-    auto bridgeArea = juce::Rectangle<float>(insetL, padTop + 1.0f, deckW, 124.0f);
+    // 2. Unified Machined Studio Master Bridge (48px Header + 58px Flush AI OLED Console + 29px Bank Rail = 143px)
+    auto bridgeArea = juce::Rectangle<float>(insetL, padTop + 1.0f, deckW, 143.0f);
     ArturiaHardwareSprites::renderPbrMetal(bgCache, bridgeArea.toNearestInt(),
                                            LarusColors::headerTop, LarusColors::headerBot, true, 0.022f, 409u);
 
@@ -1215,12 +1217,12 @@ void LarusAudioProcessorEditor::rebuildBackgroundCache()
 
     g.setFont(juce::FontOptions(8.2f, juce::Font::bold));
     g.setColour(LarusColors::cyan);
-    g.drawText(curModel == 0 ? "STUDIO LAB  32-SYNTH" : getSynthModelProfile(curModel).badgeCode,
+    g.drawText(curModel == 0 ? "STUDIO LAB  39-SYNTH" : getSynthModelProfile(curModel).badgeCode,
                titleX + 1, titleY + 25, 114, 13, juce::Justification::centredLeft);
 
     // 4. Flush Recessed Smoked-Glass AI Command Console (melatonin_blur SIMD InnerShadow -> true recessed glass depth!)
     auto aiBarRect = aiBarBounds.isEmpty()
-        ? juce::Rectangle<float>(insetL + 8.0f, padTop + 53.0f, deckW - 16.0f, 44.0f)
+        ? juce::Rectangle<float>(insetL + 8.0f, padTop + 53.0f, deckW - 16.0f, 58.0f)
         : aiBarBounds;
     juce::Path aiBarPath;
     aiBarPath.addRoundedRectangle(aiBarRect, 4.0f);
@@ -1335,35 +1337,35 @@ void LarusAudioProcessorEditor::resized()
     presetArea.removeFromRight(2);
     presetDisplayBtn.setBounds(presetArea);
 
-    // 2. Flush Recessed Smoked-Glass Gemini AI Console + 6 Micro Polish Chips (44px)
+    // 2. Flush Recessed Smoked-Glass Gemini AI Console + 6 Micro Polish Chips (58px)
     bounds.removeFromTop(4);
-    auto aiBarOuter = bounds.removeFromTop(44);
+    auto aiBarOuter = bounds.removeFromTop(58);
     aiBarBounds = aiBarOuter.reduced(8, 0).toFloat();
-    auto aiBar = aiBarOuter.reduced(13, 3);
-    auto aiTop = aiBar.removeFromTop(21);
-    aiBar.removeFromTop(2);
+    auto aiBar = aiBarOuter.reduced(12, 4);
+    auto aiTop = aiBar.removeFromTop(27);
+    aiBar.removeFromTop(3);
     auto aiBot = aiBar;
 
-    apiKeyBtn.setBounds(aiTop.removeFromRight(68));
+    apiKeyBtn.setBounds(aiTop.removeFromRight(80));
     aiTop.removeFromRight(5);
-    modelBox.setBounds(aiTop.removeFromRight(216));
+    modelBox.setBounds(aiTop.removeFromRight(256));
     aiTop.removeFromRight(5);
-    quickEvolveBtn.setBounds(aiTop.removeFromRight(72));
+    quickEvolveBtn.setBounds(aiTop.removeFromRight(84));
     aiTop.removeFromRight(5);
-    quickGenBtn.setBounds(aiTop.removeFromRight(86));
+    quickGenBtn.setBounds(aiTop.removeFromRight(100));
     aiTop.removeFromRight(6);
     quickPromptEdit.setBounds(aiTop);
 
-    auto chipRow = aiBot.removeFromRight(378);
+    auto chipRow = aiBot.removeFromRight(438);
     int cw = chipRow.getWidth() / 6;
     for (int i = 0; i < 6; ++i)
         polishChipBtns[static_cast<size_t>(i)].setBounds(chipRow.removeFromLeft(cw).reduced(2, 0));
     aiBot.removeFromRight(6);
     aiStatusLabel.setBounds(aiBot);
 
-    // 3. Flush Hardware Console Bank Selector Rail (24px)
+    // 3. Flush Hardware Console Bank Selector Rail (29px)
     bounds.removeFromTop(3);
-    auto tabBar = bounds.removeFromTop(24).reduced(8, 0);
+    auto tabBar = bounds.removeFromTop(29).reduced(8, 0);
     int tabW = tabBar.getWidth() / 5;
     for (int i = 0; i < 5; ++i)
         tabButtons[static_cast<size_t>(i)].setBounds(tabBar.removeFromLeft(tabW).reduced(2, 0));

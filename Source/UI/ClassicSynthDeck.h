@@ -283,6 +283,51 @@ private:
     int   lastLoopMode = -1;
 };
 
+// 1980s Digital Phosphor Vector CRT Monitor rendering SLAP's Real-Time Physical Bass Model!
+// Authentic Fairlight/Yamaha/Tektronix P31/Amber Vector CAD horizontal Jazz Bass schematic:
+// full headstock + tuners, 18-fret logarithmic neck with live fret press marker, curved offset body,
+// pickguard, control plate, dual single-coil pickups with live magnetic flux, 4 gauge-graduated strings
+// driven by 32 real-time DSP nodes, interactive strike-position cursor & live mini oscilloscope!
+class SlapCrt3DMonitor : public juce::Component
+{
+public:
+    SlapCrt3DMonitor(juce::AudioProcessorValueTreeState& apvtsRef, LarusSynthEngine& engineRef)
+        : apvts(apvtsRef), engine(engineRef)
+    {
+        setOpaque(true);
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        refreshFrame(true);
+    }
+
+    void refreshFrame(bool forceRepaint = false);
+    void paint(juce::Graphics& g) override;
+    void resized() override { crtShellCache = {}; }
+    void mouseDown(const juce::MouseEvent& e) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+    void mouseDoubleClick(const juce::MouseEvent&) override;
+
+private:
+    void rebuildCrtShellCache();
+    float getParamRaw(const juce::String& id) const;
+    void setParamRaw(const juce::String& id, float rawVal);
+    void applyStrikeFromMouseX(float mouseX);
+
+    juce::AudioProcessorValueTreeState& apvts;
+    LarusSynthEngine& engine;
+    juce::Image crtShellCache;
+    juce::Rectangle<float> phosphorToggleRect;
+    juce::Rectangle<float> activeScreenRect;
+    bool draggingStrike = false;
+
+    // Smooth visual interpolation + ghost persistence + dirty check (0% idle CPU when silent!)
+    std::array<float, 32> smMesh {};
+    std::array<float, 32> ghostMesh {};
+    float smFretFlash  = 0.0f;
+    float smBodyEnergy = 0.0f;
+    float idleBreath   = 0.0f;
+    int   lastStateKey = -1;
+};
+
 // Photorealistic 1987 Roland D-50 3D Recessed Circular XY Vector / Partial Balance Joystick!
 // Drag X = Partial 1 (PCM Attack) <-> Partial 2 (Warm Synth Pad); Drag Y = Digital 24dB TVF Cutoff/Brilliance!
 class Linear50Joystick : public juce::Component
@@ -733,6 +778,7 @@ private:
     std::unique_ptr<ExpressiveRibbonStrip> ribbonStrip;
     std::unique_ptr<ChimeraAnatomyCRT> anatomyCrt;
     std::unique_ptr<FairlightCrtMonitor> fairlightCrt;
+    std::unique_ptr<SlapCrt3DMonitor> slapCrt;
     std::unique_ptr<Linear50Joystick> linear50Joy;
     std::unique_ptr<MeridianM1Joystick> meridianM1Joy;
     std::unique_ptr<VirtuosoVL1Wheels> virtuosoVL1Wheels;
@@ -820,6 +866,7 @@ private:
     int      activeOpBoxUiTrig  = -1;
     int      lastOpBoxStateKey  = -1;
     float    lastOpBoxEnv       = -1.0f;
+    int      lastSlapStateKey   = -1;
     int   lastClavStateKey = -1;
     float lastClavStrEnv = -1.0f;
     float lastClavWahNorm = -1.0f;

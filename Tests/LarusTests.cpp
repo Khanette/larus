@@ -1,4 +1,4 @@
-﻿#include <iostream>
+#include <iostream>
 #include <cmath>
 #include <cassert>
 #ifdef _WIN32
@@ -220,7 +220,7 @@ int main()
         }
 
         // Verify all 213 factory presets across all 32 synthesizers!
-        check(proc->getNumPrograms() == 570, "Factory library contains all 570 iconic presets (38 synths x 15: 5 Bass / 5 Keys / 5 Lead)");
+        check(proc->getNumPrograms() == 585, "Factory library contains all 585 iconic presets (39 synths x 15: 5 Bass / 5 Keys / 5 Lead)");
         bool allPresetsClean = true;
         const auto& allFac = FactoryPresets::getAll();
         for (int p = 0; p < proc->getNumPrograms(); ++p)
@@ -2463,6 +2463,12 @@ int main()
                     // Evaluate in D+A In-Phase pickup mode (D+B Out-Of-Phase intentionally cancels fundamental F0!)
                     if (auto* p = proc->getAPVTS().getParameter(ParamID::oscAWt)) p->setValueNotifyingHost(p->convertTo0to1(2.0f));
                 }
+                if (m == Model_Slap)
+                {
+                    // Evaluate clean Fingerstyle (mode 0, fret clank 0) for pure F0 pitch-bend tracking!
+                    if (auto* p = proc->getAPVTS().getParameter(ParamID::oscAWt))   p->setValueNotifyingHost(0.0f);
+                    if (auto* p = proc->getAPVTS().getParameter(ParamID::fltDrive)) p->setValueNotifyingHost(0.0f);
+                }
                 if (m == Model_PutneyVCS3)
                 {
                     // Bypass built-in spring reverb tank just like fxReverbOn for clean F0 pitch-bend tracking!
@@ -4021,7 +4027,7 @@ int main()
             if (!all95Ok) std::cout << "[GATE 29e FAIL] " << preFails << "\n";
             std::cout << "[GATE 29e] All " << numPresets << " factory presets: minRMS=" << minPreRms
                       << " maxPeak=" << maxPrePk << " maxDC=" << maxPreDc << "\n";
-            check(all95Ok && numPresets == 570, "Gate 29e: All 570 factory presets pass full forensic audio audit (finite, audible, low DC, zero clips)");
+            check(all95Ok && numPresets == 585, "Gate 29e: All 585 factory presets pass full forensic audio audit (finite, audible, low DC, zero clips)");
 
             // 29f. Hardware Authenticity Feature Proof (CS-80 Ring Mod, MS-20 12dB LPF, ARP Duophonic voiceCap=2, Poly caps!)
             bool authOk = true;
@@ -4582,7 +4588,7 @@ int main()
                     "colossus_55.png", "cobalt_22.png", "phase_z1.png", "hyper_twin.png", "clav.png",
                     "titan_x8.png", "grand_m.png", "brute_12.png", "magne_om1.png", "sub_station_ii.png",
                     "putney_vcs3.png", "chroma_plane.png", "nordic_lead.png", "subharmonix.png", "velotron_d4.png",
-                    "matrix_ii.png", "cosmograph.png", "leviathan_8.png", "opbox_ii.png"
+                    "matrix_ii.png", "cosmograph.png", "leviathan_8.png", "opbox_ii.png", "slap.png"
                 };
                 juce::File docsShotsDir("d:/larus/docs/screenshots");
                 for (int m = 0; m < static_cast<int>(Model_Count); ++m)
@@ -12244,10 +12250,10 @@ int main()
                   "Hyper Twin Gate 66c: All 15 UDO Super Gemini presets, 4-Voice CPU (<6%) & Photo-Faithful 3D UI pass");
         }
 
-        // === GATE 67: 570-PRESET ICONIC 5/5/5 LIBRARY + ANALOG PATCH VAULT BROWSER UI ===
+        // === GATE 67: 585-PRESET ICONIC 5/5/5 LIBRARY + ANALOG PATCH VAULT BROWSER UI ===
         {
             const auto& all = FactoryPresets::getAll();
-            bool exact570 = (static_cast<int>(all.size()) == 570);
+            bool exact585 = (static_cast<int>(all.size()) == 585);
             bool exactPerSynth = true;
             int activeSynthsChecked = 0;
             for (int m = 0; m < static_cast<int>(Model_Count); ++m)
@@ -12278,8 +12284,8 @@ int main()
 
             std::cout << "[GATE 67a] Total=" << all.size() << " ActiveSynths=" << activeSynthsChecked
                       << " PerSynth5/5/5=" << exactPerSynth << " NoVektor7=" << noVektor7 << "\n";
-            check(exact570 && activeSynthsChecked == 38 && exactPerSynth && noVektor7,
-                  "Gate 67a: Exact 570 iconic presets (38 synths x 15: 5 Bass + 5 Keys + 5 Lead each) organized under synth names");
+            check(exact585 && activeSynthsChecked == 39 && exactPerSynth && noVektor7,
+                  "Gate 67a: Exact 585 iconic presets (39 synths x 15: 5 Bass + 5 Keys + 5 Lead each) organized under synth names");
 
             // 67b: Interactive Analog Patch Vault Browser UI (Open, Synth Filter, Bass/Keys/Lead Filter, Search, Audition & 1240x790 Snapshot!)
             auto proc = std::make_unique<LarusAudioProcessor>();
@@ -12328,8 +12334,8 @@ int main()
                         std::cout << "[GATE 67b] Vault active=" << activeSynthCount << " all=" << allCount
                                   << " bass=" << bassCount << " keys=" << keysCount << " lead=" << leadCount
                                   << " search='Superstition'=" << searchCount << " closed=" << closedOk << "\n";
-                        vaultOk = (activeSynthCount == 15) && (allCount == 570)
-                               && (bassCount == 190) && (keysCount == 190) && (leadCount == 190)
+                        vaultOk = (activeSynthCount == 15) && (allCount == 585)
+                               && (bassCount == 195) && (keysCount == 195) && (leadCount == 195)
                                && (searchCount >= 1) && snapOk && closedOk;
                     }
                 }
@@ -15279,9 +15285,14 @@ int main()
             }
 
             juce::var padDraft = juce::JSON::parse(
-                "{\"name\":\"Warm Pad\",\"synth_model\":4,\"params\":{\"synth_model\":4,\"arp_on\":1,\"flt_cutoff\":1800}}");
-            GeminiClient::enforceTextPromptGuardrails(padDraft, "warm analog juno pad");
-            const bool noArpBleed = (static_cast<int>(padDraft.getProperty("params", juce::var()).getProperty("arp_on", 1)) == 0);
+                "{\"name\":\"Binaural Wobble Bass\",\"synth_model\":21,\"params\":{\"synth_model\":21,\"arp_on\":1,\"flt_cutoff\":1200},"
+                "\"sequence\":{\"arp_mode\":5,\"steps\":[{\"active\":true,\"semi\":0,\"vel\":0.85,\"accent\":true,\"slide\":false}]}}");
+            GeminiClient::enforceTextPromptGuardrails(padDraft, "woobly bass sound made on udo super gemini");
+            juce::String padOutN, padOutD;
+            procB->applyAIPatchJson(padDraft, padOutN, padOutD, false);
+            const bool noArpBleed = (static_cast<int>(padDraft.getProperty("params", juce::var()).getProperty("arp_on", 1)) == 0)
+                                 && !padDraft.getDynamicObject()->hasProperty("sequence")
+                                 && (procB->getAPVTS().getRawParameterValue(ParamID::arpOn)->load() < 0.5f);
 
             auto audRes = GeminiClient::auditionAndCritiquePatch(aiDraft, "acid 303 squelch bass sequence");
             const bool audSeqOk = (audRes.peak > 0.04f && audRes.peak <= 0.99f);
@@ -15312,6 +15323,294 @@ int main()
                       << " | AuditionPk=" << audRes.peak << " | ArpUi=" << arpUiOk << "\n";
             check(tiedNoteOns == 1 && noArpBleed && audSeqOk && arpUiOk,
                   "Gate 81b: Same-note Slide/Tie zero-duplicate NoteOn, non-sequence arp_on guard, AI sequence audition & ARP/SEQ UI pass");
+        }
+
+        // === GATE 82: SLAP (Model_Slap = 39) — 3D REAL-TIME PHYSICAL MODELING SLAP BASS ===
+        {
+            auto proc = std::make_unique<LarusAudioProcessor>();
+            proc->prepareToPlay(48000.0, 256);
+
+            auto setSl = [&](const juce::String& pid, float raw)
+            {
+                if (auto* p = proc->getAPVTS().getParameter(pid))
+                    p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->convertTo0to1(raw)));
+            };
+            struct SlMet { float rms = 0.0f, pk = 0.0f, hf = 0.0f, fretFl = 0.0f, meshPk = 0.0f, bodyEn = 0.0f; bool fin = true; };
+            auto renderSl = [&](int midiNote, float vel = 0.90f, int blocks = 40) -> SlMet
+            {
+                proc->getEngine().reset();
+                juce::AudioBuffer<float> buf(2, 256);
+                double sumSq = 0.0, sumHf = 0.0;
+                int nCnt = 0;
+                float prev = 0.0f;
+                SlMet m;
+                for (int k = 0; k < blocks; ++k)
+                {
+                    juce::MidiBuffer midi;
+                    if (k == 0) midi.addEvent(juce::MidiMessage::noteOn(1, midiNote, vel), 0);
+                    proc->processBlock(buf, midi);
+                    m.fretFl = std::max(m.fretFl, proc->getEngine().getSlapFretFlash());
+                    m.bodyEn = std::max(m.bodyEn, proc->getEngine().getSlapBodyEnergy());
+                    for (int n = 0; n < 32; ++n)
+                        m.meshPk = std::max(m.meshPk, std::abs(proc->getEngine().getSlapMeshNode(n)));
+                    for (int i = 0; i < 256; ++i)
+                    {
+                        const float l = buf.getSample(0, i), r = buf.getSample(1, i);
+                        if (!std::isfinite(l) || !std::isfinite(r)) m.fin = false;
+                        const float mono = 0.5f * (l + r);
+                        m.pk = std::max(m.pk, std::max(std::abs(l), std::abs(r)));
+                        if (k >= 1)
+                        {
+                            sumSq += mono * mono;
+                            const float d = mono - prev;
+                            sumHf += d * d;
+                            ++nCnt;
+                        }
+                        prev = mono;
+                    }
+                }
+                m.rms = static_cast<float>(std::sqrt(sumSq / std::max(1, nCnt)));
+                m.hf  = static_cast<float>(std::sqrt(sumHf / std::max(1, nCnt))) / std::max(1e-5f, m.rms);
+                return m;
+            };
+
+            // 82a: Clean Organic Fingerstyle (ZERO noise/fuzz!) vs Thumb Slap vs Index Pop vs Pick/Mute & Live 3D Mesh Telemetry!
+            proc->selectSynthModel(Model_Slap, true);
+            setSl(ParamID::oscAWt, 0.0f); setSl(ParamID::fltDrive, 0.0f); setSl(ParamID::flt2Drive, 0.0f); // Pure clean Fingerstyle!
+            const auto fingClean = renderSl(45, 0.85f);
+            setSl(ParamID::oscAWt, 2.0f); setSl(ParamID::fltDrive, 0.80f); setSl(ParamID::oscADetune, 0.50f); // Clean Thumb Slap w/ fret bounce!
+            const auto thumbSlap = renderSl(45, 0.92f);
+            setSl(ParamID::oscAWt, 3.0f); setSl(ParamID::fltDrive, 0.85f); // Glassy Index Pop!
+            const auto indexPop  = renderSl(52, 0.96f);
+            setSl(ParamID::oscAWt, 4.0f); setSl(ParamID::envDecay(1), 0.65f); // Tight Palm-Mute / Pick!
+            const auto ghostMute = renderSl(45, 0.85f);
+
+            std::cout << "[SLAP GATE 82a] FingHF=" << fingClean.hf << " | ThumbHF=" << thumbSlap.hf
+                      << " | PopHF=" << indexPop.hf << " | FretFlash=" << thumbSlap.fretFl
+                      << " | Mesh3DPk=" << thumbSlap.meshPk << " | MuteRMS=" << ghostMute.rms << " vs ThumbRMS=" << thumbSlap.rms << "\n";
+            check(fingClean.fin && thumbSlap.fin && indexPop.fin && ghostMute.fin
+                  && fingClean.rms > 0.025f && fingClean.hf < 0.055f // Clean organic fingerstyle MUST be warm & noise-free!
+                  && thumbSlap.rms > 0.03f
+                  && thumbSlap.hf > fingClean.hf * 1.25f && indexPop.hf > fingClean.hf * 1.50f
+                  && thumbSlap.fretFl > 0.10f && thumbSlap.meshPk > 0.05f
+                  && ghostMute.rms < thumbSlap.rms * 0.92f,
+                  "Slap Gate 82a: Clean organic Fingerstyle (zero noise/fuzz), Thumb Slap, Index Pop, Pick/Mute & live 3D mesh telemetry verified");
+
+            // 82b: Dual Magnetic Pickup Finite-Aperture Spatial Comb (Neck vs Bridge), 4-Mode Wood Body & Mu-Tron Auto-Filter!
+            proc->selectSynthModel(Model_Slap, true);
+            setSl(ParamID::oscAWt, 0.0f); setSl(ParamID::oscABlend, 0.0f); // Neck pickup (warm P/J fundamental)
+            const auto pkNeck  = renderSl(45, 0.88f);
+            setSl(ParamID::oscABlend, 1.0f); // Bridge pickup (bright Jaco/StingRay bark!)
+            const auto pkBridg = renderSl(45, 0.88f);
+            setSl(ParamID::oscABlend, 0.50f); setSl(ParamID::fltOn, 1.0f); // Mu-Tron Funk Auto-Wah!
+            const auto envWah  = renderSl(45, 0.90f);
+
+            std::cout << "[SLAP GATE 82b] NeckHF=" << pkNeck.hf << " | BridgeHF=" << pkBridg.hf
+                      << " | BodyEn=" << pkNeck.bodyEn << " | EnvWahRMS=" << envWah.rms << "\n";
+            check(pkNeck.fin && pkBridg.fin && envWah.fin
+                  && pkBridg.hf > pkNeck.hf * 1.15f
+                  && pkNeck.bodyEn > 0.015f && envWah.rms > 0.025f,
+                  "Slap Gate 82b: Dual magnetic pickup spatial comb (Neck vs Bridge), 4-mode wood body & Mu-Tron auto-filter verified");
+
+            // 82c: Tuning accuracy (< 3 cents), 44.1/96/192kHz SR invariance (< 1.5 dB), 15 presets, DAW state, AI routing, CPU (< 5%) & Live 3D CRT Screenshot!
+            proc->selectSynthModel(Model_Slap, true);
+            setSl(ParamID::oscAWt, 0.0f); setSl(ParamID::oscAOct, 0.0f); setSl(ParamID::oscALevel, 0.70f);
+            setSl(ParamID::fltDrive, 0.0f); setSl(ParamID::oscADetune, 0.20f); setSl(ParamID::fltOn, 0.0f);
+            // Measure steady-state F0 on A3 (220 Hz, skipping initial 80ms pitch bloom!)
+            proc->getEngine().reset();
+            std::vector<float> pitchSig;
+            pitchSig.reserve(24000);
+            juce::AudioBuffer<float> pBuf(2, 256);
+            for (int k = 0; k < 90; ++k)
+            {
+                juce::MidiBuffer midi;
+                if (k == 0) midi.addEvent(juce::MidiMessage::noteOn(1, 57, 0.72f), 0);
+                proc->processBlock(pBuf, midi);
+                if (k >= 18) // after 96ms -> steady pitch!
+                    for (int i = 0; i < 256; ++i)
+                        pitchSig.push_back(0.5f * (pBuf.getSample(0, i) + pBuf.getSample(1, i)));
+            }
+            // Exact sub-sample autocorrelation F0 on A3 (220 Hz, lag around 218 samples @ 48 kHz!)
+            const int minLag = 175, maxLag = 275;
+            const int nSig = static_cast<int>(pitchSig.size());
+            double bestCorr = -1.0; int bestLag = 218;
+            std::vector<double> corrs(static_cast<size_t>(maxLag + 2), 0.0);
+            for (int lag = minLag; lag <= maxLag; ++lag)
+            {
+                double num = 0.0;
+                const int lim = nSig - lag;
+                for (int i = 0; i < lim; ++i)
+                    num += static_cast<double>(pitchSig[static_cast<size_t>(i)]) * static_cast<double>(pitchSig[static_cast<size_t>(i + lag)]);
+                corrs[static_cast<size_t>(lag)] = num;
+                if (num > bestCorr) { bestCorr = num; bestLag = lag; }
+            }
+            double refinedLag = static_cast<double>(bestLag);
+            if (bestLag > minLag && bestLag < maxLag)
+            {
+                const double y0 = corrs[static_cast<size_t>(bestLag - 1)];
+                const double y1 = corrs[static_cast<size_t>(bestLag)];
+                const double y2 = corrs[static_cast<size_t>(bestLag + 1)];
+                const double den = (y0 - 2.0 * y1 + y2);
+                if (std::abs(den) > 1e-12)
+                    refinedLag += 0.5 * (y0 - y2) / den;
+            }
+            const float measHz = static_cast<float>(48000.0 / std::max(1.0, refinedLag));
+            const float tuneCents = std::abs(1200.0f * std::log2(std::max(1.0f, measHz) / 220.0f));
+
+            // Sample-Rate Invariance across 44.1 / 48 / 96 / 192 kHz!
+            auto rmsAtSr = [](double sr) -> float
+            {
+                auto pSr = std::make_unique<LarusAudioProcessor>();
+                pSr->prepareToPlay(sr, 256);
+                pSr->selectSynthModel(Model_Slap, true);
+                const int totalSmp = static_cast<int>(sr * 0.40);
+                juce::AudioBuffer<float> b(2, 256);
+                double sq = 0.0; int cnt = 0;
+                for (int done = 0; done < totalSmp; done += 256)
+                {
+                    juce::MidiBuffer m;
+                    if (done == 0) m.addEvent(juce::MidiMessage::noteOn(1, 45, 0.88f), 0);
+                    pSr->processBlock(b, m);
+                    for (int i = 0; i < 256; ++i)
+                    {
+                        const float v = 0.5f * (b.getSample(0, i) + b.getSample(1, i));
+                        if (!std::isfinite(v)) return -1.0f;
+                        sq += v * v; ++cnt;
+                    }
+                }
+                return static_cast<float>(std::sqrt(sq / std::max(1, cnt)));
+            };
+            const float r48  = rmsAtSr(48000.0);
+            const float r44  = rmsAtSr(44100.0);
+            const float r96  = rmsAtSr(96000.0);
+            const float r192 = rmsAtSr(192000.0);
+            const bool slSrOk = (r48 > 0.02f && r44 > 0.02f && r96 > 0.02f && r192 > 0.02f);
+            float worstSrDb = 0.0f;
+            if (slSrOk)
+            {
+                for (float r : { r44, r96, r192 })
+                    worstSrDb = std::max(worstSrDb, std::abs(20.0f * std::log10(r / r48)));
+            }
+
+            // All 15 iconic presets finite, musical, clip-free!
+            const auto& allP = FactoryPresets::getAll();
+            int slCnt = 0; bool slPreOk = true;
+            for (int pi = 0; pi < static_cast<int>(allP.size()); ++pi)
+            {
+                if (allP[static_cast<size_t>(pi)].synthModel != Model_Slap) continue;
+                ++slCnt;
+                proc->loadFactoryPreset(pi);
+                auto pm = renderSl(45, 0.88f, 24);
+                if (!pm.fin || pm.rms < 0.015f || pm.pk > 1.35f) slPreOk = false;
+            }
+
+            // DAW State Round-Trip + Gemini AI Routing!
+            auto pA = std::make_unique<LarusAudioProcessor>();
+            auto pB = std::make_unique<LarusAudioProcessor>();
+            pA->prepareToPlay(48000.0, 256); pB->prepareToPlay(48000.0, 256);
+            pA->selectSynthModel(Model_Slap, true);
+            if (auto* p = pA->getAPVTS().getParameter(ParamID::oscAWt)) p->setValueNotifyingHost(p->convertTo0to1(2.0f));
+            if (auto* p = pA->getAPVTS().getParameter(ParamID::fltOn))  p->setValueNotifyingHost(1.0f);
+            juce::MemoryBlock mb; pA->getStateInformation(mb);
+            pB->setStateInformation(mb.getData(), static_cast<int>(mb.getSize()));
+            const bool slStOk = (pB->getActiveSynthModel() == Model_Slap)
+                             && (static_cast<int>(std::round(pB->getAPVTS().getRawParameterValue(ParamID::oscAWt)->load())) == 2)
+                             && (pB->getAPVTS().getRawParameterValue(ParamID::fltOn)->load() >= 0.5f);
+
+            const bool slAiOk = (GeminiClient::selectBestSynthModelForPrompt("Lowline LL-4 warm organic P-Bass electric bass", juce::var()) == Model_Slap)
+                             && (GeminiClient::selectBestSynthModelForPrompt("Marcus Miller Jazz Bass slap bass funk", juce::var()) == Model_Slap)
+                             && (GeminiClient::selectBestSynthModelForPrompt("slap bas gitar thumb pop", juce::var()) == Model_Slap);
+
+            // Verify True Legato Hammer-On + Mod Wheel Vibrato + Multi-String Chord Telemetry!
+            bool slExprOk = false;
+            {
+                proc->selectSynthModel(Model_Slap, true);
+                setSl(ParamID::polyMode, 2.0f); setSl(ParamID::glideTime, 0.035f); setSl(ParamID::fltDrive, 0.0f);
+                proc->getEngine().reset();
+                proc->getEngine().setUiModWheel(0.65f);
+                juce::AudioBuffer<float> eBuf(2, 256);
+                double legSq = 0.0; bool legFin = true;
+                for (int k = 0; k < 28; ++k)
+                {
+                    juce::MidiBuffer m;
+                    if (k == 0)  m.addEvent(juce::MidiMessage::noteOn(1, 45, 0.80f), 0);
+                    if (k == 12) m.addEvent(juce::MidiMessage::noteOn(1, 52, 0.80f), 0); // Legato hammer-on!
+                    proc->processBlock(eBuf, m);
+                    if (k >= 13)
+                        for (int i = 0; i < 256; ++i)
+                        {
+                            const float s0 = eBuf.getSample(0, i);
+                            if (!std::isfinite(s0)) legFin = false;
+                            legSq += s0 * s0;
+                        }
+                }
+                proc->getEngine().setUiModWheel(0.0f);
+                const float legRms = static_cast<float>(std::sqrt(legSq / (15.0 * 256.0)));
+                const bool legTracked = (static_cast<int>(std::round(proc->getEngine().getSlapActiveMidi())) == 52);
+                slExprOk = legFin && legRms > 0.015f && legTracked;
+            }
+
+            // 4-Voice Real-Time CPU Benchmark (< 5%!)
+            proc->selectSynthModel(Model_Slap, true);
+            proc->getEngine().reset();
+            juce::AudioBuffer<float> cBuf(2, 256);
+            const auto t0 = std::chrono::steady_clock::now();
+            constexpr int kCpuBlks = 188; // ~1.0s @ 48 kHz
+            for (int k = 0; k < kCpuBlks; ++k)
+            {
+                juce::MidiBuffer m;
+                if (k == 0)
+                {
+                    m.addEvent(juce::MidiMessage::noteOn(1, 40, 0.90f), 0);
+                    m.addEvent(juce::MidiMessage::noteOn(1, 47, 0.85f), 0);
+                    m.addEvent(juce::MidiMessage::noteOn(1, 52, 0.88f), 0);
+                    m.addEvent(juce::MidiMessage::noteOn(1, 55, 0.82f), 0);
+                }
+                proc->processBlock(cBuf, m);
+            }
+            const double wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            const double audioMs = (static_cast<double>(kCpuBlks * 256) / 48000.0) * 1000.0;
+            const double slCpuPct = (wallMs / audioMs) * 100.0;
+
+            // Live-Playing 3D CRT Screenshot Capture (trigger a Marcus 77 Slap note so 3D standing wave & fret shockwave shine!)
+            bool slUiOk = false;
+            {
+                proc->selectSynthModel(Model_Slap, true);
+                setSl(ParamID::oscAWt, 2.0f); setSl(ParamID::fltDrive, 0.72f);
+                proc->getEngine().reset();
+                juce::AudioBuffer<float> sBuf(2, 256);
+                for (int k = 0; k < 4; ++k)
+                {
+                    juce::MidiBuffer m;
+                    if (k == 0) m.addEvent(juce::MidiMessage::noteOn(1, 40, 0.95f), 0);
+                    proc->processBlock(sBuf, m);
+                }
+                std::unique_ptr<juce::AudioProcessorEditor> ed(proc->createEditor());
+                if (ed)
+                {
+                    ed->setSize(1240, 790);
+                    if (auto* led = dynamic_cast<LarusAudioProcessorEditor*>(ed.get()))
+                        led->syncActiveSynthView(true);
+                    ed->resized();
+                    auto snap = ed->createComponentSnapshot(ed->getLocalBounds());
+                    slUiOk = snap.isValid() && snap.getWidth() == 1240 && snap.getHeight() == 790;
+                    juce::File outPng("d:/larus/docs/screenshots/slap.png");
+                    outPng.getParentDirectory().createDirectory();
+                    if (auto st = std::unique_ptr<juce::FileOutputStream>(outPng.createOutputStream()))
+                    {
+                        st->setPosition(0); st->truncate();
+                        juce::PNGImageFormat fmt;
+                        fmt.writeImageToStream(snap, *st);
+                    }
+                }
+            }
+
+            std::cout << "[LOWLINE GATE 82c] A3=" << measHz << "Hz (err=" << tuneCents << "c) | SR maxDiff=" << worstSrDb
+                      << "dB | Presets=" << slCnt << " ok=" << slPreOk << " | State=" << slStOk
+                      << " | AI=" << slAiOk << " | Expr=" << slExprOk << " | 4-Voice CPU=" << slCpuPct << "% | CRT UI=" << slUiOk << "\n";
+            check(tuneCents < 3.0f && slSrOk && worstSrDb < 1.5f && slCnt == 15 && slPreOk
+                  && slStOk && slAiOk && slExprOk && slCpuPct < 5.0 && slUiOk,
+                  "Lowline Gate 82c: Tuning, 44.1/96/192kHz SR invariance, 15 presets, state, AI, legato/vibrato, CPU (<5%) & CRT UI pass");
         }
 
     }
